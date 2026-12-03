@@ -5317,6 +5317,7 @@ class App(tk.Tk):
         self.conquest_ticked = self.run_conquest("tick")      # catch the world up on the time you were away (servers are not running yet)
         self.run_char_sync("sync-in")                         # (off by default) characters your other PC saved to the shared folder
         self.run_armory("fish")                               # (when a phone is paired) what it caught: skill, delivery box, gil
+        self.run_armory("crystalboy")                         # (when a phone is paired) Crystal Boy saves / playtime / claims
         self.start_ventures()                                 # Ventures: the relay while you play (and the squads to the hub when an app is paired)
         self.run_stack_mode()                                 # item stacks on the server: today's sizes (default) or the era's
 
@@ -5867,7 +5868,9 @@ class App(tk.Tk):
 
     def run_armory(self, mode):
         # (2026-11-24) launcher_armory.py: "fish" takes in what the paired phone caught (before the servers start), "sync"
-        # updates the character pages on xiforever.com (after they stop, only when that switch is on). Never stops PLAY.
+        # updates the character pages on xiforever.com (after they stop, only when that switch is on).
+        # (2026-12-03) "crystalboy" takes in phone Crystal Boy battery saves and playtime/claims the same way.
+        # Never stops PLAY.
         try:
             script = os.path.join(HERE, "launcher_armory.py")
             if not os.path.exists(script):
@@ -5878,9 +5881,10 @@ class App(tk.Tk):
                 self.say(line[:1].upper() + line[1:])
             if done.returncode != 0:
                 errors = (done.stderr or "").strip().splitlines()
-                self.say(("Phone fishing" if mode == "fish" else "Character pages") + " skipped: " + (errors[-1] if errors else "unknown"))
+                label = {"fish": "Phone fishing", "crystalboy": "Phone Crystal Boy"}.get(mode, "Character pages")
+                self.say(label + " skipped: " + (errors[-1] if errors else "unknown"))
         except Exception as e:
-            self.say(f"Character pages / phone fishing skipped: {e}")
+            self.say(f"Character pages / phone fishing / Crystal Boy skipped: {e}")
 
     def start_ventures(self):
         # (2026-11-25) Ventures (launcher_ventures.py): squad mates sent off to level at a real camp, from the XIFO app
