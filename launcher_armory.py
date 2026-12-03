@@ -9,20 +9,24 @@ The phone app pairs with this launcher (PAIR PHONE gives a 6-character code for 
 characters (gil and fishing tackle too) on its ME and FISH tabs. Portable fishing on the phone sends back what was
 caught; at the next PLAY, before the servers start, `fish` takes it in: fishing skill (up to the guild rank's cap),
 the catches in the delivery box (sender "Phone Fishing"), gil spent on bait taken off, gil fished up added, and the
-character's own bait used on the phone taken out of the bag.
+character's own bait used on the phone taken out of the bag. Crystal Boy on the phone sends battery saves and playtime
+the same way (`crystalboy`); PLAY writes them into Ashita's crystalboy config so Bluffnix / Dragonland rewards still work.
 
 Command line (the launcher runs these):
   python launcher_armory.py sync        cards of every character up to the armory (only when "sync" is on, or --now)
   python launcher_armory.py fish        take in the phone's catches (only when paired; before the servers start)
+  python launcher_armory.py crystalboy  take in phone Crystal Boy saves / playtime (only when paired; before servers)
   python launcher_armory.py pair        a pairing code for the phone app
   python launcher_armory.py unpair      forget every phone paired with this launcher
   python launcher_armory.py status      what is set
 
 armory.json (in the kit, never shared): {"key", "sync", "visibility": {name: public|link|hidden}, "url", "links",
-"applied", "paired"}.
+"applied", "cb_applied", "paired"}.
 """
+import base64
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -46,6 +50,22 @@ CARRIED = (0, 5, 6, 7)
 CRAFT_IDS = {name: skill for skill, name in CRAFTS.items() if name != "Fishing"}
 FAME_LEVELS = (0, 50, 125, 225, 325, 425, 488, 550, 613)       # fame points at which fame level 1..9 starts
 QUEST_AREAS = 11
+CB_DEVICE = 8100
+CB_CARTS = {
+    8101: "Jueno Recollection I", 8102: "Jueno Recollection II", 8103: "Jueno Recollection III",
+    8104: "Jueno Recollection IV", 8105: "Dragonland I", 8106: "Dragonland II", 8107: "Dragonland III",
+    8108: "Dragonland IV", 8109: "Dragonland V",
+}
+# ROM header title -> (display name, playtime hours). Matches crystalboy-lua/rewards_default.lua / xifo.lua.
+CB_REWARDS = {
+    "JUENO LEG 1JUNO": ("Legend of Jueno", 9), "JUENO LEG 2JUNO": ("Legend of Jueno 2", 14),
+    "JUENO LEG 3JUNO": ("Legend of Jueno 3", 13), "JUENO LEG 4JUNO": ("Legend of Jueno 4", 7),
+    "DRAGONLAND 1": ("Dragonland I", 8), "DRAGONLAND 2": ("Dragonland II", 8), "DRAGONLAND 3": ("Dragonland III", 8),
+    "DRAGONLAND 4": ("Dragonland IV", 8), "DRAGONLAND 5": ("Dragonland V", 8),
+    "SEIKEN DENSETSU": ("Final Fantasy Adventure", 10), "SAGA": ("Final Fantasy Legend", 8),
+    "SAGA2 DX": ("Final Fantasy Legend II", 12), "SAGA2": ("Final Fantasy Legend II", 12),
+    "SAGA3 DX": ("Final Fantasy Legend III", 15), "SAGA3": ("Final Fantasy Legend III", 15),
+}
 
 
 # ----------------------------------------------------------------------------------------------- settings
@@ -66,6 +86,7 @@ def load(kit=HERE):
     data.setdefault("visibility", {})
     data.setdefault("links", {})
     data.setdefault("applied", [])
+    data.setdefault("cb_applied", [])
     return data
 
 
@@ -463,6 +484,11 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None):
                          "rate": round(pick("rate"), 3), "hq": round(pick("hq"), 3), "ahRate": round(pick("ahRate"), 3),
                          "cap": craft["cap"], "spec": craft["spec"], "modern": craft["modern"], "tags": list(craft["tags"]),
                          "ah": bool(craft["ah"]) and mode not in (1, 2, 3)}
+    owned = {int(i): int(q) for i, q in inv}
+    card["crystalboy"] = {
+        "device": owned.get(CB_DEVICE, 0) > 0,
+        "carts": [{"id": cid, "name": CB_CARTS[cid]} for cid in sorted(CB_CARTS) if owned.get(cid, 0) > 0],
+    }
     if mode:
         card["hardcore"] = {"mode": int(hcv["[HC]Mode"]), "dead": bool(int(hcv.get("[HC]Dead", 0) or 0)),
                             "deaths": int(hcv.get("[HC]Deaths", 0) or 0), "resets": int(hcv.get("[HC]Resets", 0) or 0),
@@ -787,6 +813,166 @@ def fish(cfg, kit=HERE, log=print):
     return len(done)
 
 
+# ----------------------------------------------------------------------------------------------- Crystal Boy phone saves
+def _cb_clean(name):
+    """Same folder naming as crystalboy-lua/xifo.lua: keep letters, digits, - _ space . ( ) [ ]."""
+    out = re.sub(r"[^A-Za-z0-9\-_. ()\[\]]", "_", str(name or ""))
+    return out or "default"
+
+
+def _cb_cfg_dir(cfg, kit=HERE):
+    ashita = cfg.get("ashita_dir") or ""
+    if not ashita:
+        raise RuntimeError("config.json has no ashita_dir (needed for Crystal Boy phone saves)")
+    return os.path.join(ashita, "config", "addons", "crystalboy")
+
+
+def _cb_read_playtime(path):
+    """Playtime.lua: title -> seconds. Tolerates both ['TITLE'] = N and TITLE = N shapes."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            src = handle.read()
+    except OSError:
+        return {}
+    out = {}
+    for key, sec in re.findall(r"\[\s*['\"]([^'\"]+)['\"]\s*\]\s*=\s*(\d+)", src):
+        out[key] = int(sec)
+    for key, sec in re.findall(r"(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\d+)\s*,?\s*$", src):
+        out.setdefault(key, int(sec))
+    return out
+
+
+def _cb_claim_keys(path):
+    """Titles already claimed in claims.lua (existence only — we never rewrite other fields away)."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            src = handle.read()
+    except OSError:
+        return set()
+    keys = set(re.findall(r"\[\s*['\"]([^'\"]+)['\"]\s*\]\s*=\s*\{", src))
+    keys.update(re.findall(r"(?m)^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{", src))
+    return keys
+
+
+def _cb_write_playtime(path, table):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    lines = ["-- Written by Crystal Boy (phone).\n", "return {\n"]
+    for key in sorted(table, key=str):
+        lines.append(f"  [{json.dumps(str(key))}] = {int(table[key])},\n")
+    lines.append("}\n")
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
+        handle.writelines(lines)
+    os.replace(tmp, path)
+
+
+def _cb_append_claim(path, title, entry):
+    """Insert one claim without destroying any existing claims.lua body Crystal Boy already wrote."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    block = (
+        f"  [{json.dumps(title)}] = {{\n"
+        f"    name = {json.dumps(entry['name'])},\n"
+        f"    rom = {json.dumps(entry['rom'])},\n"
+        f"    finished = {json.dumps(entry['finished'])},\n"
+        f"    delivered = false,\n"
+        f"  }},\n"
+    )
+    try:
+        with open(path, encoding="utf-8") as handle:
+            src = handle.read()
+    except OSError:
+        src = ""
+    if not src.strip():
+        text = "-- Written by Crystal Boy (phone).\nreturn {\n" + block + "}\n"
+    else:
+        # Drop the final closing brace of the returned table and append the new entry before it.
+        m = list(re.finditer(r"\}", src))
+        if not m:
+            text = "-- Written by Crystal Boy (phone).\nreturn {\n" + block + "}\n"
+        else:
+            i = m[-1].start()
+            text = src[:i] + block + src[i:]
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    os.replace(tmp, path)
+
+
+def apply_crystalboy(cfg, reports, kit=HERE, log=print):
+    """Write phone Crystal Boy battery saves and playtime/claims into Ashita's crystalboy config. Returns ids done."""
+    root = _cb_cfg_dir(cfg, kit)
+    done = []
+    for rep in reports:
+        name = str(rep.get("char", "") or "")
+        rom = str(rep.get("rom", "") or "")
+        title = str(rep.get("title", "") or "").strip().upper()
+        if not name or not rom or not title:
+            continue
+        char_dir = os.path.join(root, "claims", _cb_clean(name))
+        saves_dir = os.path.join(root, "saves", _cb_clean(name))
+        os.makedirs(char_dir, exist_ok=True)
+        os.makedirs(saves_dir, exist_ok=True)
+        play_path = os.path.join(char_dir, "playtime.lua")
+        claims_path = os.path.join(char_dir, "claims.lua")
+        play = _cb_read_playtime(play_path)
+        claimed = _cb_claim_keys(claims_path)
+        seconds = max(int(play.get(title, 0) or 0), int(rep.get("playtime", 0) or 0))
+        play[title] = seconds
+        _cb_write_playtime(play_path, play)
+        reward = CB_REWARDS.get(title)
+        finished = bool(rep.get("finished")) or (reward is not None and seconds >= reward[1] * 3600)
+        if finished and title not in claimed:
+            entry = {
+                "name": (reward[0] if reward else title),
+                "rom": rom,
+                "finished": time.strftime("%Y-%m-%d %H:%M"),
+            }
+            _cb_append_claim(claims_path, title, entry)
+            log(f"{name}: Crystal Boy {entry['name']} finished on your phone "
+                f"({seconds // 3600}h {seconds % 3600 // 60:02d}m) — claim recorded for Bluffnix.")
+        sav_b64 = str(rep.get("sav", "") or "")
+        if sav_b64:
+            try:
+                sav = base64.b64decode(sav_b64, validate=True)
+            except Exception:
+                log(f"{name}: Crystal Boy save for {rom} was not readable — playtime still taken in.")
+                sav = b""
+            if sav:
+                stem = re.sub(r"\.[^.]+$", "", rom)
+                sav_path = os.path.join(saves_dir, _cb_clean(stem) + ".sav")
+                tmp = sav_path + ".tmp"
+                with open(tmp, "wb") as handle:
+                    handle.write(sav)
+                os.replace(tmp, sav_path)
+                log(f"{name}: Crystal Boy save for {rom} from your phone "
+                    f"({seconds // 3600}h {seconds % 3600 // 60:02d}m played).")
+        elif not finished:
+            log(f"{name}: Crystal Boy playtime for {title} from your phone "
+                f"({seconds // 3600}h {seconds % 3600 // 60:02d}m).")
+        done.append(str(rep["id"]))
+    return done
+
+
+def crystalboy(cfg, kit=HERE, log=print):
+    """Fetch phone Crystal Boy reports, write them into Ashita, tell the armory. Never applied twice."""
+    data = load(kit)
+    out = call(data, "/armory/api/crystalboy")
+    if out.get("error"):
+        raise RuntimeError(out["error"])
+    applied = set(data.get("cb_applied", []))
+    reports = [r for r in out.get("reports") or [] if str(r.get("id")) not in applied]
+    already = [str(r.get("id")) for r in out.get("reports") or [] if str(r.get("id")) in applied]
+    done = []
+    if reports:
+        done = apply_crystalboy(cfg, reports, kit, log)
+        data = load(kit)
+        data["cb_applied"] = (data.get("cb_applied", []) + done)[-500:]
+        save(data, kit)
+    if done or already:
+        call(data, "/armory/api/crystalboy/done", {"ids": done + already})
+    return len(done)
+
+
 # ----------------------------------------------------------------------------------------------- command line
 def _main(argv):
     with open(os.path.join(HERE, "config.json"), encoding="utf-8-sig") as handle:
@@ -810,6 +996,12 @@ def _main(argv):
                 sync(cfg, for_phone=True)
             except (OSError, RuntimeError, urllib.error.URLError, ValueError) as e:
                 print(f"phone cards: not updated ({e})", file=sys.stderr)
+        elif what == "crystalboy":
+            if not data.get("paired"):
+                return 0
+            n = crystalboy(cfg)
+            if n:
+                print(f"phone Crystal Boy: {n} save(s) taken in")
         elif what == "pair":
             print(pair())
         elif what == "unpair":

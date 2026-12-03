@@ -17,6 +17,10 @@ too) and sends back what it caught with portable fishing; the launcher takes tha
                                (2026-12-03) Craftzilla sends its crafting the same way: {"craft": {"n", "made", "used", "skills", "gil"}}
   GET  /armory/api/fish        (launcher key)  -> {"reports": [...]}     the launcher applies them, then:
   POST /armory/api/fish/done   (launcher key)  {"ids": [...]}
+  POST /armory/api/crystalboy  (phone key)     {"id", "char", "rom", "title", "playtime", "sav", "finished"?} -> {"ok"}
+  GET  /armory/api/crystalboy  (launcher key)  -> {"reports": [...]}     the launcher writes saves/playtime/claims, then:
+  POST /armory/api/crystalboy/done (launcher key) {"ids": [...]}
+  GET  /armory/api/crystalboy/saves (phone key)  ?char=  -> {"saves": [...]}  last phone save per ROM (new phone restore)
   GET  /armory/api/list?q=&page=               public characters (summary)
   GET  /armory/api/c/<Name>?k=                 one public / link-only card (no gil, no bait, no owner data)
   GET  /armory/health
@@ -28,6 +32,7 @@ Python 3 standard library only.
 Run: python3 armory_service.py [--port 54302] [--data /var/lib/xifo-armory] [--static DIR]
 """
 import argparse
+import base64
 import hashlib
 import html
 import json
@@ -61,7 +66,18 @@ PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_REPORTS = 200            # waiting fishing reports per launcher
 MAX_CATCH = 300              # catches in one report
 MAX_CRAFT_ITEMS = 400        # (Craftzilla) different items in a character's carried bags, or in one crafting report
+MAX_CB_REPORTS = 200         # waiting Crystal Boy save reports per launcher
+MAX_CB_SAV = 256 * 1024      # battery save bytes after base64 decode
 PAGE = 40
+# Crystal Boy cartridges (item id -> display name). Same ids as crystalboy-lua/cartridges.lua.
+CB_CARTS = {
+    8101: "Jueno Recollection I", 8102: "Jueno Recollection II", 8103: "Jueno Recollection III",
+    8104: "Jueno Recollection IV", 8105: "Dragonland I", 8106: "Dragonland II", 8107: "Dragonland III",
+    8108: "Dragonland IV", 8109: "Dragonland V",
+}
+CB_DEVICE = 8100
+ROM_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,80}\.(gbc|gb)$")
+TITLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$")
 JOBS = ["WAR", "MNK", "WHM", "BLM", "RDM", "THF", "PLD", "DRK", "BST", "BRD", "RNG", "SAM", "NIN", "DRG", "SMN", "BLU",
         "COR", "PUP", "DNC", "SCH", "GEO", "RUN"]
 ERA_JOBS = JOBS[:18]
@@ -258,6 +274,15 @@ def clean_card(raw):
     craft = clean_craft(raw.get("craft"))
     if craft:
         card["craft"] = craft
+    # (2026-12-03) Crystal Boy on the phone: device + owned cartridges from the character's bags
+    cb = raw.get("crystalboy")
+    if isinstance(cb, dict):
+        carts = []
+        for c in (cb.get("carts") or [])[:12]:
+            if isinstance(c, dict) and num(c.get("id"), 8101, 8109) in CB_CARTS:
+                cid = num(c.get("id"), 8101, 8109)
+                carts.append({"id": cid, "name": clean_text(c.get("name", "") or CB_CARTS[cid], 40)})
+        card["crystalboy"] = {"device": bool(cb.get("device")), "carts": carts}
     if len(json.dumps(card)) > MAX_CARD:
         raise ValueError("card too big")
     return card
@@ -275,6 +300,7 @@ def public_card(card):
     tm = out.get("tetra")
     if isinstance(tm, dict):                 # strangers see how many cards, not which (nor their hidden numbers)
         out["tetra"] = {"unlocked": bool(tm.get("unlocked")), "count": len(tm.get("cards") or [])}
+    out.pop("crystalboy", None)              # ownership of the handheld stays private
     return out
 
 
@@ -286,11 +312,15 @@ class Armory:
         self.ventures = ventures_hub.Ventures(folder, self.lock) if ventures_hub else None
         self.tetra = None
         os.makedirs(os.path.join(folder, "cards"), exist_ok=True)
-        self.state = {"names": {}, "phones": {}, "pairs": {}, "queue": {}, "done": {}}
+        self.state = {"names": {}, "phones": {}, "pairs": {}, "queue": {}, "done": {},
+                     "cb_queue": {}, "cb_done": {}, "cb_saves": {}}
         path = os.path.join(folder, "state.json")
         if os.path.exists(path):
             with open(path, encoding="utf-8") as handle:
                 self.state.update(json.load(handle))
+        self.state.setdefault("cb_queue", {})
+        self.state.setdefault("cb_done", {})
+        self.state.setdefault("cb_saves", {})
         self.cards = {}
         for fn in os.listdir(os.path.join(folder, "cards")):
             if fn.endswith(".json"):
@@ -518,6 +548,82 @@ class Armory:
             q.append(report)
             self.save()
             return {"ok": True}
+
+    # ------------------------------------------------------------ Crystal Boy (phone saves / playtime)
+    def crystalboy(self, owner, body):
+        """A phone Crystal Boy session: battery save + absolute playtime for one ROM, waiting for PLAY."""
+        with self.lock:
+            rid = str(body.get("id", ""))[:40]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", rid):
+                return {"error": "bad report id"}
+            q = self.state["cb_queue"].setdefault(owner, [])
+            if any(r["id"] == rid for r in q) or rid in self.state["cb_done"].get(owner, []):
+                return {"ok": True, "again": True}
+            char = str(body.get("char", ""))
+            rec = self.cards.get(char.lower())
+            if not rec or rec["owner"] != owner:
+                return {"error": "not one of your characters"}
+            rom = str(body.get("rom", "")).strip()
+            title = str(body.get("title", "")).strip().upper()
+            if not ROM_RE.fullmatch(rom) or not TITLE_RE.fullmatch(title):
+                return {"error": "bad rom or title"}
+            playtime = num(body.get("playtime"), 0, 10 ** 7)
+            sav_b64 = str(body.get("sav", "") or "")
+            sav = b""
+            if sav_b64:
+                try:
+                    sav = base64.b64decode(sav_b64, validate=True)
+                except Exception:
+                    return {"error": "bad save data"}
+                if len(sav) > MAX_CB_SAV:
+                    return {"error": "save too large"}
+            if len(q) >= MAX_CB_REPORTS:
+                return {"error": "Too many Crystal Boy saves are waiting. Press PLAY in the launcher to take them in first."}
+            report = {"id": rid, "char": rec["card"]["name"], "made": int(time.time()), "rom": rom, "title": title,
+                      "playtime": playtime, "sav": base64.b64encode(sav).decode("ascii") if sav else "",
+                      "finished": bool(body.get("finished"))}
+            q.append(report)
+            # keep the newest save per character/ROM so a new phone can restore without waiting for PLAY
+            by_char = self.state["cb_saves"].setdefault(owner, {}).setdefault(rec["card"]["name"].lower(), {})
+            by_char[rom] = {"title": title, "playtime": playtime, "sav": report["sav"], "at": report["made"],
+                            "finished": report["finished"]}
+            self.save()
+            return {"ok": True}
+
+    def crystalboy_reports(self, owner):
+        with self.lock:
+            return {"reports": list(self.state["cb_queue"].get(owner, []))}
+
+    def crystalboy_done(self, owner, ids):
+        with self.lock:
+            ids = {str(i) for i in (ids or [])[:MAX_CB_REPORTS]}
+            q = self.state["cb_queue"].get(owner, [])
+            self.state["cb_queue"][owner] = [r for r in q if r["id"] not in ids]
+            done = self.state["cb_done"].setdefault(owner, [])
+            done.extend(sorted(ids))
+            self.state["cb_done"][owner] = done[-500:]
+            self.save()
+            return {"ok": True}
+
+    def crystalboy_saves(self, owner, char=""):
+        """Last phone Crystal Boy save per ROM for one character (or every character of this launcher)."""
+        with self.lock:
+            bag = self.state["cb_saves"].get(owner) or {}
+            if char:
+                key = str(char).lower()
+                rec = self.cards.get(key)
+                if not rec or rec["owner"] != owner:
+                    return {"error": "not one of your characters"}
+                items = bag.get(key) or {}
+                return {"saves": [{"char": rec["card"]["name"], "rom": rom, **dict(info)} for rom, info in items.items()]}
+            out = []
+            for name_l, items in bag.items():
+                rec = self.cards.get(name_l)
+                if not rec or rec["owner"] != owner:
+                    continue
+                for rom, info in items.items():
+                    out.append({"char": rec["card"]["name"], "rom": rom, **dict(info)})
+            return {"saves": out}
 
     # ------------------------------------------------------------ the site
     def visible(self, name, token=None):
@@ -916,6 +1022,17 @@ def make_handler(arm, static):
                 if not owner:
                     return self.reply(403, {"error": "no key"})
                 return self.reply(200, arm.reports(owner))
+            if path == "/armory/api/crystalboy":
+                owner = self.owner()
+                if not owner:
+                    return self.reply(403, {"error": "no key"})
+                return self.reply(200, arm.crystalboy_reports(owner))
+            if path == "/armory/api/crystalboy/saves":
+                phone = self.phone()
+                owner = phone and arm.owner_of_phone(phone)
+                if not owner:
+                    return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
+                return self.reply(200, arm.crystalboy_saves(owner, qs.get("char", [""])[0]))
             if path in ("/armory/api/tm/lobby", "/armory/api/tm/poll"):
                 if not arm.tetra:
                     return self.reply(503, {"error": "Tetra Master matches are not running on this server yet."})
@@ -974,7 +1091,8 @@ def make_handler(arm, static):
                         return self.reply(200, arm.ventures.start(owner, body))
                     return self.reply(200, getattr(arm.ventures, what)(owner, body.get("id")))
                 return self.reply(404, {"error": "unknown"})
-            if path in ("/armory/api/sync", "/armory/api/pair", "/armory/api/unpair", "/armory/api/fish/done"):
+            if path in ("/armory/api/sync", "/armory/api/pair", "/armory/api/unpair", "/armory/api/fish/done",
+                        "/armory/api/crystalboy/done"):
                 owner = self.owner()
                 if not owner:
                     return self.reply(403, {"error": "no key"})
@@ -984,8 +1102,10 @@ def make_handler(arm, static):
                     return self.reply(200, arm.pair(owner))
                 if path == "/armory/api/unpair":
                     return self.reply(200, arm.unpair(owner))
+                if path == "/armory/api/crystalboy/done":
+                    return self.reply(200, arm.crystalboy_done(owner, body.get("ids")))
                 return self.reply(200, arm.reports_done(owner, body.get("ids")))
-            if path in ("/armory/api/claim", "/armory/api/fish"):
+            if path in ("/armory/api/claim", "/armory/api/fish", "/armory/api/crystalboy"):
                 phone = self.phone()
                 if not phone:
                     return self.reply(403, {"error": "no key"})
@@ -994,6 +1114,8 @@ def make_handler(arm, static):
                 owner = arm.owner_of_phone(phone)
                 if not owner:
                     return self.reply(403, {"error": "This phone is not paired."})
+                if path == "/armory/api/crystalboy":
+                    return self.reply(200, arm.crystalboy(owner, body))
                 return self.reply(200, arm.fish(owner, body))
             return self.reply(404, {"error": "unknown"})
 
