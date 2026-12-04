@@ -31,4 +31,4 @@ jobs:
         env:
           GIT_AUTHOR_NAME: Barry Hill
           GIT_AUTHOR_EMAIL: blhill0000@gmail.com
-        run: bash scripts/sync-upstream.sh
+        run: bash dev/personal/sync-upstream.sh
