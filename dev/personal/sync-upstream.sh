@@ -20,6 +20,14 @@ git fetch "$ORIGIN_REMOTE" || true
 
 git checkout -B main "$UPSTREAM_REMOTE/$UPSTREAM_BRANCH"
 git push "$ORIGIN_REMOTE" main --force-with-lease || git push "$ORIGIN_REMOTE" main --force
+# Keep Sync upstream visible on default branch main for Actions.
+git checkout personal -- .github/workflows/sync-upstream.yml dev/personal/sync-upstream.sh
+git add .github/workflows/sync-upstream.yml dev/personal/sync-upstream.sh
+if ! git diff --cached --quiet; then
+  git -c user.name="${GIT_AUTHOR_NAME:-Barry Hill}" -c user.email="${GIT_AUTHOR_EMAIL:-blhill0000@gmail.com}" \
+    commit -m "personal: keep sync-upstream workflow on main for Actions"
+  git push "$ORIGIN_REMOTE" main --force-with-lease || git push "$ORIGIN_REMOTE" main --force
+fi
 
 git checkout -B "$PERSONAL_BRANCH" "$ORIGIN_REMOTE/$PERSONAL_BRANCH" 2>/dev/null \
   || git checkout -B "$PERSONAL_BRANCH"
