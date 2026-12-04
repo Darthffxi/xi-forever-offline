@@ -18,7 +18,9 @@ import time
 import zipfile
 import zlib
 
-KIT_REPO = "Hurami89/xi-forever-offline"
+# Personal fork first (Crystal Boy phone sync layered on upstream), then the official kit.
+KIT_REPOS = ("Darthffxi/xi-forever-offline", "Hurami89/xi-forever-offline")
+KIT_REPO = KIT_REPOS[0]
 SERVER_REPO = "Hurami89/xi-forever-offline-server"
 # XIFO_TEST_PLATFORM=windows: the stand-in tests check the Windows paths on a Linux machine
 IS_WINDOWS = os.name == "nt" or os.environ.get("XIFO_TEST_PLATFORM") == "windows"
@@ -68,12 +70,33 @@ def newest_release(repo, test_builds, fetch, pattern=None):
     return usable[0] if usable else None
 
 
+def newest_kit_release(test_builds, fetch):
+    """Prefer the personal fork when it has a same-or-newer kit zip; otherwise use the official release."""
+    best = None
+    best_repo = None
+    for repo in KIT_REPOS:
+        try:
+            release = newest_release(repo, test_builds, fetch, KIT_ASSET)
+        except Exception:
+            release = None
+        if not release:
+            continue
+        tag = release.get("tag_name")
+        if best is None or version_key(tag) > version_key(best.get("tag_name")):
+            best, best_repo = release, repo
+        elif (version_key(tag) == version_key(best.get("tag_name"))
+              and best_repo != KIT_REPOS[0] and repo == KIT_REPOS[0]):
+            best, best_repo = release, repo
+    return best
+
+
 def check(kit, server, test_builds, fetch):
     """{"kit": {...}, "server": {...}} each with installed, newest (tag), notes, release, and newer (bool)."""
     out = {}
-    for key, repo, folder in (("kit", KIT_REPO, kit), ("server", SERVER_REPO, server)):
+    for key, folder in (("kit", kit), ("server", server)):
         have = installed_version(folder) if folder else None
-        release = newest_release(repo, test_builds, fetch, KIT_ASSET if key == "kit" else SERVER_ASSET)
+        release = (newest_kit_release(test_builds, fetch) if key == "kit"
+                   else newest_release(SERVER_REPO, test_builds, fetch, SERVER_ASSET))
         tag = release.get("tag_name") if release else None
         # (2026-11-23, Ryan: "Launcher: you have ?" after an update stopped halfway, and Update now did nothing) a players'
         # launcher (the built program) with no VERSION.txt is a copy that lost it: the newest one is offered. A copy
