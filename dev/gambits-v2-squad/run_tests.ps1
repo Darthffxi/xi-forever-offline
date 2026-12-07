@@ -49,6 +49,8 @@ foreach ($f in $files) {
 & $PythonExe -I (Join-Path $t 'make_squad_spell_jobs.py') --check (Join-Path $Server 'sql\spell_list.sql') (Join-Path $Server 'scripts\enum\magic.lua') (Join-Path $Server 'sql\item_basic.sql') (Join-Path $lua 'squad_spell_jobs_data.lua'); Write-Result 'squad_spell_jobs_data.lua' $LASTEXITCODE
 & $PythonExe -I (Join-Path $t 'make_squad_spell_jobs.py') --check-trusts (Join-Path $Server 'sql\spell_list.sql') (Join-Path $Server 'scripts\enum\magic.lua') (Join-Path $add 'trust_spells.lua'); Write-Result 'addon trust_spells.lua' $LASTEXITCODE
 & $PythonExe -I (Join-Path $t 'make_gambits_addon_data.py') --check $Server (Join-Path $add 'gambits_data.lua'); Write-Result 'addon gambits_data.lua' $LASTEXITCODE
+# (Gambits-only plan, phase 2) the server's default Rule Sets are made from the editor's Stock starters
+& $LuaJitExe (Join-Path $t 'make_squad_default_sets.lua') $lua $gl $ja $add $Server --check; Write-Result 'squad_default_sets.lua (the Stock starters)' $LASTEXITCODE
 
 Push-Location $t
 try {
@@ -71,7 +73,8 @@ try {
     @{ n = 'F12 WS gear set + F13 Summoner (test_gambits_smn_wsset.lua)'; a = @('test_gambits_smn_wsset.lua', $lua, $gl, $ja, $add, $Work, $Server) },
     @{ n = 'feedback B7-F24, v12 (test_gambits_feedback_b7.lua)'; a = @('test_gambits_feedback_b7.lua', $lua, $gl, $ja, $add, $Work, $Server) },
     @{ n = 'Corsair: roll conditions, rolls for roles 0.4.5 (test_gambits_cor.lua)'; a = @('test_gambits_cor.lua', $lua, $gl, $ja, $add, $Work, $Server) },
-    @{ n = 'squad ability checks and merits (test_squad_ability_checks.lua)'; a = @('test_squad_ability_checks.lua', $Server) }
+    @{ n = 'squad ability checks and merits (test_squad_ability_checks.lua)'; a = @('test_squad_ability_checks.lua', $Server) },
+    @{ n = 'Stock sets as the default, pets and weapon skills as rows (server test_squad_stock_sets.lua)'; a = @((Join-Path $Server 'modules\custom\tests\test_squad_stock_sets.lua'), $Server) }
         )
         foreach ($s in $suites) {
             $out = & $run.exe @pre @($s.a) 2>&1 | ForEach-Object { "$_" }

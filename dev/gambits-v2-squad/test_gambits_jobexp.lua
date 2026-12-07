@@ -299,8 +299,11 @@ do
     local fb = assert(src:find('\nend\n', fa, true))
     local realFindMate = assert(loadChunk(src:sub(fa, fb + 4) .. '\nreturn findMate', '=squad.lua findMate'))()
     check(src:find("parameters = 'sssss'", 1, true) ~= nil, 'squad.lua\'s !squad takes string arguments (cmdprops sssss)')
-    check(src:find('J.partyRoleCommand(player, squad, arg1, arg2, { say = say, findMate = findMate, more = { arg3, arg4, arg5 } })', 1, true) ~= nil,
-          'squad.lua passes the chat arguments and its own findMate to partyRoleCommand')
+    -- (0.4.21, Gambits-only plan: roles only in Gambits) the chat command only points to the editor's Party roles; the
+    -- setter itself (J.partyRoleCommand / J.setRole, tested below) is what the editor's prs request uses
+    check(src:find('J.partyRoleCommand(player, squad, arg1, arg2', 1, true) == nil
+          and src:find("say(player, 'Party roles are set in Gambits now:", 1, true) ~= nil,
+          'squad.lua: !squad partyrole no longer sets a role, it points to Gambits (Party roles)')
     check(realFindMate({ { slot = 2, name = 'X' } }, '2') == nil and realFindMate({ { slot = 2, name = 'X' } }, 2) ~= nil,
           'the real findMate finds slot 2 by the NUMBER 2, not by the string "2" (the cause of the bug)')
     local h = { say = function(_, text) said[#said + 1] = text end, findMate = realFindMate }
@@ -823,7 +826,10 @@ do
           and M.TARGET_HELP.TRIGGER_SELF_ACTION_TARGET:find('checked on the squad mate itself', 1, true), 'the new target\'s label, short name and help')
     local kinds = table.concat(M.NEW_KINDS, ',')
     -- (0.4.3) pact: Blood Pacts, only with the server's pact1 and for a Summoner mate
-    check(kinds == 'family,spell,ja,ranged,nuke,gaweak,enweak,burst,burstcap,pact,item' and M.CAP_KINDS.item == 'item1' and M.KIND_HELP.item and M.CAP_KINDS.gaweak == 'gaweak' and M.CAP_KINDS.enweak == 'healer1' and M.KIND_HELP.enweak and M.KIND_HELP.gaweak and M.LATE_KINDS.burstcap and M.KIND_HELP.burstcap and M.KIND_HELP.burst and M.KIND_HELP.nuke and M.KIND_HELP.ranged
+    -- (0.4.21, Gambits-only plan) ws (server cap ws1) and pet (cap pet1; Beastmaster, Dragoon, Puppetmaster)
+    check(kinds == 'family,spell,ja,ws,ranged,nuke,gaweak,enweak,burst,burstcap,pact,pet,item' and M.CAP_KINDS.ws == 'ws1' and M.CAP_KINDS.pet == 'pet1'
+          and M.kind_job_ok('pet', 'BST') and M.kind_job_ok('pet', 'PUP') and not M.kind_job_ok('pet', 'WAR') and M.kind_job_ok('pact', 'SMN')
+          and not M.kind_job_ok('pact', 'WHM') and M.KIND_HELP.ws and M.KIND_HELP.pet and M.CAP_KINDS.item == 'item1' and M.KIND_HELP.item and M.CAP_KINDS.gaweak == 'gaweak' and M.CAP_KINDS.enweak == 'healer1' and M.KIND_HELP.enweak and M.KIND_HELP.gaweak and M.LATE_KINDS.burstcap and M.KIND_HELP.burstcap and M.KIND_HELP.burst and M.KIND_HELP.nuke and M.KIND_HELP.ranged
           and M.CAP_KINDS.pact == 'pact1' and M.JOB_KINDS.pact == 'SMN' and M.KIND_HELP.pact,
           'new rules may use ranged, nuke, burst and (Summoner) Blood Pacts, each with its explanation')
     check(M.check_draft({ name = 'X', job = 'RNG', rules = { { on = true, target = 'TARGET', cond = 'ALWAYS', kind = 'ranged' } } }, cat) == nil,
@@ -874,7 +880,7 @@ do
     local EXPECT = {
         MNK = { CHAKRA = 35, DODGE = 15, FOCUS = 25, BOOST = 5 },
         BLM = { ASPIR = 25, BIO = 10 },
-        THF = { SNEAK_ATTACK = 15, TRICK_ATTACK = 30, STEAL = 5 },
+        THF = { SNEAK_ATTACK = 15, TRICK_ATTACK = 30, STEAL = 5, MUG = 35 },
         DRK = { STUN = 37, DRAIN = 10, ASPIR = 20, LAST_RESORT = 15, BIO = 15 },
         BST = { CURE = 'sub', BERSERK = 'sub' },
         BRD = { VALOR_MINUET = 3, MARCH = 29, MAGES_BALLAD = 25, KNIGHTS_MINNE = 1, ELEGY = 39, FOE_REQUIEM = 7 },
@@ -890,7 +896,8 @@ do
     STOCK_ENGINES = { 'SquadCondSubjectEngine', 'SquadEcosystemEngine', 'SquadNotEcoEngine', 'SquadHealerEngine', 'SquadRoleCondEngine',
                       'SquadRoleNotEngine', 'SquadLogicEngine', 'SquadRoleFilterEngine', 'SquadCorEngine', 'SquadPactEngine',
                       'SquadItemEngine', 'SquadAlsoOocEngine', 'SquadStatusTierEngine', 'SquadJobExpansionEngine',
-                      'SquadDmgTakeEngine', 'SquadFeedbackEngine' }
+                      'SquadDmgTakeEngine', 'SquadFeedbackEngine', 'SquadWsRuleEngine', 'SquadPetRuleEngine',
+                      'SquadWsOnlyRulesEngine' }
     for slot, job in ipairs(JOB_ORDER) do
         local jobId = JOB_IDS[job]
         local list = M.starters_for(job)
@@ -912,7 +919,7 @@ do
                 S.server.caps = setmetatable(words, { __index = savedEnv[2] or {} })
                 xi.ecosystem = xi.ecosystem or { DRAGON = 9, UNDEAD = 18, ARCANA = 3 }
             end
-            local cat = t.stock and catalogFor(slot, 'jmfsoh') or cat
+            local cat = t.stock and catalogFor(slot, 'jmfsohg') or cat -- (0.4.21: pet and weapon skill rows too)
             check(#t.name <= M.NAME_MAX and t.name:match('^[%w %-]+$') and type(t.about) == 'string' and #t.about > 40,
                   job .. ': "' .. t.name .. '" has a valid name and an explanation')
             sent = {}
@@ -967,7 +974,14 @@ do
             local mob = ent({ id = 800 + slot * 10 + ti, job = jobId })
             J.analyse(mob, set.rules)
             if t.stock then
-                check(mob:getLocalVar('SQUAD_SATA_MANAGED') == 0, t.name .. ': no SA/TA handling')
+                -- (2026-12-08) Stock Thief has the Sneak / Trick Attack rows, so its set decides when (no weapon skill hold)
+                if job == 'THF' then
+                    -- (0.4.23) Sneak / Trick Attack ask for 1000 TP: paired with the weapon skill (the hold is on)
+                    check(mob:getLocalVar('SQUAD_SATA_MANAGED') == 1 and mob:getLocalVar('SQUAD_SATA_WSHOLD') == 1,
+                          t.name .. ': SA/TA managed by the set and paired with the weapon skill')
+                else
+                    check(mob:getLocalVar('SQUAD_SATA_MANAGED') == 0, t.name .. ': no SA/TA handling')
+                end
                 S.server.version, S.server.caps, xi.ecosystem = savedEnv[1], savedEnv[2], savedEnv[3]
                 for _, e in ipairs(STOCK_ENGINES) do _G[e] = savedEnv[4][e] end
             elseif job == 'THF' then
@@ -1023,15 +1037,12 @@ do
     xi.ecosystem = xi.ecosystem or { DRAGON = 9, UNDEAD = 18, ARCANA = 3 }
     check(words.noteco1 == true, 'the caps line carries noteco1 with the r65 map server')
 
-    for _, job in ipairs({ 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'PLD', 'DRK', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'BLU', 'COR', 'SMN' }) do
+    -- (2026-12-08, phase 1) every job a squad mate can have (1-18) has its Stock starter now, THF, BST and PUP included
+    for _, job in ipairs({ 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
+                           'BLU', 'COR', 'PUP' }) do
         local list = M.starters_for(job)
         check(#list == 1 and list[1].stock and list[1] == M.STOCK_TEMPLATES[job], job .. ': exactly one starter, Stock (' .. tostring(list[1] and list[1].name) .. ')')
     end
-    for _, job in ipairs({ 'THF', 'BST' }) do
-        local list = M.starters_for(job)
-        check(#list >= 1 and not list[1].stock, job .. ': no Stock set yet, its Basic starter stays (' .. tostring(list[1] and list[1].name) .. ')')
-    end
-    check(#M.starters_for('PUP') == 0, 'PUP: no starter')
     for _, rule in ipairs(M.STOCK_TEMPLATES.NIN.rules) do
         check(rule.name ~= 'YONIN' and rule.name ~= 'INNIN', 'Stock Ninja: no Yonin / Innin (Wings of the Goddess, off on DEV): ' .. tostring(rule.name))
     end
@@ -1119,13 +1130,175 @@ do
     check(smnCure and smnCure.kind == 'family' and spellJobs('CURE')[IDS.SMN] == nil and spellJobs('CURE')[IDS.WHM] ~= nil,
           'Stock Summoner: Cure (SJ-A) is a WHM spell only, so it works with /WHM and never fires without it')
     local last = M.STOCK_TEMPLATES.SMN.rules[#M.STOCK_TEMPLATES.SMN.rules]
-    check(last == smnCure and last.target == 'PARTY' and last.cond == 'HPP_LT' and last.arg == '50', 'Stock Summoner: the /WHM Cure row comes last (party below 50 %)')
+    check(last == smnCure and last.target == 'PARTY' and last.cond == 'HPP_LT' and last.arg == '50', 'Stock Summoner: the /WHM Cure row comes last of its own rows (party below 50 %)')
     local function lastIsNin(job)
         local rules = M.STOCK_TEMPLATES[job].rules
         for i, r in ipairs(rules) do if r.name and r.name:find('^UTSUSEMI') then return spellJobs(r.name)[IDS[job] or 0] == nil and i > 1 end end
         return false
     end
     check(lastIsNin('WAR') and lastIsNin('PLD'), 'Stock Warrior / Paladin: Utsusemi rows come after their own rules and are /NIN spells')
+
+    -- (2026-12-08, phase 1) Stock Thief / Beastmaster / Puppetmaster
+    IDS.THF, IDS.BST, IDS.PUP = 6, 9, 18
+    local thfAlone, thfWar = usableWith('THF', 0, 0), usableWith('THF', IDS.WAR, 37)
+    check(thfAlone.SNEAK_ATTACK and thfAlone.TRICK_ATTACK and thfAlone.STEAL and thfAlone.MUG and not thfAlone.BERSERK
+          and thfWar.BERSERK and thfWar.WARCRY, 'Stock Thief: SA, TA, Steal and Mug on its own; Berserk / Warcry only with /WAR')
+    local ta
+    for _, r in ipairs(M.STOCK_TEMPLATES.THF.rules) do if r.name == 'TRICK_ATTACK' then ta = r end end
+    check(ta and ta.cond == 'TP_GTE' and ta.arg == '1000' and ta.cond3 == 'PT_HAS_TANK', 'Stock Thief: Trick Attack from 1000 TP, only while the party has a tank')
+    local thfRules = M.STOCK_TEMPLATES.THF.rules
+    check(thfRules[1].name == 'SNEAK_ATTACK' and thfRules[1].cond == 'TP_GTE' and thfRules[1].arg == '1000' and thfRules[2].name == 'TRICK_ATTACK'
+          and thfRules[3].kind == 'ws', 'Stock Thief: Sneak and Trick Attack (from 1000 TP) stand before the weapon skill rows')
+    local bstAlone, bstWar = usableWith('BST', 0, 0), usableWith('BST', IDS.WAR, 37)
+    check(not bstAlone.BERSERK and not bstAlone.WARCRY and bstWar.BERSERK and bstWar.WARCRY,
+          'Stock Beastmaster: Berserk / Warcry only with /WAR')
+    local pupAlone, pupWar = usableWith('PUP', 0, 0), usableWith('PUP', IDS.WAR, 37)
+    check(not pupAlone.BERSERK and not pupAlone.WARCRY and pupWar.BERSERK and pupWar.WARCRY,
+          'Stock Puppetmaster: Berserk / Warcry only with /WAR')
+    -- (0.4.21, Gambits-only plan 2c / 2b) the automaton and the weapon skills are rows now, before the sub-job rows
+    local function kindsOf(job)
+        local out = {}
+        for _, r in ipairs(M.STOCK_TEMPLATES[job].rules) do
+            if r.kind == 'pet' or r.kind == 'ws' then out[#out + 1] = r.kind .. ':' .. r.name end
+        end
+        return table.concat(out, ' ')
+    end
+    check(kindsOf('PUP') == 'pet:CALL pet:FIGHT pet:REPAIR pet:MANEUVER ws:BEST ws:BEST ws:BEST' and M.STOCK_TEMPLATES.PUP.rules[1].ooc == true,
+          'Stock Puppetmaster: call (also out of combat), deploy, repair, maneuver, then three weapon skill rows - ' .. kindsOf('PUP'))
+    check(kindsOf('BST') == 'pet:CALL pet:FIGHT pet:REWARD ws:BEST ws:BEST ws:BEST' and kindsOf('DRG') == 'pet:CALL ws:BEST ws:BEST ws:BEST'
+          and kindsOf('WHM') == 'ws:BEST' and kindsOf('WAR') == 'ws:BEST ws:BEST ws:BEST',
+          'Stock Beastmaster / Dragoon: their pet rows; a mage one weapon skill row, a melee job three')
+    local reward = M.STOCK_TEMPLATES.BST.rules[3]
+    check(reward.cond == 'HPP_LT' and reward.arg == '50' and reward.of1 == 'PET' and reward.retry == '90'
+          and M.encode_rule(reward) == '1,SELF,HPP_LT.P,50,,,t,REWARD,90,,,,,,,', 'Stock Beastmaster: Reward below 50 % of its pet\'s HP, on the wire as HPP_LT.P and kind t - ' .. M.encode_rule(reward))
+    local back = M.decode_rule(M.encode_rule(reward))
+    check(back and back.of1 == 'PET' and back.kind == 'pet' and back.name == 'REWARD', 'the editor reads it back (the subject Its pet, a pet command)')
+    local opener = M.STOCK_TEMPLATES.WAR.rules[2]
+    check(opener.kind == 'ws' and opener.cond3 == 'SC_PARTNER_READY' and opener.cond2 == 'NOT_SC_AVAILABLE' and opener.of2 == 'ENEMY'
+          and M.rule_short and M.action_text(opener) == 'Weapon skill (best)', 'Stock Warrior: opens a skillchain when none is open and a partner is ready to close')
+    -- (0.4.22, owner 2026-12-07) the ranged attack of a mate at a range is the last Stock row; normal attacks are the set's
+    -- own setting; weapon skills only by rules, with "Add weapon skill rules"
+    local warRules = M.STOCK_TEMPLATES.WAR.rules
+    -- (0.4.23, the owner: "unnecessary") no Stock set ends with the ranged attack out of melee reach any more; the rule
+    -- is in the Examples list instead
+    local function reachRows(job)
+        local n = 0
+        for _, r in ipairs(M.STOCK_TEMPLATES[job].rules) do if r.cond == 'NOT_IN_MELEE_REACH' then n = n + 1 end end
+        return n
+    end
+    check(reachRows('WAR') == 0 and reachRows('WHM') == 0 and reachRows('THF') == 0 and reachRows('RNG') == 0,
+          'no Stock set has a "ranged attack out of melee reach" row')
+    local shot
+    for _, ex in ipairs(M.RULE_EXAMPLES) do if ex.key == 'reach' then shot = ex.rules[1] end end
+    check(shot and shot.kind == 'ranged' and shot.cond == 'NOT_IN_MELEE_REACH' and shot.retry == '3' and shot.target == 'TARGET',
+          'the Examples list has: enemy out of my melee reach -> ranged attack, every 3 s at most')
+    local shotBack = shot and G.decodeRule(M.encode_rule(shot), 1)
+    check(shotBack and problems(shotBack) == '' and M.cond_text('NOT_IN_MELEE_REACH', nil, nil):find('reach', 1, true) ~= nil,
+          'the server accepts it; readable: ' .. tostring(M.cond_text('NOT_IN_MELEE_REACH', nil, nil)))
+    _G.SquadWsOnlyRulesEngine = nil
+    check(shotBack and problems(shotBack):find('updated map server', 1, true) and catalogFor(1, 'jmfsohg').conds.NOT_IN_MELEE_REACH == nil,
+          'a map server without the condition: refused with the reason, and not offered')
+    _G.SquadWsOnlyRulesEngine = function() return 1 end
+    check(catalogFor(1, 'jmfsohg').conds.NOT_IN_MELEE_REACH ~= nil and catalogFor(1, 'jmfsohg').conds.IN_MELEE_REACH ~= nil
+          and catalogFor(1, 'jmfsoh').conds.NOT_IN_MELEE_REACH == nil, 'offered to an editor that knows it (catm ... g) with that map server')
+    -- (this stand-in has no Stock sets file: with it, as on the server, the caps line carries the three words)
+    package.preload['modules/custom/lua/squad_default_sets'] = function() return dofile(LUA_DIR .. '/squad_default_sets.lua') end
+    for w in tostring(G.capsMore()):gmatch('[^%s,%.]+') do words[w] = true end
+    package.preload['modules/custom/lua/squad_default_sets'] = nil
+    check(words.stock1 == true and words.setopt1 == nil and words.stock2 == true and words.wsonly1 == true,
+          'with the Stock sets the caps line carries stock1, stock2 and wsonly1 (no setopt1: normal attacks are the mate\'s setting): ' .. tostring(G.capsMore()))
+    words.stock2, words.wsonly1 = true, true
+    -- (0.4.23) "Normal attacks" is not a Rule Set's setting: a Stock set carries none, and Save sends the 5-field header
+    check(M.STOCK_TEMPLATES.BLM.attack == nil and M.draft_attack == nil and not M.STOCK_TEMPLATES.BLM.about:find('Normal attacks', 1, true),
+          'no "Normal attacks" on a Rule Set or in a Stock text')
+    local blmDraft = M.new_from_template('BLM', 1, nil)
+    local lines = blmDraft and M.pack_save(blmDraft, '77') or {}
+    check(blmDraft and blmDraft.attack == nil and tostring(lines[1]):find(',Stock_Black_Mage;', 1, true) ~= nil, 'Save sends the 5-field header: ' .. tostring(lines[1]))
+    local hOld, hSix = G.decodeHeader('0,-,BLM,3,Stock_Black_Mage'), G.decodeHeader('0,-,BLM,3,Stock_Black_Mage,N')
+    check(hOld and hOld.attack == nil and hSix and hSix.attack == nil and G.decodeHeader('0,-,BLM,3,Stock_Black_Mage,X') == nil,
+          'the server still accepts r79\'s 6th field (A / N) and does not read it')
+    -- (0.4.23) the Stock set opens as it is: nothing unsaved until a rule is changed, then a Rule Set of the player's own
+    words.stock1 = true
+    M._S.draft = nil
+    local view = M.open_stock('WAR', nil)
+    check(view and view.stockView == true and view.dirty == false and view.num == 0 and #view.rules == #warRules and view.name == 'Stock Warrior',
+          'open_stock: the Stock Warrior rules in the editor, not unsaved')
+    local stBar = view and M.bar_state(view, { name = 'Lina', slot = 1, job = 'WAR', chosen = 0, out = false })
+    check(stBar and #stBar.actions == 0 and tostring(stBar.state):find('Used by Lina', 1, true) ~= nil, 'the bar: nothing to save; it says the member uses it: ' .. tostring(stBar and stBar.state))
+    check(view and M.stock_touched(view) == false, 'looking at it changes nothing')
+    if view then M.toggle_rule(view, 1) end
+    check(view and view.dirty == true and M.stock_touched(view) == true and view.stockView == nil and view.name == 'My WAR rules'
+          and M.stock_touched(view) == false, 'the first change makes it a Rule Set of your own ("My WAR rules"), once')
+    check(M.STOCK_TEMPLATES.WAR.rules[1].on == true, 'the Stock set itself is unchanged')
+    check(M.open_stock('SCH', nil) == nil, 'no Stock set for a job without one')
+    M._S.draft = nil
+    check(M.role_columns ~= nil and #M.role_columns().boxes == #M.role_bits(), 'the Party roles table has a column per role')
+    check(#M.stock_ws_rows('WAR') == 3 and #M.stock_ws_rows('WHM') == 1 and M.stock_ws_rows('WAR')[1] ~= warRules[1],
+          'stock_ws_rows: three rows for a job that chains, one for the others (new tables each time)')
+    local bare = { num = 0, job = 'WAR', name = 'Bare', rules = { { on = true, target = 'SELF', cond = 'ALWAYS', kind = 'ja', name = 'BERSERK' } } }
+    check(M.has_ws_rule(bare) == false and M.has_ws_rule(M.STOCK_TEMPLATES.WAR) == true, 'has_ws_rule: a set without / with a weapon skill rule')
+    local added = M.add_ws_rules(bare)
+    check(added == 3 and #bare.rules == 4 and bare.rules[1].kind == 'ws' and bare.rules[4].name == 'BERSERK' and bare.dirty == true and M.has_ws_rule(bare),
+          'Add weapon skill rules: the three rows first, the rest after, marked unsaved')
+    local full = { num = 0, job = 'WAR', name = 'Full', rules = {} }
+    for i = 1, M.MAX_RULES - 1 do full.rules[i] = { on = true, target = 'SELF', cond = 'ALWAYS', kind = 'ja', name = 'BERSERK' } end
+    local none, whyFull = M.add_ws_rules(full)
+    check(none == 0 and tostring(whyFull):find('remove 2 first', 1, true) ~= nil and #full.rules == M.MAX_RULES - 1, 'a full set: refused, with how many to remove - ' .. tostring(whyFull))
+    -- (r79 on DEV: Squads menu 1.62 did not load, "attempt to index global 'X'") every use of the menu's X table comes
+    -- after its declaration: a use above it is a global, nil in the game
+    do
+        local fh = io.open(ADDON_DIR .. '/../servermenu/servermenu.lua', 'rb')
+        local menu = fh and fh:read('*a') or ''
+        if fh then fh:close() end
+        local decl = menu:find('\nlocal X = {', 1, true)
+        local first = menu:find('[^%w_%.]X[%.%[]')
+        check(decl ~= nil and first ~= nil and decl < first, 'servermenu.lua: X is declared before its first use')
+        local chunk = loadstring(menu, 'servermenu')
+        local globalX = false
+        if chunk and jit and jit.util then
+            local function scan(fn)
+                local n = 0
+                while true do
+                    local k = jit.util.funck(fn, -n - 1)
+                    if k == nil then break end
+                    if k == 'X' then
+                        -- a string constant "X": only a global access or a field named X makes one; the menu has no field X
+                        globalX = true
+                    elseif type(k) == 'proto' then
+                        scan(k)
+                    end
+                    n = n + 1
+                end
+            end
+            scan(chunk)
+        end
+        check(chunk ~= nil and not globalX, 'servermenu.lua compiles and never reads a global named X')
+    end
+    check(M.smn_mode_label(0) == 'By rules' and M.smn_mode_label(2) == 'By rules' and M.smn_mode_label(1) == 'Off' and M.smn_mode_shown(0) == 2
+          and #M.smn_mode_values() == 2 and M.smn_mode_help('rage'):find('no automatic choice', 1, true) ~= nil,
+          'Summoner Rage / Ward mode with stock2: By rules or Off (a stored Auto is shown as By rules)')
+    -- (0.4.24, the sweep) a pet command may name its jug pet / avatar / maneuver; Call waits 120 s; the skillchain-only warning
+    local pc, pw = M.pet_split('CALL__TIGER_FAMILIAR')
+    check(pc == 'CALL' and pw == 'TIGER_FAMILIAR' and M.pet_join('CALL', nil) == 'CALL' and M.pet_join('MANEUVER', 'LIGHT') == 'MANEUVER__LIGHT',
+          'pet_split / pet_join')
+    check(M.action_text({ kind = 'pet', name = 'CALL__TIGER_FAMILIAR' }) == 'Call pet: Tiger Familiar' and M.action_text({ kind = 'pet', name = 'CALL' }) == 'Call pet',
+          'readable: ' .. tostring(M.action_text({ kind = 'pet', name = 'CALL__TIGER_FAMILIAR' })))
+    check(#M.pet_choices('CALL', 'BST') == 25 and #M.pet_choices('CALL', 'SMN') == 8 and #M.pet_choices('MANEUVER', 'PUP') == 8
+          and M.pet_choices('CALL', 'DRG') == nil and M.pet_choices('FIGHT', 'BST') == nil, 'which commands take a name, per job')
+    local named = { on = true, target = 'SELF', cond = 'NOT_HAS_PET', kind = 'pet', name = 'CALL__TIGER_FAMILIAR', retry = '120' }
+    local namedBack = G.decodeRule(M.encode_rule(named), 1)
+    check(namedBack and namedBack.action[2] == 'CALL__TIGER_FAMILIAR' and problems(namedBack) == '' and (M.decode_rule(M.encode_rule(named)) or {}).name == 'CALL__TIGER_FAMILIAR',
+          'a named Call goes over the wire and back, and the server accepts it: ' .. M.encode_rule(named))
+    check(M.STOCK_TEMPLATES.BST.rules[1].retry == '120' and M.STOCK_TEMPLATES.DRG.rules[1].retry == '120' and M.STOCK_TEMPLATES.PUP.rules[1].retry == '120',
+          'Stock Beastmaster / Dragoon / Puppetmaster: Call waits 120 s')
+    check(M.ws_only_chains({ rules = { { on = true, kind = 'ws', cond = 'TP_GTE', arg = '1000', cond2 = 'SC_AVAILABLE' } } }) == true
+          and M.ws_only_chains(M.STOCK_TEMPLATES.WAR) == false and M.ws_only_chains({ rules = { { on = true, kind = 'ja', cond = 'ALWAYS' } } }) == false,
+          'the warning: every weapon skill rule waits for a skillchain (the Stock sets have the 1500 TP rule)')
+    local pupCure
+    for _, r in ipairs(M.STOCK_TEMPLATES.PUP.rules) do if r.name == 'CURE' then pupCure = r end end
+    check(pupCure.name == 'CURE' and pupCure.kind == 'family' and pupCure.target == 'SELF' and spellJobs('CURE')[IDS.PUP] == nil
+          and spellJobs('CURE')[IDS.WHM] ~= nil, 'Stock Puppetmaster: Cure itself (SJ-A) is a WHM spell, so it fires only with /WHM')
+    check(lastIsNin('THF') and lastIsNin('BST') and lastIsNin('PUP'), 'Stock Thief / Beastmaster / Puppetmaster: Utsusemi comes last and is a /NIN spell')
     S.server.version, S.server.caps, xi.ecosystem = saved[1], saved[2], saved[3]
     for _, e in ipairs(STOCK_ENGINES) do _G[e] = saved[4][e] end
 end
@@ -1188,7 +1361,7 @@ do
           'the magic burst reaction is 1 s (MB_AVAILABLE and the Lunge burst)')
     local scBlock = gc:match('case G_CONDITION::SC_AVAILABLE(.-)case G_CONDITION::NOT_SC_AVAILABLE') or ''
     check(scBlock:find('3s', 1, true) ~= nil and scBlock:find('MagicBurstReaction', 1, true) == nil, 'the weapon skill chaining window keeps 3 s')
-    check(count(gc, 'resonanceProperties = resonanceOf(PSCEffect)') == 3, 'all three weapon skill closers decode with resonanceOf (native, Custom, close-only)')
+    check(count(gc, 'resonanceProperties = resonanceOf(PSCEffect)') == 4, 'all four weapon skill closers decode with resonanceOf (native, Custom, close-only, a rule row)')
     check(gc:find('BestBurstSpell(resolvedTarget, action.select_arg)', 1, true) and gc:find('auto CGambitsContainer::BestBurstSpell', 1, true),
           'the magic burst spell is chosen by BestBurstSpell (one decider, in C++)')
     check(gc:find('SQUAD_SATA_MANAGED', 1, true) and gc:find('SQUAD_SATA_READY', 1, true) and gc:find('if (HoldWeaponSkill(target))', 1, true),

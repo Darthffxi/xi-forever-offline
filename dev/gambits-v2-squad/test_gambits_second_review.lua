@@ -261,9 +261,10 @@ end
 -- ================================================================= the default job rules
 section('squad.lua: the default Erase rules use ERASABLE (no loop on a permanent effect)')
 do
-    local sq = readAll(LUA_DIR .. '/squad.lua') or ''
-    local _, n = sq:gsub("%(ai%.c%.ERASABLE ~= nil and cond%(ai%.c%.ERASABLE, 0%) or cond%(ai%.c%.STATUS_FLAG, xi%.effectFlag%.ERASABLE%)%), spell%('ERASE'%)", '')
-    check(n == 4, 'all four default Erase rules: ERASABLE first (' .. n .. ')')
+    -- (the sweep, 2026-12-07) the built-in lists are gone: the Erase rules are rows of the Stock sets (WHM and SCH-less: two jobs)
+    local sq = readAll(LUA_DIR .. '/squad_default_sets.lua') or ''
+    local _, n = sq:gsub("cond = { 'ERASABLE' }, action = { 'spell', 'ERASE' }", '')
+    check(n == 4, 'all four Stock Erase rules use ERASABLE (' .. n .. ')')
 end
 
 section('squad.cpp: a grip is never a second weapon (Discord Syfin, 2026-12-01)')

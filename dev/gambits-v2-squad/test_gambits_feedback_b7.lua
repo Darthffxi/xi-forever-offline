@@ -221,8 +221,10 @@ do
 
     -- the corrected RDM default: the burst's MP check reads the Red Mage's MP
     local src = readAll(LUA_DIR .. '/squad.lua')
-    local rdm = src:match('jobs%[jobIds%.RDM%] =(.-)\njobs%[') or ''
-    check(rdm:find('ai.c.MPP_GTE + ai.SUBJECT_STEP * ai.subject.SELF', 1, true) and rdm:find('both(cond(selfMp, 30), cond(ai.c.MB_AVAILABLE, 0))', 1, true),
+    -- (the sweep, 2026-12-07) the built-in lists are gone: the rule is a row of the Stock Red Mage
+    src = readAll(LUA_DIR .. '/squad_default_sets.lua')
+    local rdm = src:match('RDM = {(.-)\n        THF = {') or ''
+    check(rdm:find("conds = { { 'MPP_GTE', 30, of = 'SELF' }, { 'MB_AVAILABLE' } }, action = { 'burst' }", 1, true),
         'the default RDM burst checks Self MP 30% (with the new engine; the old rule otherwise)')
     check(not rdm:find("family('DISTRACT')", 1, true), 'B7: the default RDM rules no longer ask for Distract')
 end

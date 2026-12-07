@@ -530,10 +530,19 @@ do
     check(hasText(g, 'Unsaved changes') and hasText(g, 'Mira uses this Rule Set and is not summoned: the saved rules apply when it is called.'), 'the bar says what is not saved and when it applies')
     MATES[1].chosen = 0
     -- the Starter dropdown (THF has two), the single starter button (WAR)
+    -- (2026-12-08) every job has one Stock starter now; the dropdown for more than one is kept, and tested with THF's two
+    -- Basic templates put in as its starters
+    local gt0 = fakeGui()
+    setup(gt0, 6, nil)
+    M.draw()
+    check(hasLabel(gt0, 'Starter: Stock Thief##gsq-tpl1') and not logHas(gt0, 'combo ##gsq-tpl = Starter...'), 'THF: one Starter button, Stock Thief')
+    local startersFor = M.starters_for
+    M.starters_for = M.templates_for
     local gt = fakeGui()
     setup(gt, 6, nil)
     M.draw()
-    check(logHas(gt, 'combo ##gsq-tpl = Starter...') and not hasLabel(gt, '##gsq-tpl1'), 'THF: one Starter dropdown for its two starters')
+    M.starters_for = startersFor
+    check(logHas(gt, 'combo ##gsq-tpl = Starter...') and not hasLabel(gt, '##gsq-tpl1'), 'a job with two starters (THF\'s Basic two): one Starter dropdown')
     local gw = fakeGui()
     setup(gw, 4, nil)
     M.draw()

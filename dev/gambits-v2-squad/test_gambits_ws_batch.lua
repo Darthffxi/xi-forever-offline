@@ -35,10 +35,10 @@ package.preload['modules/custom/lua/squad_ability_rules'] = function() return do
 package.preload['modules/custom/lua/squad_ja_jobs_data'] = function() return dofile(LUA_DIR .. '/squad_ja_jobs_data.lua') end
 package.preload['modules/custom/lua/squad_rulesets_store'] = function() return dofile(LUA_DIR .. '/squad_rulesets_store.lua') end
 package.preload['modules/custom/lua/squad_spell_jobs_data'] = function() return dofile(LUA_DIR .. '/squad_spell_jobs_data.lua') end
-package.preload['modules/custom/lua/squad_ws'] = function() return dofile(LUA_DIR .. '/squad_ws.lua') end
 package.preload['modules/custom/lua/squad_rulesets_data'] = function() return { format = 'xifo-ruleset-store', version = 1, sets = {} } end
 local R = require('modules/custom/lua/squad_rulesets')
-local W = require('modules/custom/lua/squad_ws')
+-- (the sweep, 2026-12-07) squad_ws.lua (the Weapon Skills settings) is gone: sections 1-3 and the editor's Weapon Skills
+-- section of this suite went with it; the list of a member's weapon skills (wsl) is still tested below
 
 -- the map server of the batch: its squad.cpp registers these (here stand-ins over a table of lists)
 local WSLIST, applyCalls = {}, {}
@@ -86,125 +86,6 @@ local function playerOf()
 end
 local function last(t) return t[#t] end
 
--- ================================================================= 1. the stored value
-section('squad_ws.lua: one char var per mate and job; three states that never mix')
-local all, roundTrips, odd = 0, 0, true
-for control = 0, 1 do
-    for mode = 1, 4 do
-        for _, tp in ipairs(W.TPS) do
-            for _, ws in ipairs({ 0, 1, 17, 225, W.MAX_WS }) do
-                local v = W.encode({ control = control, mode = mode, tp = tp, ws = ws })
-                local d = W.decode(v)
-                all = all + 1
-                odd = odd and v % 2 == 1 and v > 0 and v < 2147483647
-                if d and d.control == control and d.mode == mode and d.tp == tp and d.ws == ws then roundTrips = roundTrips + 1 end
-            end
-        end
-    end
-end
-check(roundTrips == all and all == 160, string.format('every control x mode x TP x weapon skill survives encode -> decode (%d of %d)', roundTrips, all))
-check(odd, 'every stored value is odd (bit 0 = "a Gambits setting"), positive and fits a char var')
-check(W.decode(0) == nil and W.decode(2) == nil and W.decode(-5) == nil, 'no var (0), or an even/negative value: no Gambits setting (legacy)')
-local damaged = W.decode(1)
-check(damaged and damaged.control == 0 and damaged.damaged, 'a damaged value reads as Squad default (never as Custom)')
-for _, bad in ipairs({ { control = 2, mode = 1, tp = 1000, ws = 0 }, { control = 1, mode = 0, tp = 1000, ws = 0 }, { control = 1, mode = 5, tp = 1000, ws = 0 },
-                       { control = 1, mode = 1, tp = 1200, ws = 0 }, { control = 1, mode = 1, tp = 1000, ws = -1 }, { control = 1, mode = 1, tp = 1000, ws = 4096 },
-                       { control = 1, mode = 1, tp = 1000, ws = 1.5 } }) do
-    local v, why = W.encode(bad)
-    check(v == nil and why, 'refused: control ' .. tostring(bad.control) .. ' mode ' .. tostring(bad.mode) .. ' tp ' .. tostring(bad.tp) .. ' ws ' .. tostring(bad.ws))
-end
-check(W.varName(7, 1) == 'SQUAD_WSC_7_1', 'the var is SQUAD_WSC_<mate id>_<job id>')
-
--- ================================================================= 2. precedence
-section('precedence: Custom > Squad default (chosen) > the !squad ws values > the automatic roles')
-local p = playerOf()
-p.cv.SQUAD_WSTP_7, p.cv.SQUAD_WS_7 = 1500, 17
-local s = W.resolve(p, 7, 1)
-check(s.source == 'legacy' and W.effectiveWs(s) == 17 and s.legacyTp == 1500, 'no Gambits setting: !squad ws (1500 TP, Raging Axe) applies as before')
-p.cv.SQUAD_WSC_7_1 = W.encode({ control = 0, mode = 3, tp = 2000, ws = 18 })
-s = W.resolve(p, 7, 1)
-check(s.source == 'default' and W.effectiveWs(s) == 0 and s.mode == 3 and s.tp == 2000 and s.ws == 18,
-      'Reset to Squad default: the automatic roles and every weapon skill, although !squad ws is still stored; the Custom choices are kept')
-p.cv.SQUAD_WSC_7_1 = W.encode({ control = 1, mode = 2, tp = 1000, ws = 18 })
-s = W.resolve(p, 7, 1)
-check(s.source == 'custom' and W.effectiveWs(s) == 18 and s.mode == 2, 'Custom: its own mode and weapon skill')
-check(W.resolve(p, 7, 7).source == 'legacy', 'per job: the WAR setting does not touch the same mate as PLD')
-check(W.spawnWs(p, { id = 7, mjob = 1 }) == 18 and W.spawnWs(p, { id = 7, mjob = 7 }) == 17, 'the call narrows to the job\'s weapon skill (custom 18 / legacy 17)')
-engineOff()
-s = W.resolve(p, 7, 1)
-check(s.source == 'default' and s.noEngine and W.effectiveWs(s) == 0, 'Custom on a map server without the batch: acts as Squad default (never a mate that cannot weapon skill)')
-engineOn()
-
--- ================================================================= 3. applying
-section('applying: local vars and engine triggers per mode; once-only warning; live apply')
-local trig = { ai.tp.OPEN_AT_TP, ai.tp.CLOSE_ONLY, ai.tp.OPEN_CLOSE_AT_TP, ai.tp.AT_TP }
-check(trig[1] == 5 and trig[2] == 6 and trig[3] == 7 and trig[4] == 8, 'gambits.lua has the four triggers 5-8')
-local closeTps = { 0, 1000, 1000, 2000 }
-for mode = 1, 4 do
-    local pm = playerOf()
-    pm.cv.SQUAD_WSC_3_1 = W.encode({ control = 1, mode = mode, tp = 2000, ws = 0 })
-    local t = trustOf(3, 1)
-    t:setLocalVar('SQUAD_WSTP', 1500)
-    W.onSpawn(pm, t, { id = 3, mjob = 1 })
-    local set = last(t.tpSettings)
-    check(set and set[1] == trig[mode] and set[2] == ai.s.HIGHEST and set[3] == 2000 and t:getLocalVar('SQUAD_SC_ROLE') == 1000 + mode
-          and t:getLocalVar('SQUAD_WSC') == pm.cv.SQUAD_WSC_3_1 and t:getLocalVar('SQUAD_WSTP') == 0 and t:getLocalVar('SQUAD_WSC_CLOSE_TP') == closeTps[mode],
-          string.format('%s: trigger %s at 2000, role %d, closes from %d', W.MODE_NAMES[mode], tostring(set and set[1]), t:getLocalVar('SQUAD_SC_ROLE'),
-                        t:getLocalVar('SQUAD_WSC_CLOSE_TP')))
-end
-local pd = playerOf()
-pd.cv.SQUAD_WSTP_3, pd.cv.SQUAD_WSC_3_1 = 1500, W.encode({ control = 0, mode = 1, tp = 1000, ws = 0 })
-local td = trustOf(3, 1)
-td:setLocalVar('SQUAD_WSTP', 1500) -- (squad.lua sets the !squad ws value first, as before)
-W.onSpawn(pd, td, { id = 3, mjob = 1 })
-check(#td.tpSettings == 0 and td:getLocalVar('SQUAD_WSC') == 0 and td:getLocalVar('SQUAD_WSTP') == 0,
-      'Squad default: no trigger of its own and no !squad ws timing - the automatic roles decide')
-local pl = playerOf()
-pl.cv.SQUAD_WSTP_3 = 1500
-local tl = trustOf(3, 1)
-W.onSpawn(pl, tl, { id = 3, mjob = 1 })
-check(#tl.tpSettings == 0 and tl:getLocalVar('SQUAD_WSTP') == 1500 and tl:getLocalVar('SQUAD_WSC') == 0, 'no Gambits setting: exactly the !squad ws timing, as before')
-
--- an unusable chosen weapon skill: the saved choice is kept, Best is used, the player is told once per call
-local pw = playerOf()
-pw.cv.SQUAD_WSC_4_1 = W.encode({ control = 1, mode = 4, tp = 1000, ws = 19 })
-local tw = trustOf(4, 1)
-WSLIST[tw.id] = { { id = 17, name = 'Raging_Axe' }, { id = 18, name = 'Spinning_Axe' } }
-W.onSpawn(pw, tw, { id = 4, mjob = 1 })
-check(#pw.printed == 1 and pw.printed[1]:find('cannot use the chosen weapon skill', 1, true) and pw.printed[1]:find('choice is kept', 1, true),
-      'Rampage not usable (skill/quest): told once - ' .. tostring(pw.printed[1]))
-W.onSpawn(pw, tw, { id = 4, mjob = 1 })
-check(#pw.printed == 1, 'not repeated on the next call while it stays unusable')
-check(W.decode(pw.cv.SQUAD_WSC_4_1).ws == 19, 'the saved choice is NOT replaced by Best')
-WSLIST[tw.id][3] = { id = 19, name = 'Rampage' }
-W.onSpawn(pw, tw, { id = 4, mjob = 1 })
-check(#pw.printed == 1 and W.isUsable(tw, 19) == true, 'usable again (skill up): no message, the choice works again without rebuilding anything')
-WSLIST[tw.id][3] = nil
-W.onSpawn(pw, tw, { id = 4, mjob = 1 })
-check(#pw.printed == 2, 'unusable again later: told again (once)')
-
--- live apply
-applyCalls = {}
-local pa = playerOf()
-local ta = trustOf(5, 1)
-WSLIST[ta.id] = { { id = 17, name = 'Raging_Axe' } }
-W.onSpawn(pa, ta, { id = 5, mjob = 1 })
-check(W.applied(pa, { id = 5 }, ta) == true, 'after a call the mate runs the stored setting (applied)')
-pa.cv.SQUAD_WSC_5_1 = W.encode({ control = 1, mode = 1, tp = 1500, ws = 17 })
-check(W.applied(pa, { id = 5 }, ta) == false, 'a new saved setting is not applied yet')
-W.liveApply(pa, { id = 5 }, ta)
-check(applyCalls[#applyCalls][2] == 17 and last(ta.tpSettings)[1] == ai.tp.OPEN_AT_TP and W.applied(pa, { id = 5 }, ta) == true,
-      'Apply: the weapon skill list is rebuilt for Raging Axe and the Open trigger is set, without a new call')
-pa.cv.SQUAD_WSC_5_1 = W.encode({ control = 0, mode = 1, tp = 1500, ws = 17 })
-W.liveApply(pa, { id = 5 }, ta)
-local back = last(ta.tpSettings)
-check(applyCalls[#applyCalls][2] == 0 and back[1] == ai.tp.ASAP and back[3] == 0 and ta:getLocalVar('SQUAD_SC_ROLE') == 0
-      and ta:getLocalVar('SQUAD_WSC') == 0 and W.applied(pa, { id = 5 }, ta) == true,
-      'Apply after Reset: every weapon skill, the engine default, role 0 (the automatic roles take it at their next run)')
-check(W.applied(pa, { id = 5 }, nil) == nil, 'a mate that is not called: "applied" is not known')
-check(W.legacyNote(pa, { id = 5, mjob = 1, name = 'Mate5', jobName = 'WAR' }):find('Squad default', 1, true)
-      and W.legacyNote(playerOf(), { id = 5, mjob = 1, name = 'Mate5' }) == nil, '!squad ws: an extra note only when a Gambits setting comes first')
-
 -- ================================================================= 4. the !gsq protocol, version 5
 section('!gsq v5: hello, wsg, wsl, wss, wsa (140-byte lines), catm "j"')
 local G = dofile(LUA_DIR .. '/gambits_squad.lua')
@@ -217,25 +98,9 @@ local function run(line) srv.printed = {}; G.handle(srv, line); return srv.print
 local function F(line) return G.splitPlain(line, '|') end
 local o = run('hello 1')
 check(o[1] == 'GSQ|1|hello|12|32|120|64|live', 'hello: version 12 (capability words since 10) - ' .. tostring(o[1]))
-o = run('wsg 2 1')
-local f = F(o[1])
-check(#o == 2 and f[3] == 'ws' and f[4] == '1' and f[5] == 'WAR' and f[6] == 'l' and f[13] == '0' and f[14] == '-' and f[15] == '-' and f[16] == '1'
-      and o[2] == 'GSQ|2|end|1', 'wsg, not called, nothing stored: legacy, out 0, usable/applied unknown, engine 1 - ' .. tostring(o[1]))
-check(run('wsg 3 9')[1]:match('^GSQ|3|err|missing'), 'wsg for an empty slot: missing')
-for _, bad in ipairs({ 'wss 4 1 2 1 1000 0', 'wss 4 1 1 9 1000 0', 'wss 4 1 1 1 1234 0', 'wss 4 1 1 1 1000 -1', 'wss 4 1 1 1 1000 x', 'wss 4 1' }) do
-    check(run(bad)[1]:match('^GSQ|4|err|badreq'), 'refused: ' .. bad)
+for i, req in ipairs({ 'wsg', 'wss', 'wsa' }) do
+    check(run(req .. ' ' .. (i + 1) .. ' 1')[1]:match('^GSQ|%d+|err|gone') ~= nil, req .. ': the Weapon Skills settings are gone (the answer says so)')
 end
-check(run('wss 5 1 1 1 1000 999')[1]:match('^GSQ|5|err|badreq|unknown weapon skill'), 'an unknown weapon skill id is refused')
-check(srv.cv.SQUAD_WSC_11_1 == nil, 'nothing stored by a refused request')
-engineOff()
-check(run('wss 6 1 1 1 1000 0')[1]:match('^GSQ|6|err|engine'), 'Custom on a map server without the batch: refused (engine)')
-o = run('wss 7 1 0 3 1000 0')
-check(F(o[1])[6] == 'd' and F(o[1])[16] == '0', 'Squad default can still be stored there (and eng = 0 is reported)')
-engineOn()
-o = run('wss 8 1 1 2 1000 17')
-f = F(o[1])
-check(srv.cv.SQUAD_WSC_11_1 == W.encode({ control = 1, mode = 2, tp = 1000, ws = 17 }) and f[6] == 'c' and f[7] == '1' and f[8] == '2' and f[10] == '17',
-      'wss stores Custom Close with Raging Axe for the mate\'s job (WAR): ' .. tostring(o[1]))
 -- a called mate: wsl and the usable check
 local rook = trustOf(11, 1)
 rook.id = 1011
@@ -255,20 +120,6 @@ for i = 1, #o - 1 do
 end
 check(#o > 3 and longest <= 140 and entries == 40 and F(o[#o])[4] == tostring(#o - 1) and F(o[#o])[5] == '40',
       string.format('40 long names: %d lines of at most 140 bytes (%d), every entry once, end counts lines and entries', #o - 1, longest))
-WSLIST[1011] = { { id = 17, name = 'Raging Axe' }, { id = 18, name = 'Spinning Axe' } }
-check(run('wss 12 1 1 2 1000 20')[1]:match('^GSQ|12|err|notusable'), 'a NEW choice the called mate cannot use now: refused')
-srv.cv.SQUAD_WSC_11_1 = W.encode({ control = 1, mode = 2, tp = 1000, ws = 19 }) -- (saved when it could use Rampage)
-o = run('wsg 13 1')
-check(F(o[1])[14] == '0', 'the saved weapon skill is not usable now: usable 0 (the editor warns) - ' .. o[1])
-o = run('wss 14 1 0 2 1000 19')
-check(F(o[1])[6] == 'd' and W.decode(srv.cv.SQUAD_WSC_11_1).ws == 19, 'Reset keeps the unusable saved choice (it is not a new choice)')
-check(run('wsa 15 2')[1]:match('^GSQ|15|err|notout'), 'wsa for a mate that is not called: notout (applies when called)')
-srv.cv.SQUAD_WSC_11_1 = W.encode({ control = 1, mode = 3, tp = 2000, ws = 18 })
-o = run('wsa 16 1')
-f = F(o[1])
-check(f[6] == 'c' and f[13] == '1' and f[14] == '1' and f[15] == '1' and last(rook.tpSettings)[1] == ai.tp.OPEN_CLOSE_AT_TP,
-      'wsa: applied now (Open + Close at 2000, Spinning Axe usable): ' .. o[1])
-for _, line in ipairs(run('wsg 17 1')) do check(#line <= 140, 'wsg line fits 140 bytes (' .. #line .. ')') end
 srv.party = {}
 
 -- catm: the job ability condition only for an editor that reads it
@@ -505,99 +356,6 @@ local pldShield = M.TEMPLATES.PLD[1].rules[1]
 check(pldShield.target == 'TARGET' and pldShield.cond == 'CASTING_MA' and pldShield.kind == 'ja' and M.ENEMY_CONDS.CASTING_MA,
       'Basic Paladin: Enemy -> Casting a spell -> Shield Bash (the existing CASTING_MA, no new condition), first rule')
 
--- ================================================================= 7. the editor's Weapon Skills flows (real transport, real server)
-section('editor: Weapon Skills - load, save, reset, apply through the real transport and server')
-local function pump(limit)
-    for _ = 1, limit or 60 do
-        clock = clock + 1.1
-        M.tick()
-        local line = table.remove(sent, 1)
-        if line then
-            local body = line:match('^/say !gsq (.+)$')
-            if body then
-                for _, reply in ipairs(run(body)) do M.on_reply(F(string.sub(reply, 1, 150))) end
-            end
-        end
-        if not M.busy() and #sent == 0 then return true end
-    end
-    return false
-end
-sent = {}
-check(M.parse_ws(F('GSQ|1|ws|1|WAR|c|1|3|2000|18|0|0|1|1|1|1')).mode == 3 and M.parse_ws(F('GSQ|1|ws|x')) == nil, 'parse_ws reads a ws line and refuses a broken one')
-local pl2 = M.parse_wsl({ F('GSQ|1|wsl|17:Raging_Axe,18:Spinning_Axe'), F('GSQ|1|wsl|144:Tachi_Enpi') })
-check(pl2 and #pl2 == 3 and pl2[3].label == 'Tachi Enpi' and M.parse_wsl({ F('GSQ|1|wsl|17:Raging_Axe,17:Raging_Axe') }) == nil,
-      'parse_wsl: entries in order, readable labels; a repeated entry fails the list')
-srv.cv = {}
-srv.party = {}
-M.ws_load(1)
-check(pump() and S.ws.data and S.ws.data.source == 'l' and S.ws.edit.control == 0 and S.ws.list == nil, 'load (not called): the stored state (none yet), no list')
-S.ws.edit = { control = 1, mode = 1, tp = 1500, ws = 0 }
-check(M.ws_dirty(), 'an edit is "not saved"')
-M.ws_save(1, S.ws.edit)
-check(pump() and srv.cv.SQUAD_WSC_11_1 == W.encode({ control = 1, mode = 1, tp = 1500, ws = 0 }) and S.ws.data.source == 'c' and not M.ws_dirty()
-      and S.message:find('saved (server confirmed)', 1, true), 'Save: stored on the server and confirmed - ' .. tostring(S.message))
-M.ws_reset(1)
-check(pump() and S.ws.data.source == 'd' and W.decode(srv.cv.SQUAD_WSC_11_1).mode == 1 and W.decode(srv.cv.SQUAD_WSC_11_1).tp == 1500,
-      'Reset to Squad default: control 0 stored, mode and TP kept for later')
-M.ws_apply(1)
-check(pump() and S.messageWarn and S.message:find('apply when the mate is called', 1, true), 'Apply on a mate that is not called: says it applies when called')
-srv.party = { rook }
-WSLIST[1011] = { { id = 17, name = 'Raging Axe' }, { id = 18, name = 'Spinning Axe' } }
-S.ws = nil
-M.ws_load(1)
-check(pump() and S.ws.data.out and S.ws.list and #S.ws.list == 2 and M.ws_name(18) == 'Spinning Axe', 'load (called): the list of the mate\'s weapon skills comes too')
-S.ws.edit = { control = 1, mode = 4, tp = 2000, ws = 18 }
-M.ws_save(1, S.ws.edit)
-pump()
-check(S.ws.data.applied == false and S.message:find('Press Apply', 1, true), 'saved for a called mate: "press Apply" (not in use yet): ' .. tostring(S.message) .. ' applied=' .. tostring(S.ws.data.applied))
-M.ws_apply(1)
-check(pump() and S.ws.data.applied == true and last(rook.tpSettings)[1] == ai.tp.AT_TP and last(rook.tpSettings)[3] == 2000,
-      'Apply: in use now (Independent at 2000 with Spinning Axe), server confirmed')
-srv.party = {}
-
--- the panel draws with a stand-in ImGui and keeps its stacks balanced
-local g, depth = {}, 0
-g.Text = function() end; g.TextColored = function() end; g.TextWrapped = function() end; g.SameLine = function() end; g.NewLine = function() end
-g.Separator = function() end; g.SetNextItemWidth = function() end; g.AlignTextToFramePadding = function() end; g.SetCursorPosX = function() end
-g.Button = function() return false end; g.IsItemHovered = function() return false end; g.SetTooltip = function() end
-g.TextUnformatted = function() end; g.PushTextWrapPos = function() end; g.PopTextWrapPos = function() end -- (hotfix 2026-11-21)
-g.BeginTooltip = function() return true end; g.EndTooltip = function() end
-g.BeginCombo = function() return false end; g.EndCombo = function() end; g.Selectable = function() return false end
-g.PushStyleColor = function() depth = depth + 1 end; g.PopStyleColor = function(n) depth = depth - (n or 1) end
-g.GetContentRegionAvail = function() return { 600, 400 } end
-M.init({ now = function() return clock end, imgui = g, s = function(px) return px end, queue_command = function(l) sent[#sent + 1] = l end })
-S.mates = { { slot = 1, name = 'Rook', job = 'WAR', level = 75, out = true, chosen = 0 } }
-local okDraw, err = pcall(M.ws_panel, S.mates[1])
-check(okDraw and depth == 0, 'the Weapon Skills panel draws (Custom, list, warnings) with balanced colours: ' .. tostring(err))
-S.ws.edit.mode = 2
-okDraw = pcall(M.ws_panel, S.mates[1])
-check(okDraw, 'Close mode draws without a TP selector')
-S.server.version = 4
-okDraw = pcall(M.ws_panel, S.mates[1])
-check(okDraw and not M.ws_supported(), 'an older server (version 4): the panel only says it needs the update')
-S.server.version = 5
-
--- (beta polish, final) the whole window: the Rule Set side has Assign & Apply and Restore default job rules, no separate
--- "Apply now"; the Weapon Skills side keeps its own live apply, now labelled "Apply WS settings now"
-local buttons = {}
-g.Button = function(label) buttons[#buttons + 1] = label return false end
-g.BeginChild = function() return true end; g.EndChild = function() end; g.PushID = function() end; g.PopID = function() end
-g.Checkbox = function() return false end; g.InputText = function() return false end; g.InputInt = function() return false end
--- (0.3.4) Assign & Apply is in the bar below the rules now (for the set that is open and not yet used by the mate)
-S.mates, S.mateSlot = { { slot = 1, name = 'Rook', job = 'WAR', level = 75, out = true, chosen = 0 } }, 1
-S.sets, S.selectedSet, S.cat = { { num = 3, job = 'WAR', name = 'Basic Warrior', flags = 'o', rules = 3, rev = '1' } }, 3, { targets = {}, conds = {}, condNames = {}, families = {}, jas = {}, spells = {}, unconfirmed = {} }
-S.draft = { num = 3, job = 'WAR', name = 'Basic Warrior', flags = 'o', rev = '1', rules = {}, dirty = false }
-S.wsOpen = false -- (0.3.1: Weapon Skills is a collapsible section of the same editor, not a second tab)
-local okWin, errWin = pcall(M.draw)
-local seen = table.concat(buttons, '|')
-check(okWin and seen:find('Assign & Apply##gsq-assign', 1, true) and seen:find('Restore default job rules##gsq-off', 1, true)
-      and not seen:find('Apply now##gsq-apply', 1, true), 'Rule Sets: Assign & Apply and Restore default job rules, no separate Apply now: ' .. tostring(errWin))
-buttons = {}
-S.wsOpen = true
-okWin, errWin = pcall(M.draw)
-check(okWin and table.concat(buttons, '|'):find('Apply WS settings now##gsq-ws-apply', 1, true), 'Weapon Skills: "Apply WS settings now" (live, no new call) is kept: ' .. tostring(errWin))
-S.wsOpen = false
-
 -- ================================================================= 8. the C++ triggers: specification table + source
 section('C++ weapon skill triggers: what they are meant to do (a Lua specification table, NOT the C++ itself)')
 -- sc: nil = no skillchain effect, 'young' = an effect that is not a closing window (< 3 s or a finished chain), 'window'
@@ -684,9 +442,10 @@ if SERVER_ROOT then
           and C:find('return distance(POwner->loc.p, target->loc.p) <= PWeaponSkill->getRange() + target->modelHitboxSize + POwner->modelHitboxSize;', 1, true),
           'source: InWeaponSkillRange uses exactly the range test the trust applies when the weapon skill lands')
     local _, guards = C:gsub('InWeaponSkillRange%(PWeaponSkill, ', '')
-    check(guards == 2 and C:find('if (wsTarget != POwner && !InWeaponSkillRange(PWeaponSkill, wsTarget))', 1, true)
+    -- (Gambits-only plan, phase 2b) a third guard: the weapon skill of a rule row (TryRuleWeaponSkill)
+    check(guards == 3 and C:find('if (wsTarget != POwner && !InWeaponSkillRange(PWeaponSkill, wsTarget))', 1, true)
           and C:find('if (!InWeaponSkillRange(PWeaponSkill, target))', 1, true),
-          'source: both weapon skill paths (the automatic triggers and the four settings) wait out of range instead of spending TP')
+          'source: every weapon skill path (the automatic triggers, the four settings and a rule row) waits out of range instead of spending TP')
     check(SQ:find('::lua.set_function("SquadApplyWeaponSkills", squadApplyWeaponSkills);', 1, true)
           and SQ:find('PTrust->GetLocalVar("SQUAD_ID") == 0', 1, true), 'source: SquadApplyWeaponSkills is registered and only touches called squad mates')
 else

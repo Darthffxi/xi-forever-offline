@@ -917,7 +917,8 @@ check(M.target_label('PARTY') == 'Party member (first match)' and M.target_label
 for _, t in ipairs({ 'SELF', 'PARTY', 'TANK', 'CASTER', 'MELEE', 'RANGED', 'TOP_ENMITY', 'TARGET', 'MASTER' }) do
     check(M.TARGET_HELP[t] ~= nil, 'target ' .. t .. ' has a tooltip saying what the engine does')
 end
-for _, k in ipairs(M.NEW_KINDS) do check(k ~= 'ws' and M.KIND_LABELS[k], 'new rules offer ' .. M.KIND_LABELS[k] .. ' (no weapon skill)') end
+-- (0.4.21, Gambits-only plan N7) weapon skills are rules now, offered only when the server says ws1
+for _, k in ipairs(M.NEW_KINDS) do check(M.KIND_LABELS[k] and (k ~= 'ws' or M.CAP_KINDS.ws == 'ws1'), 'new rules offer ' .. tostring(M.KIND_LABELS[k]) .. ' (a weapon skill only with the server\'s ws1)') end
 check(M.kind_label('family') == 'Best spell of a family' and M.kind_label('ja') == 'Job ability', 'actions: Best spell of a family, Job ability (0.4.9 names)')
 check(M.cond_label('HPP_LT') == 'HP below' and M.cond_label('ALWAYS') == 'Always', 'conditions: HP below, Always')
 check(M.cond_text('HPP_LT', '50') == 'HP below 50%' and M.cond_text('NOT_STATUS', 'PROTECT') == 'Missing effect Protect'
