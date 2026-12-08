@@ -811,7 +811,9 @@ def fame_page(arm):
         return sum(r["card"]["jobs"].get(j, 0) for j in ERA_JOBS)
 
     boxes = [
-        ("Highest levels", ol(top(lambda r: (-r["card"]["mlvl"], -total(r))), lambda r: job_line(r["card"])), "buddy_game.png"),
+        # (2026-12-06, Hurami) the era's cap is 75: characters above it (level 99 GM or test characters) stay off this board
+        ("Highest levels", ol(top(lambda r: (-r["card"]["mlvl"], -total(r)), cond=lambda r: r["card"]["mlvl"] <= 75),
+                              lambda r: job_line(r["card"])), "buddy_game.png"),
         ("Most jobs at 75", ol(top(lambda r: -sum(1 for j in ERA_JOBS if r["card"]["jobs"].get(j, 0) >= 75),
                                    cond=lambda r: any(v >= 75 for v in r["card"]["jobs"].values())),
                                lambda r: (lambda n: f'{n} job{"s" if n != 1 else ""}')(sum(1 for j in ERA_JOBS if r["card"]["jobs"].get(j, 0) >= 75))), "buddy_game.png"),

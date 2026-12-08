@@ -365,5 +365,7 @@ def open_updates(fetch_json):
     out = []
     for repo in REPOS.values():
         pulls = fetch_json(f"{API}{repo['repo']}/pulls?state=open&per_page=50")
-        out += [(p["number"], p["title"], (p.get("user") or {}).get("login", "?"), p["html_url"]) for p in pulls]
+        # (2026-12-07, SprinklesAK) a draft is shown as one, and "Add to my build" leaves it out (team_update.waiting)
+        out += [(p["number"], p["title"] + (" (draft, not added yet)" if p.get("draft") else ""),
+                 (p.get("user") or {}).get("login", "?"), p["html_url"]) for p in pulls]
     return out

@@ -49,10 +49,16 @@ def fetch_json(url):
 
 
 def waiting(repo, fetch=fetch_json):
-    """[{number, title, who, url}] of the open pull requests of one repo, oldest first."""
+    """[{number, title, who, url}] of the open pull requests of one repo that are ready, oldest first.
+    (2026-12-07, SprinklesAK) a draft pull request is work still in progress: GitHub itself won't merge one until it is
+    marked "Ready for review", so neither does "Add to my build"; it waits until its author marks it ready."""
     pulls = fetch(f"{API}{repo['repo']}/pulls?state=open&per_page=50&sort=created&direction=asc")
+    drafts = [p for p in pulls if p.get("draft")]
+    if drafts:
+        say(f"{repo.get('label', repo['repo'])}: skipping {len(drafts)} draft pull request(s) still in progress: "
+            + ", ".join(f"#{p['number']}" for p in drafts))
     return [{"number": p["number"], "title": p["title"], "who": (p.get("user") or {}).get("login", "?"), "url": p["html_url"]}
-            for p in pulls]
+            for p in pulls if not p.get("draft")]
 
 
 def check(cfg, fetch=fetch_json):

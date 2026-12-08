@@ -6,6 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 from http.server import ThreadingHTTPServer
 
 KIT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -187,7 +188,7 @@ class AddonTests(unittest.TestCase):
             f.write("#me|Hurami\nHurami\nHurami2\n")
         lua = lupa.LuaRuntime()
         lua.execute("""
-            events = {}; drawn = {}; INSTALL = @@PATH@@
+            events = {}; drawn = {}; printed = {}; INSTALL = @@PATH@@
             addon = {}
             AshitaCore = { GetInstallPath = function() return INSTALL end,
               GetMemoryManager = function() return { GetParty = function() return {
@@ -201,26 +202,239 @@ class AddonTests(unittest.TestCase):
             im.TextWrapped = im.Text
             im.InputText = function(label, buf) return false end
             package.preload['imgui'] = function() return im end
-            print = function(...) end
+            print = function(s) printed[#printed+1] = (s:gsub('\\30.', '')) end
         """.replace("@@PATH@@", repr(tmp)))
         with open(os.path.join(KIT, "addons-src", "stinkshell", "stinkshell.lua"), encoding="utf-8") as f:
             lua.execute(f.read())
+        # (2.0) the lines go to the chat log like a linkshell; the panel is closed until /stink
         lua.execute("events.load(); events.d3d_present()")
+        printed = list(lua.eval("printed").values())
+        self.assertEqual(printed, [], "lines already in in.txt at load are not shown again")
+        with open(folder + "in.txt", "a") as f:
+            f.write("y|0\n5|enter|Kaza|Kaza has entered the room.|0\n6|say|Kaza|hello shell|0\n7|say|Hurami|yo|0\n")
+        lua.execute("LAST = -1000")
+        lua.execute("events.d3d_present()")
+        # (the read happens every 0.5 s; force it)
+        lua.execute("for i = 1, 3 do events.d3d_present() end")
+        printed = list(lua.eval("printed").values())
+        self.assertEqual(list(lua.eval("drawn").values()), [], "the panel is closed by default")
+        lua.execute("events.command({ command = '/stink', blocked = false }); events.d3d_present()")
         drawn = list(lua.eval("drawn").values())
-        self.assertIn("Hurami2:", drawn)
+        self.assertIn("<Hurami2>", drawn)
         self.assertIn("hi", drawn)
-        self.assertIn("*** Hurami2 has entered the room.", drawn)
-        self.assertIn("People Here: 2", drawn)
+        self.assertIn("Hurami2 has entered the room.", drawn)
+        self.assertIn("Members", drawn)
+        self.assertIn("2 online", drawn)
         self.assertNotIn("sa", drawn)                                     # a half-written line waits
         with open(folder + "out.txt") as f:
             self.assertEqual(f.read(), "hello|Hurami|\n")
         lua.execute("""
-            local e = { command = '/sl hey |all| \\1x', blocked = false }
-            e.command = e.command  -- string methods
-            setmetatable(e, {}); events.command({ command = e.command, blocked = false })
+            events.command({ command = '/sl hey |all| \\1x', blocked = false })
         """)
         with open(folder + "out.txt") as f:
             self.assertEqual(f.read().splitlines()[-1], "say|Hurami|hey all x")
+
+
+class AddonLogTests(unittest.TestCase):
+    """(2.0) Shell lines in the chat log: linkshell style, own colour, settings kept, history bursts trimmed."""
+
+    def run_addon(self, in_lines, commands=(), settings=None):
+        try:
+            from lupa import luajit21 as lupa
+        except ImportError:
+            from lupa import lua54 as lupa
+        tmp = tempfile.mkdtemp() + "/"
+        folder = tmp + "config/addons/stinkshell/"
+        os.makedirs(folder)
+        open(folder + "in.txt", "w").close()
+        with open(folder + "people.txt", "w") as f:
+            f.write("#me|Hurami\nHurami\nKaza\n")
+        if settings:
+            with open(folder + "settings.txt", "w") as f:
+                f.write(settings)
+        lua = lupa.LuaRuntime()
+        lua.execute("""
+            events = {}; printed = {}; INSTALL = @@PATH@@; CLOCK = 0
+            os.clock = function() CLOCK = CLOCK + 1; return CLOCK end
+            addon = {}
+            AshitaCore = { GetInstallPath = function() return INSTALL end,
+              GetMemoryManager = function() return { GetParty = function() return {
+                  GetMemberName = function(self, i) return 'Hurami' end } end } end }
+            ashita = { events = { register = function(ev, name, fn) events[ev] = fn end }, fs = {} }
+            package.preload['common'] = function() string.args = function(s) local t = {} for w in s:gmatch('%S+') do t[#t+1] = w end return t end end
+            package.preload['imgui'] = function() error('no imgui') end
+            print = function(s) printed[#printed+1] = s end
+        """.replace("@@PATH@@", repr(tmp)))
+        with open(os.path.join(KIT, "addons-src", "stinkshell", "stinkshell.lua"), encoding="utf-8") as f:
+            lua.execute(f.read())
+        lua.execute("events.load()")
+        for c in commands:
+            lua.execute("events.command({ command = %r, blocked = false })" % c)
+        with open(folder + "in.txt", "a") as f:
+            f.write("".join(l + "\n" for l in in_lines))
+        lua.execute("events.d3d_present(); events.d3d_present()")
+        out = list(lua.eval("printed").values())
+        plain = [__import__("re").sub("\x1e.", "", s) for s in out]
+        return out, plain, folder
+
+    def test_linkshell_lines(self):
+        out, plain, _ = self.run_addon(["1|say|Kaza|hello|0", "2|say|Hurami|yo|0", "3|enter|Tasou|Tasou has entered the room.|0",
+                                        "4|hardcore||Hurami reached 75 (Iron)|0"])
+        self.assertEqual(plain, ["[Stinkshell] <Kaza> hello", "[Stinkshell] <Hurami> yo",
+                                 "[Stinkshell] Hurami reached 75 (Iron)"])
+        self.assertIn("\x1e\x50", out[0])                                # pale green pearl by default
+        self.assertIn("\x1e\x01<Hurami>", out[1])                         # your own name in white
+
+    def test_history_burst_trimmed(self):
+        lines = ["%d|say|Kaza|line %d|0" % (i, i) for i in range(1, 21)]
+        _, plain, _ = self.run_addon(lines)
+        self.assertEqual(plain[0], "[Stinkshell] 14 earlier line(s) on the shell: /stink to read them.")
+        self.assertEqual(plain[1:], ["[Stinkshell] <Kaza> line %d" % i for i in range(15, 21)])
+
+    def test_settings(self):
+        _, plain, folder = self.run_addon(["1|enter|Tasou|Tasou has entered the room.|0", "2|say|Kaza|hi|0"],
+                                          commands=["/stink joins on", "/stink color gold"])
+        self.assertIn("[Stinkshell] Tasou has entered the room.", plain)
+        with open(folder + "settings.txt") as f:
+            self.assertIn("color=gold", f.read())
+        out, plain, _ = self.run_addon(["1|say|Kaza|hi|0"], settings="log=0\n")
+        self.assertEqual(plain, [])
+
+
+class QuickTalkTests(unittest.TestCase):
+    """(2.2) Alt+L quick talk like the game's Ctrl+L: bound at load, changeable, the game's chat line gets "/sl "."""
+
+    def test_bind_and_talk(self):
+        try:
+            from lupa import luajit21 as lupa
+        except ImportError:
+            from lupa import lua54 as lupa
+        tmp = tempfile.mkdtemp() + "/"
+        os.makedirs(tmp + "config/addons/stinkshell/")
+        lua = lupa.LuaRuntime()
+        lua.execute("""
+            events = {}; queued = {}; printed = {}; INSTALL = @@PATH@@; OPEN = 0; INPUT = nil; DRAWN = 0
+            addon = {}
+            local cm = { QueueCommand = function(self, mode, c) queued[#queued+1] = c end,
+                         IsInputOpen = function() return OPEN end, SetInputText = function(self, t) INPUT = t end }
+            AshitaCore = { GetInstallPath = function() return INSTALL end,
+              GetChatManager = function() return cm end,
+              GetMemoryManager = function() return { GetParty = function() return {
+                  GetMemberName = function(self, i) return 'Hurami' end } end } end }
+            ashita = { events = { register = function(ev, name, fn) events[ev] = fn end }, fs = {} }
+            package.preload['common'] = function() string.args = function(s) local t = {} for w in s:gmatch('%S+') do t[#t+1] = w end return t end end
+            local function nop() return false end
+            local im = setmetatable({}, { __index = function() return nop end })
+            im.Begin = function() DRAWN = DRAWN + 1; return true end
+            package.preload['imgui'] = function() return im end
+            print = function(s) printed[#printed+1] = s end
+        """.replace("@@PATH@@", repr(tmp)))
+        with open(os.path.join(KIT, "addons-src", "stinkshell", "stinkshell.lua"), encoding="utf-8") as f:
+            lua.execute(f.read())
+        lua.execute("events.load()")
+        self.assertEqual(list(lua.eval("queued").values()), ["/bind !l /stink talk"])
+        # chat line already open: "/sl " goes straight in, and the panel stays shut
+        lua.execute("OPEN = 1; events.command({ command = '/stink talk', blocked = false }); events.d3d_present()")
+        self.assertEqual(lua.eval("INPUT"), "/sl ")
+        self.assertEqual(lua.eval("DRAWN"), 0, "quick talk never opens the Stinkshell panel")
+        # chat line shut: the add-on opens it (here: the game opens it), then fills it in
+        lua.execute("OPEN = 0; INPUT = nil; events.command({ command = '/stink talk', blocked = false }); OPEN = 1; events.d3d_present()")
+        self.assertEqual(lua.eval("INPUT"), "/sl ")
+        lua.execute("events.command({ command = '/stink key ^k', blocked = false })")
+        self.assertEqual(list(lua.eval("queued").values())[-2:], ["/unbind !l", "/bind ^k /stink talk"])
+        with open(tmp + "config/addons/stinkshell/settings.txt") as f:
+            self.assertIn("key=^k", f.read())
+        lua.execute("events.command({ command = '/stink key off', blocked = false })")
+        self.assertEqual(list(lua.eval("queued").values())[-1], "/unbind ^k")
+        lua.execute("events.command({ command = '/stink key x;y', blocked = false })")
+        self.assertEqual(list(lua.eval("queued").values())[-1], "/unbind ^k", "a bad key binds nothing")
+        self.assertEqual(lua.eval("DRAWN"), 0)
+
+
+class DiscordTests(unittest.TestCase):
+    """(2026-12-07) The #stinkshell channel on Discord: the relay's /discord and the bridge's two directions."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(KIT, "dev", "stinkshell"))
+        import stinkshell_discord
+        self.d = stinkshell_discord
+        self.tmp = tempfile.mkdtemp()
+        self.room = relay.Room(self.tmp)
+
+    def test_relay_discord_lines(self):
+        self.assertEqual(self.room.discord_say("123", "Bob Smith!", "hello from discord"), {"ok": True})
+        line = self.room.lines[-1]
+        self.assertEqual((line["kind"], line["screen"], line["text"]), ("say", "discord: BobSmith", "hello from discord"))
+        self.assertNotIn("discord: BobSmith", self.room.people(), "Discord people are not listed as in the room")
+        self.assertEqual(self.room.discord_say("123", "Bob", "/login x"), {"error": "No commands from Discord."})
+        # a moderator mutes them by the shown name; the mute sticks to the account even under another name
+        self.room.state["owner"] = relay.keyhash("%032x" % 9)
+        self.room.say(relay.keyhash("%032x" % 9), "Hurami", "/mute discord: BobSmith 10")
+        self.assertEqual(self.room.discord_say("123", "Bobby", "still here?"), {"error": "muted"})
+        self.assertEqual(self.room.discord_say("456", "Bob Smith!", "hi")["ok"], True)
+        self.assertEqual(self.room.lines[-1]["screen"], "discord: BobSmith2")
+
+    def test_relay_discord_needs_the_bridge(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), relay.make_handler(self.room))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        import json, urllib.request
+
+        def post(headers):
+            body = json.dumps({"user": "77", "name": "Kaza", "text": "hey"}).encode()
+            h = {"Content-Type": "application/json", "X-Stink-Key": "%032x" % 5}
+            h.update(headers)
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/discord", data=body, method="POST", headers=h)
+            try:
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    return r.status
+            except urllib.error.HTTPError as e:
+                return e.code
+        try:
+            self.assertEqual(post({}), 403)
+            self.assertEqual(post({"X-Stink-Bridge": "wrong"}), 403)
+            self.assertEqual(post({"X-Stink-Bridge": self.room.bridge_code, "X-Forwarded-For": "1.2.3.4"}), 403)
+            self.assertEqual(post({"X-Stink-Bridge": self.room.bridge_code}), 200)
+            self.assertEqual(self.room.lines[-1]["screen"], "discord: Kaza")
+        finally:
+            server.shutdown()
+
+    def test_shell_to_discord(self):
+        d = self.d
+        self.assertEqual(d.to_discord({"kind": "say", "screen": "Hurami", "text": "yo @everyone"}),
+                         {"content": "yo @everyone", "username": "Hurami (in game)", "allowed_mentions": {"parse": []}})
+        self.assertEqual(d.to_discord({"kind": "say", "screen": "mobile: Bob", "text": "hi"})["username"], "mobile: Bob")
+        self.assertEqual(d.to_discord({"kind": "say", "screen": "website: Bob", "text": "hi"})["username"], "website: Bob")
+        self.assertIsNone(d.to_discord({"kind": "say", "screen": "discord: Bob", "text": "hi"}), "no echo")
+        self.assertIsNone(d.to_discord({"kind": "enter", "screen": "Bob", "text": "Bob has entered the room."}))
+        posted = []
+        lines = [{"seq": 5, "kind": "say", "screen": "Hurami", "text": "a"},
+                 {"seq": 6, "kind": "say", "screen": "discord: Kaza", "text": "b"},
+                 {"seq": 7, "kind": "leave", "screen": "X", "text": "X has left the room."}]
+        since = d.shell_step("r", "k", 4, "https://discord.com/api/webhooks/x",
+                             poll=lambda r, k, s: {"seq": 7, "lines": lines}, post=lambda u, b: posted.append(b))
+        self.assertEqual(since, 7)
+        self.assertEqual([b["content"] for b in posted], ["a"])
+
+    def test_discord_to_shell(self):
+        d = self.d
+        msg = {"id": "10", "type": 0, "content": "hi <@42> <:chocobo:99> \u00e9t\u00e9", "author": {"id": "7", "username": "kaza"},
+               "mentions": [{"id": "42", "global_name": "Hurami"}], "attachments": [{"id": "1"}]}
+        self.assertEqual(d.from_discord(msg), ("7", "kaza", "hi @Hurami :chocobo: t [picture]"))
+        self.assertIsNone(d.from_discord(dict(msg, webhook_id="1")), "our own webhook posts are skipped")
+        self.assertIsNone(d.from_discord(dict(msg, author={"id": "8", "bot": True})))
+        self.assertEqual(d.from_discord(dict(msg, content="x" * 300, attachments=[]))[2], "x" * 197 + "...")
+        sent = []
+        pages = {"/channels/5/messages?limit=1": [{"id": "100"}],
+                 "/channels/5/messages?after=100&limit=50": [
+                     {"id": "102", "content": "second", "author": {"id": "1", "global_name": "B"}},
+                     {"id": "101", "content": "first", "author": {"id": "1", "global_name": "B"}}]}
+        get = lambda path, token: pages.get(path, [])
+        last = d.discord_step("5", "t", "", lambda *a: sent.append(a), get=get)
+        self.assertEqual((last, sent), ("100", []), "the first start does not replay old messages")
+        last = d.discord_step("5", "t", last, lambda *a: sent.append(a), get=get)
+        self.assertEqual(last, "102")
+        self.assertEqual([a[2] for a in sent], ["first", "second"])
 
 
 if __name__ == "__main__":

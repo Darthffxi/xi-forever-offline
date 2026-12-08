@@ -1059,6 +1059,13 @@ ashita.events.register('command', 'cb_command', function(e)
 
     local sub = (parts[2] or ''):lower();
 
+    -- (2026-12-07) /cb diag on|off: the debugging notes in chat (off by default)
+    if sub == 'diag' then
+        rawset(_G, 'CB_DIAG', (parts[3] or ''):lower() == 'on' or nil);
+        print('[crystalboy] diagnostic notes ' .. (rawget(_G, 'CB_DIAG') and 'on' or 'off'));
+        return;
+    end
+
     if sub == 'scale' then
         local n = tonumber(parts[3]);
         if n and n >= 1 and n <= 4 and math.floor(n) == n then

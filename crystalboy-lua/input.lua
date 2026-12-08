@@ -27,6 +27,9 @@ local Input = {};
 ---------------------------------------------------------------------
 local reported = {};
 local function diag(context, msg)
+    -- (2026-12-07, shandi235, Dexee) these notes are for debugging only: shown in chat only after /cb diag on
+    -- (rawset(_G, 'CB_DIAG', true)); an XInput controller printed one at every log in
+    if not rawget(_G, 'CB_DIAG') then return; end
     if reported[context] then return; end
     reported[context] = true;
     print(('[crystalboy] DIAG input.%s: %s'):fmt(tostring(context), tostring(msg)));

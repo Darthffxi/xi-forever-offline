@@ -2,6 +2,27 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.17 (next)
+
+### New
+• Stinkshell 2.0: the cross-world chat now works like a real linkshell. Lines show in your normal chat log as [Stinkshell] <Name> text in their own pearl colour (/stink color green, aqua, gold, rose, purple or coral), you talk with /sl like /l, and the old 1999 chat-room window is now a small shell panel in the game's menu style with members and a Say box (/stink or /sl to open). /stink joins on adds the join and leave lines; /stink log off keeps the chat log quiet.
+• Stinkshell quick talk: press Alt+L and the chat line opens with /sl already typed, like Ctrl+L does for your linkshell (/stink key ^k for Ctrl+K, or any key you like).
+• Stinkshell on Discord: the new #stinkshell channel shows the shell's chat, and what people type there shows in game as discord: Name, next to website: and mobile:.
+• Your own gambits by SprinklesAK: your character (and bot players in your party) can run the squad mates' gambits. !gambits on | off, !gambits set <number> picks a Rule Set of your main job, and the Gambits editor lists you and your party's bots as members.
+• Goblin Bounty Hunters on or off for your world: !bountyhunters on | off (on by default). By SprinklesAK. Thanks Leith.
+• !merits: with Expanded merit caps on, raise a merit past the era limits from your Mog House (!merits up hp, !merits up str 3, !merits down <name>; !merits hp shows where it stands). The game's own merit menu greys the + out at the era numbers, so this goes around it. Thanks krazy, Phenomffxi and Art-Machine.
+• Gear scaling under level sync (RULES > Comforts, off by default): on, gear above your synced or capped level stays on with its stats scaled down; off, it comes off as before. Thanks UnNamedKiller.
+• Team updates skip draft pull requests until they're marked ready.
+
+### Fixes
+• Bot players no longer lag the game: their auction house checks could freeze the server for up to half of every minute (lag spikes, and R0s with a full squad). They now share one look every 30 seconds. Thanks Vinci Alessandro.
+• A Thief in Norg follows Short quest waits. Thanks Jaymz.
+• The Snow Bunny Hat can be used. Thanks Josh.
+• Fated monsters' names show with spaces, not underscores. Thanks Furion.
+• Onion Cap, Onion Harness, the Gil Nabber Shirt and the casket costumes go in Mog Wardrobe 8. Thanks Jaymz.
+• Crystal Boy's debugging notes stay out of your chat (/cb diag on shows them). Thanks shandi235.
+• The Expanded merit caps tip says it takes effect the next time you log in.
+
 ## v0.4.16 · 6 December 2026
 
 ### New

@@ -977,6 +977,7 @@ RATE_DEFAULTS.update({"squad_keep_gear": False})   # gear given to the squad is 
 RATE_DEFAULTS.update({"spell_scrolls": False})  # squad mates need scrolls for spells of level 18+ (blue magic from monsters) (squad.lua)
 RATE_DEFAULTS.update({"weddings": True})   # (2026-11-27) the 2009 wedding service (modules/wedding, from KiplingFFXI); dev-only switch on the Era page
 RATE_DEFAULTS.update({"short_quest_waits": True})   # Chocobo's Wounds 1 minute, Forge Your Destiny 1 hour (late/quest_waits.lua)
+RATE_DEFAULTS.update({"gear_scaling_sync": False})   # (2026-12-07, UnNamedKiller) on = gear above your synced level stays on, its stats scaled down (map.DISABLE_GEAR_SCALING false)
 RATE_DEFAULTS.update({"event_harvest": True, "event_starlight": True, "event_egg_hunt": True, "event_horro": True, "event_doll": True})   # one switch per seasonal event (events_mode.lua)
 RATE_DEFAULTS.update({"events": "date"})   # seasonal events: "date" (their own dates), "on" (all year), "off" (events_mode.lua)
 RATE_DEFAULTS.update({"modern_stacks": True})   # item stacks as in today's game (12 / 99); off = Phoenix's era stacks (stack_mode.py)
@@ -1332,6 +1333,8 @@ def load_rates(here):
             rates["squad_all_gear"] = bool(saved["squad_all_gear"])
         if "short_quest_waits" in saved:
             rates["short_quest_waits"] = bool(saved["short_quest_waits"])
+        if "gear_scaling_sync" in saved:
+            rates["gear_scaling_sync"] = bool(saved["gear_scaling_sync"])
         if "weddings" in saved:
             rates["weddings"] = bool(saved["weddings"])
         if "events" in saved:
@@ -1446,7 +1449,7 @@ def apply_preset(rates, name):
                          ("squad_call_cooldown", 5), ("full_bags", True), ("modern_stacks", True), ("spell_scrolls", False), ("squad_keep_gear", False), ("training_dummies", False), ("training_dummies_explicit", False), ("bots_pass_loot", True), ("squad_all_gear", False),
                          ("xitrove", False),      # (a preset never switches XITrove on or off: it keeps what this PC has)
                          ("xitrove_squad_bags", False),
-                         ("short_quest_waits", True), ("weddings", True), ("events", "date"), ("event_harvest", True), ("event_starlight", True), ("event_egg_hunt", True), ("event_horro", True), ("event_doll", True)):
+                         ("short_quest_waits", True), ("gear_scaling_sync", False), ("weddings", True), ("events", "date"), ("event_harvest", True), ("event_starlight", True), ("event_egg_hunt", True), ("event_horro", True), ("event_doll", True)):
         out[key] = rates.get(key, default)
     out["crowds_per_zone"] = rates.get("crowds_per_zone", 15)
     if out["buff_range"] not in BUFF_RANGES:
@@ -1639,6 +1642,8 @@ def apply_rates(server_dir, rates):
         _skill = 1.0
     wanted["map.lua"].append(("SKILLUP_AMOUNT_MULTIPLIER", max(1, int(_skill // 5)), "int"))
     wanted["map.lua"].append(("FISHING_ENABLE", True, "bool"))
+    # (2026-12-07, UnNamedKiller) RULES > Comforts "Gear scaling under level sync": off = gear above your synced or capped level comes off (as Phoenix)
+    wanted["map.lua"].append(("DISABLE_GEAR_SCALING", not rates.get("gear_scaling_sync", False), "bool"))
     # (2026-11-22, Poptart) "TP gain: you, your squad and pets" is one rule: squad mates (the server's trusts), pets and
     # an adventuring fellow follow your own multiplier
     try:

@@ -14,6 +14,10 @@ key (X-Stink-Key); the relay keeps only a hash of it.
                                   (2026-11-27) also kind "wedding" / "wedding_soon" with mode "Wedding": name and extra
                                   are the couple, job the palace (SAN / BAS / WIN); shown the same way
   GET  /announcements?since=N     -> {"seq", "lines": [...]}  the hardcore lines only, no waiting (the hub's launcher)
+  POST /discord {"user", "name", "text"}  (2026-12-07) a line from the Stinkshell channel on Discord, sent by
+                                  stinkshell_discord.py on this same machine: header X-Stink-Bridge with the secret in
+                                  bridge.txt, from 127.0.0.1 and not through Caddy. Shows as "discord: Name"; mutes and
+                                  bans stick to the Discord account; no /commands; they are not listed as in the room.
 Website visitors (2026-11-23): the chat room page on xiforever.com talks to the relay straight from the browser (CORS,
 only for the site's own address). A visitor picks a nickname and shows as "website: Nick", so nobody on the website can
 take a character's name. Their key lives in the browser; a ban of a website name also bans that visitor's network
@@ -48,6 +52,7 @@ WEDDING_KINDS = ("wedding", "wedding_soon")   # (2026-11-27) a ceremony in a pla
 WEDDING_PLACES = {"SAN": "Chateau d'Oraguille", "BAS": "the Metalworks", "WIN": "Heavens Tower"}
 WEB_PREFIX = "website: "
 APP_PREFIX = "mobile: "    # (2026-11-24) the XIFO phone app: header X-Stink-App: 1
+DISCORD_PREFIX = "discord: "   # (2026-12-07) the Stinkshell channel on Discord (stinkshell_discord.py)
 WEB_NAME_RE = re.compile(r"^[A-Za-z0-9_]{2,15}$")
 SITE_ORIGINS = {"https://xiforever.com", "https://www.xiforever.com"}
 
@@ -76,6 +81,10 @@ def web_target(args):
         return [APP_PREFIX + args[1]] + args[2:]
     if args and args[0].lower().startswith("mobile:") and len(args[0]) > 7:
         return [APP_PREFIX + args[0][7:]] + args[1:]
+    if args and args[0].lower() == "discord:" and len(args) > 1:
+        return [DISCORD_PREFIX + args[1]] + args[2:]
+    if args and args[0].lower().startswith("discord:") and len(args[0]) > 8:
+        return [DISCORD_PREFIX + args[0][8:]] + args[1:]
     return args
 
 
@@ -102,6 +111,13 @@ class Room:
             os.chmod(owner, 0o600)
         with open(owner, encoding="utf-8") as handle:
             self.owner_code = handle.read().strip()
+        bridge = os.path.join(data, "bridge.txt")         # (2026-12-07) the Discord bridge's secret
+        if not os.path.exists(bridge):
+            with open(bridge, "w", encoding="utf-8") as handle:
+                handle.write(secrets.token_hex(16) + "\n")
+            os.chmod(bridge, 0o600)
+        with open(bridge, encoding="utf-8") as handle:
+            self.bridge_code = handle.read().strip()
 
     def save(self):
         path = os.path.join(self.data, "state.json")
@@ -134,6 +150,30 @@ class Room:
 
     def key_of(self, screen):
         return self.state["names"].get(clean(screen, MAX_NAME + len(WEB_PREFIX) + 3).lower())
+
+    def discord_say(self, user, name, text):
+        """(2026-12-07) A line from Discord: "discord: Name". Its key is the Discord account, so a mute or ban sticks
+        to the account whatever it is called. Never a /command, and never listed as in the room."""
+        user = re.sub(r"[^0-9]", "", str(user))[:24]
+        if not user:
+            return {"error": "no user"}
+        kh = keyhash("discord:" + user)
+        base = re.sub(r"[^A-Za-z0-9_]", "", str(name or ""))[:MAX_NAME] or "Friend"
+        text = clean(text)
+        if not text:
+            return {"error": "Nothing to send."}
+        if text.startswith("/"):
+            return {"error": "No commands from Discord."}
+        with self.lock:
+            screen = self.screen_for(kh, base, DISCORD_PREFIX)
+            if self.banned(kh):
+                return {"error": "banned"}
+            if self.muted(kh):
+                return {"error": "muted"}
+            if not self.rate_ok(kh):
+                return {"error": "slow"}
+        self.add("say", screen, text)
+        return {"ok": True}
 
     def note_ip(self, kh, ip):
         """A website visitor's network address (as a hash), so a ban also covers a cleared browser."""
@@ -384,6 +424,12 @@ def make_handler(room):
                 with room.lock:
                     room.note_ip(kh, iphash(ip))
 
+        def bridge(self):
+            """(2026-12-07) The Discord bridge on this machine: loopback, not through Caddy, with the secret."""
+            code = self.headers.get("X-Stink-Bridge", "")
+            return (self.client_address[0] in ("127.0.0.1", "::1") and not self.headers.get("X-Forwarded-For")
+                    and not self.site() and bool(code) and secrets.compare_digest(code, room.bridge_code))
+
         def key(self):
             key = self.headers.get("X-Stink-Key", "")
             return keyhash(key) if re.fullmatch(r"[0-9a-f]{32,64}", key or "") else None
@@ -418,6 +464,10 @@ def make_handler(room):
                 return self.reply(200, answer)
             if path == "/say":
                 return self.reply(200, room.say(kh, body.get("name", ""), body.get("text", ""), web))
+            if path == "/discord":
+                return self.reply(200 if self.bridge() else 403,
+                                  room.discord_say(body.get("user"), body.get("name"), body.get("text"))
+                                  if self.bridge() else {"error": "not the bridge"})
             if path == "/announce":
                 if web:
                     return self.reply(403, {"error": "not from the website"})

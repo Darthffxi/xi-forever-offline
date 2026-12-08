@@ -326,7 +326,10 @@ S("map.MERIT_CAPS_EXPANDED", "rules", "Comforts", FLAG, "Expanded merit caps",
       "an upgrade does stays the era's, merits the era doesn't have stay off, and at level 75 only the first 10 "
       "upgrades of HP and MP count. Iron, Steel and Silver characters always keep the era's limits. Off = the era's "
       "limits. Upgrades you buy above the era's limits are kept if you switch it off again, and come back when you "
-      "switch it on. 'Full merits' on overrides this. Needs a server restart. (Penta, JDHenry86, krazy)")
+      "switch it on. 'Full merits' on overrides this. Takes effect the next time you log in. (Penta, JDHenry86, krazy)")
+S("gear_scaling_sync", "rules", "Comforts", SWITCH, "Gear scaling under level sync",
+  tip="Gear above your synced or capped level stays on, with its stats scaled down to that level (the later game's "
+      "way). Off = the era, as Phoenix: that gear comes off when you sync or enter a capped area. (UnNamedKiller)")
 S("map.AH_ANYWHERE", "rules", "Comforts", FLAG, "Auction house from anywhere",
   tip="For the ahgo add-on (OPTIONS > Addons): its /ah command opens the auction house wherever you stand, and with "
       "this on you can bid and sell there from any area. Off = the era: the auction house only answers in areas "
