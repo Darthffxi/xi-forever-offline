@@ -293,7 +293,7 @@ def _xitrove_held(cfg, kit, action, run):
     except launcher_trove.TroveRefusal as e:
         raise KeepError(str(e))
     try:
-        yield
+        yield held                                     # (held.history: for "erase", what shows XITrove history; [] = none)
     finally:
         held.__exit__(None, None, None)
 
@@ -341,27 +341,41 @@ def _restore(cfg, kit, path, log, run, setup):
 BOT_ACCOUNT_BASE = 21000000                     # bot players' accounts start here (launcher_armory, bots.cpp)
 
 
-def erase_world(cfg, kit, server_dir, log=print, run=subprocess.run, backup=None):
+def erase_world(cfg, kit, server_dir, log=print, run=subprocess.run, backup=None, running=None):
     """Starts the world over: every character (yours, your squads, bot players, visitors' copies), the auction house,
     linkshells, mail, server records... everything in the database goes, and the server's own tables are loaded fresh.
     Kept: your game logins (the accounts, so you sign in as before), the launcher's settings, add-ons and the character
     backup files in the kit. A full copy of the database is saved first (backups/world/db-before-erase-*.sql.gz;
-    "put back" restores it). The game servers must be stopped and the kit's database running. Returns the copy's path."""
+    "put back" restores it). The game servers must be stopped and the kit's database running. Returns the copy's path.
+    (XITrove, 2026-12-07) A world that has used XITrove is started over the XITrove way: its trove goes with everything
+    else, the copy is XITrove's own backup (backups/db-before-erase-*.sql and its manifest; put back only with
+    python launcher_trove.py restore <that file>), and the new world gets an audit record and a new epoch. See
+    launcher_trove's comment above REPLACEMENTS. `running` (tests): whether the game servers run."""
     import launcher_setup as setup
     if not cfg.get("mariadb_dir"):
         raise KeepError("Only a world with the kit's own database can be started over here.")
-    with _xitrove_held(cfg, kit, "erase", run):     # (XITrove M3: before the copy is made and before anything is dropped)
-        return _erase_world(cfg, kit, server_dir, log, run, backup, setup)
+    with _xitrove_held(cfg, kit, "erase", run) as held:   # (XITrove M3: before the copy is made and before anything is dropped)
+        return _erase_world(cfg, kit, server_dir, log, run, backup, setup, held.history, running)
 
 
-def _erase_world(cfg, kit, server_dir, log, run, backup, setup):
+def _erase_world(cfg, kit, server_dir, log, run, backup, setup, history=None, running=None):
+    import launcher_trove as trove
     mdb, port, name = cfg["mariadb_dir"], int(cfg.get("db_port", 3306)), cfg["db_name"]
     if not re.fullmatch(r"\w+", name):
         raise KeepError("The database's name is not one this can start over.")
     files = setup.import_order(server_dir)
     if not files:
         raise KeepError("The server's SQL files were not found, so the world was not started over.")
-    copy = (backup or backup_now)(cfg, kit, kind="before-erase", log=log, run=run)
+    record = None
+    if history:
+        log("This world has used XITrove (" + ", ".join(history) + "): everything stored in it goes with the rest.")
+        try:
+            record = trove.start_over_backup(cfg, kit, history, log=log, run=run, running=running)
+        except trove.TroveRefusal as e:
+            raise KeepError(str(e))
+        copy = record["dump"]
+    else:
+        copy = (backup or backup_now)(cfg, kit, kind="before-erase", log=log, run=run)
     folder = backup_folder(kit)
     os.makedirs(folder, exist_ok=True)
     accounts = os.path.join(folder, f"erase-accounts-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}.sql")
@@ -380,6 +394,8 @@ def _erase_world(cfg, kit, server_dir, log, run, backup, setup):
         try:
             setup.sql(mdb, port, "root", setup.portable_keys(cfg)["root"],
                       f"DROP DATABASE IF EXISTS `{name}`; CREATE DATABASE `{name}`{charset};", run=run)
+            if record is not None:                     # (XITrove: the new world has history from its first moment)
+                trove.start_over_begun(cfg, record, run=run)
             log("The world is empty. Loading the server's tables (a few minutes)...")
             for index, path in enumerate(files, 1):        # (setup.import_sql, but into this install's own database)
                 if index % 20 == 1 or index == len(files):
@@ -392,13 +408,23 @@ def _erase_world(cfg, kit, server_dir, log, run, backup, setup):
             setup.sql(mdb, port, cfg["db_user"], cfg["db_pass"],
                       f"SET foreign_key_checks=0; SOURCE {accounts.replace(os.sep, '/')}; SET foreign_key_checks=1;",
                       database=name, run=run)
-        except (RuntimeError, OSError, ValueError, KeyError) as e:
+            if record is not None:                     # (XITrove: a new epoch, and the record that the new world is complete)
+                trove.start_over_done(cfg, kit, record, run=run)
+        except (RuntimeError, OSError, ValueError, KeyError, trove.TroveRefusal) as e:
+            if record is not None:
+                raise KeepError(f"Starting over stopped part way ({e}). The old world is saved as backups\\{record['file']}. "
+                                "Put it back with XITrove's restore (game closed, launcher open): python launcher_trove.py "
+                                f"restore backups\\{record['file']}")
             raise KeepError(f"Starting over stopped part way ({e}). Put the world back from {os.path.basename(copy)} "
                             "(SYSTEM > the world's copies), or run the first-time setup's database step again.")
     finally:
         _remove(accounts)
     _set_aside_crystalboy_claims(cfg, folder, log)
-    log(f"The world was started over. Your logins are kept; the old world is saved as {os.path.basename(copy)}.")
+    if record is not None:
+        log(f"The world was started over, its XITrove with it. Your logins are kept; the old world is saved as "
+            f"backups\\{record['file']} (to put it back: python launcher_trove.py restore backups\\{record['file']}).")
+    else:
+        log(f"The world was started over. Your logins are kept; the old world is saved as {os.path.basename(copy)}.")
     return copy
 
 

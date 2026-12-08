@@ -2138,7 +2138,7 @@ def _restore_world(cfg, dump_path, kit, confirm, log, run, running, operator, ho
         except Exception as e:
             raise TroveRefusal("check", f"The database could not be read ({str(e)[:160]}). Nothing was changed. (If the database "
                                         "does not start at all: OPERATOR-RECOVERY.md, 'The database does not start'.)") from e
-        if not manifest.get("world_id") or manifest["world_id"] != here:
+        if not manifest.get("world_id") or (manifest["world_id"] != here and not _started_over_from(q_live, manifest)):
             raise TroveRefusal("backup", "That backup is not a backup of this world. Nothing was changed.")
         if not facts.get("charset"):
             raise TroveRefusal("check", "The game database was not found. Nothing was changed.")
@@ -2735,16 +2735,31 @@ def restore_dump(cfg, dump_path, kit=None, confirm=None, log=print, run=subproce
 # database back from a copy" (launcher_world_keep.restore: the command launcher_world.py restore, and the take-back of
 # an open world's update), and so the open world's update itself, whose way back is that restore. All of them drop the
 # database and load it again in place: no validation, no new world epoch, no record, no folder of before. For a world
-# that has ever used XITrove they are refused here, before their first statement - also when XITrove is switched off
-# now and also when the trove is empty. A world that never used XITrove is not touched by any of this.
+# that has ever used XITrove the restore and the update are refused here, before their first statement - also when
+# XITrove is switched off now and also when the trove is empty. A world that never used XITrove is not touched by any
+# of this.
+#
+# "Start the world over" is the exception (2026-12-07, Discord: "adding Trove prevents you from resetting your world";
+# the owner: build it). Starting over throws the trove away with everything else, so nothing can be duplicated; what
+# made it unsafe was only its way back. For a world with history it therefore goes the XITrove way (start_over_*):
+#   1. the copy before is XITrove's own backup (dump_database, with its manifest) in backups\, not the plain copy;
+#   2. right after the database is emptied, an audit record "start-over" is written (so from then on, half done or
+#      done, the world has history and the in-place restore of anything stays refused);
+#   3. when the server's tables and the logins are back: a new world epoch and a second record "start-over-done".
+# The way back is XITrove's restore of exactly that backup (restore_world accepts it although the new world has no
+# world id yet: the record names the backup's world id and SHA-256). Every other refusal (an unfinished or running
+# restore, a guard, folders of a restore, a history that cannot be established) still applies to the erase.
 # ---------------------------------------------------------------------------------------------------------------------
 REPLACEMENTS = {
     "erase": ("Starting the world over",
-              "The launcher has no way to start a world with XITrove history over. Nothing was erased."),
+              "Nothing was erased. Settle what is named above first (python launcher_trove.py status shows where things "
+              "stand; dev/xitrove-docs/OPERATOR-RECOVERY.md, section 13), then start the world over again."),
     "restore": ("Putting the database back from this copy",
                 "A world with XITrove history is only put back with XITrove's own restore, from a backup made by the launcher "
-                "(CHARACTERS page, Whole database; it builds the world in a new database folder, checks it and keeps the folder "
-                "of before). dev/xitrove-docs/OPERATOR-RECOVERY.md describes it and what to do when it stops. Nothing was changed."),
+                "(backups\\db-*.sql with its .manifest.json; CHARACTERS page, Whole database, makes one). It builds the world in a "
+                "new database folder, checks it and keeps the folder of before: python launcher_trove.py restore backups\\<file>.sql "
+                "(close the game first; the launcher keeps the database running). dev/xitrove-docs/OPERATOR-RECOVERY.md describes "
+                "it and what to do when it stops. Nothing was changed."),
     "update": ("This update",
                "An open world takes an update back by putting its database back in place, and that is not done for a world with "
                "XITrove history, so the update is not started either. Nothing was changed. Update this world with the launcher's "
@@ -2785,7 +2800,9 @@ def _replacement_refusal(code, action, why):
 def require_no_history(cfg, kit=None, action="restore", run=subprocess.run):
     """The database's part of require_replaceable: asked of the database that is running. Refuses (code 'history')
     when the world has XITrove history, (code 'marked' / 'check') when another launcher folder is restoring this
-    database or that cannot be established, and (code 'check') when the history cannot be read."""
+    database or that cannot be established, and (code 'check') when the history cannot be read.
+    For action 'erase' a history is not refused: it is returned (the list of findings; empty = never used), and the
+    erase then goes the XITrove way (see above)."""
     kit = kit or KIT_DIR
     try:
         q = cli_runner(cfg, run=run)
@@ -2797,6 +2814,8 @@ def require_no_history(cfg, kit=None, action="restore", run=subprocess.run):
         said = str(e).strip().splitlines()[-1][:160] if str(e).strip() else type(e).__name__
         raise _replacement_refusal("check", action, "it could not be established whether this world has XITrove history "
                                                      f"({said}), and without that answer the database is not replaced.") from e
+    if action == "erase":
+        return found
     if found:
         raise _replacement_refusal("history", action, "this world has XITrove history (" + ", ".join(found) + "). That counts "
                                    "whether or not XITrove is switched on now and whether or not anything is stored. This way of "
@@ -2807,7 +2826,8 @@ def require_no_history(cfg, kit=None, action="restore", run=subprocess.run):
 def require_replaceable(cfg, kit=None, action="restore", run=subprocess.run):
     """Before one of the kit's own whole-database replacements (see above): refuses unless it is established that
     no restore of XITrove's is unfinished or under way for this database and that the world has no XITrove history.
-    Reads only. The files are looked at first (an unfinished restore may mean there is no usable database to ask)."""
+    Reads only. The files are looked at first (an unfinished restore may mean there is no usable database to ask).
+    For 'erase' a history is allowed and returned (require_no_history); the other actions return None."""
     kit = kit or KIT_DIR
     if action not in REPLACEMENTS:
         raise ValueError(action)
@@ -2830,7 +2850,7 @@ def require_replaceable(cfg, kit=None, action="restore", run=subprocess.run):
             raise _replacement_refusal("previous", action,
                                        f"folders of a whole-world restore of XITrove's lie in {mariadb_dir} (" + ", ".join(sorted(folders)[:3])
                                        + "); python launcher_trove.py status shows what they are.")
-    require_no_history(cfg, kit, action, run)
+    return require_no_history(cfg, kit, action, run)
 
 
 class replacing_world:
@@ -2840,6 +2860,7 @@ class replacing_world:
 
     def __init__(self, cfg, kit=None, action="restore", run=subprocess.run):
         self.cfg, self.kit, self.action, self.run, self.lock = cfg, kit or KIT_DIR, action, run, None
+        self.history = None                                # ('erase' only) what shows XITrove history; [] = never used
 
     def __enter__(self):
         lock = _Busy(self.kit, "restore")
@@ -2849,7 +2870,7 @@ class replacing_world:
             raise _replacement_refusal("busy", self.action, "a backup or a restore of this database is running ("
                                        + _holder(e.held) + ").") from e
         try:
-            require_replaceable(self.cfg, self.kit, self.action, self.run)
+            self.history = require_replaceable(self.cfg, self.kit, self.action, self.run)
         except BaseException:
             lock.__exit__(None, None, None)
             raise
@@ -2861,6 +2882,109 @@ class replacing_world:
         if lock is not None:
             lock.__exit__(*problem)
         return False
+
+
+# ----- "Start the world over" for a world with XITrove history (see the comment above REPLACEMENTS) -----
+START_OVER = "start-over"                                  # warehouse_admin.action of the record written when the database was emptied
+START_OVER_DONE = "start-over-done"                        # ...and of the one written when the new world is complete
+
+
+def start_over_backup(cfg, kit=None, history=(), log=print, run=subprocess.run, running=None):
+    """Step 1: XITrove's own backup of the world before (backups\\db-before-erase-<time>.sql and its manifest).
+    Called inside replacing_world(..., 'erase'), by the thread that holds the lock (dump_database enters it again).
+    Returns the record the next steps write. Raises TroveRefusal when no restorable copy was made: then nothing
+    was erased (a copy that was made but cannot be restored is kept and named)."""
+    kit = kit or KIT_DIR
+    observe = lambda: servers_running() if running is None else bool(running() if callable(running) else running)
+    if observe():
+        raise TroveRefusal("running", "The game servers are running. Close the game (it stops the servers), then start over. "
+                                      "Nothing was erased.")
+    stamp, path = time.strftime("%Y%m%d-%H%M%S"), None
+    for suffix in [""] + [f"-{n}" for n in range(2, 100)]:
+        candidate = os.path.join(kit, "backups", f"db-before-erase-{stamp}{suffix}.sql")
+        if not any(os.path.exists(p) for p in (candidate, candidate + ".part", manifest_path(candidate))):
+            path = candidate
+            break
+    if path is None:
+        raise TroveRefusal("backup", "No free name for the copy of the world was found in backups. Nothing was erased.")
+    log("Saving the whole world first with XITrove's backup (a few minutes)...")
+    try:
+        dump_database(cfg, path, reason="before-erase", kit=kit, log=log, run=run, running=running)
+        manifest = read_manifest(path)                     # (checked against the file, as the restore will)
+    except (RuntimeError, TroveRefusal) as e:
+        raise TroveRefusal("backup", f"The copy of the world before could not be made ({str(e)[:300]}). Nothing was erased.") from e
+    name = os.path.basename(path)
+    if manifest.get("servers_running") is not False:
+        raise TroveRefusal("running", f"The game servers ran while the copy was made, so {name} could not be restored. Close the "
+                                      "game, then start over. Nothing was erased (that copy is kept).")
+    if not manifest.get("world_id"):
+        raise TroveRefusal("backup", f"The copy {name} does not say which world it is of, so it could not be restored. Nothing was erased.")
+    try:
+        old = epoch(cli_runner(cfg, run=run))
+    except Exception as e:
+        raise TroveRefusal("check", f"The world's XITrove epoch could not be read ({str(e)[:160]}). Nothing was erased.") from e
+    return {"dump": os.path.abspath(path), "file": name, "sha256": manifest["sha256"], "world_id": manifest["world_id"],
+            "made": manifest.get("made"), "old_epoch": old, "history": list(history or ())}
+
+
+def start_over_begun(cfg, record, run=subprocess.run):
+    """Step 2, right after the database was emptied and created again: the audit record that gives the new world
+    history from its first moment (so a start-over that stops half way can only be put back with XITrove's restore)
+    and that names the backup that restore will accept (_started_over_from)."""
+    detail, before = _start_over_row(record)
+    text = (ADMIN_DDL + ";\n" + _bind(f"INSERT INTO {ADMIN_TABLE} (accid, action, detail, state_before, state_after, operator) "
+                                      "VALUES (0, ?, ?, ?, ?, ?);\n", (START_OVER, detail, before, "begun", "")))
+    run_sql(cfg, text, database=cfg["db_name"], root=True, run=run)
+
+
+def _start_over_row(record):
+    """(detail, state_before) of the 'start-over' record."""
+    before = {k: record[k] for k in ("world_id", "sha256", "file", "made", "old_epoch", "history")}
+    return (f"The world was started over; the world before is in backups\\{record['file']}.", json.dumps(before, sort_keys=True))
+
+
+def start_over_done(cfg, kit, record, run=subprocess.run):
+    """Step 3, when the server's tables and the logins are back: a new world epoch (as a restore gives one) and the
+    record that the new world is complete; the epoch is noted in backups\\xitrove-epochs.log. Returns the epoch."""
+    kit = kit or KIT_DIR
+    new = _new_epoch(kit, [record.get("old_epoch")])
+    detail, before = _start_over_row(record)
+    # (the server's SQL that was loaded in between creates the audit table only if it is missing; should a file of it
+    # ever replace the table, the 'start-over' record is written again here, so the way back stays open)
+    text = ADMIN_DDL + ";\nSTART TRANSACTION;\n" + _bind(
+        f"INSERT INTO {ADMIN_TABLE} (accid, action, detail, state_before, state_after, operator) SELECT 0, ?, ?, ?, ?, '' FROM DUAL "
+        f"WHERE NOT EXISTS (SELECT 1 FROM {ADMIN_TABLE} WHERE accid = 0 AND action = ? AND state_before = ?);\n",
+        (START_OVER, detail, before, "begun (written again after the server's tables were loaded)", START_OVER, before))
+    text += "".join(
+        f"INSERT INTO server_variables (name, value) VALUES ({_literal(n)}, {v}) ON DUPLICATE KEY UPDATE value = VALUES(value);\n"
+        for n, v in zip(EPOCH_VARS, new))
+    text += _bind(f"INSERT INTO {ADMIN_TABLE} (accid, action, detail, state_before, state_after, operator) VALUES (0, ?, ?, ?, ?, ?);\n",
+                  (START_OVER_DONE, "The new world is complete: the server's tables and the logins are in, and it has a new epoch.",
+                   json.dumps({"world_id": record["world_id"], "sha256": record["sha256"]}, sort_keys=True),
+                   json.dumps({"epoch": new}), ""))
+    run_sql(cfg, text + "COMMIT;\n", database=cfg["db_name"], root=True, run=run)
+    _append(kit, EPOCH_LOG, f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {new[0]}/{new[1]} after starting the world over "
+                            f"(the world before: {record['file']})")
+    return new
+
+
+def _started_over_from(q, manifest):
+    """Is this backup the one a start-over of THIS world made of the world before? (The world it replaced has another,
+    or no, world id; the restore accepts that one backup all the same: same world id and same SHA-256 as the record.)"""
+    try:
+        if not has_table(q, ADMIN_TABLE):
+            return False
+        for row in q(f"SELECT state_before FROM {ADMIN_TABLE} WHERE accid = 0 AND action = ?", (START_OVER,)):
+            try:
+                before = json.loads(row[0] or "")
+            except (TypeError, ValueError):
+                continue
+            if isinstance(before, dict) and before.get("world_id") and before.get("world_id") == manifest.get("world_id") \
+                    and before.get("sha256") and before.get("sha256") == manifest.get("sha256"):
+                return True
+    except Exception:
+        return False
+    return False
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -3085,6 +3209,7 @@ def _status(cfg, kit):
 def main(argv):
     """python launcher_trove.py status | inspect <account id or character name> | unlock <account id> --operator NAME
                                | recover | rollback | discard-previous [<folder name>]
+                               | restore <backup.sql> [--confirm CODE]
                                | restore-unstartable <backup.sql> [--confirm CODE] [--operator NAME]"""
     kit = KIT_DIR
     mode = argv[1] if len(argv) > 1 else "status"
@@ -3133,6 +3258,32 @@ def main(argv):
                           f"To remove it: python launcher_trove.py discard-previous {item['name']}")
                 return 0
             discard_previous(cfg, argv[2], kit)
+            return 0
+        if mode == "restore" and len(argv) > 2:
+            # XITrove's whole-world restore of a launcher backup (backups\db-*.sql with its manifest), for example the
+            # world before "Start the world over". The game must be closed and the database running (the launcher open).
+            # The first run reads the backup in beside the world, prints what would be lost and a code, and changes
+            # nothing; the second, with --confirm <code>, restores.
+            path = os.path.abspath(argv[2])
+            code = "RESTORE-" + _sha256(path)[:8].upper() if os.path.isfile(path) else None
+            given = argv[argv.index("--confirm") + 1] if "--confirm" in argv and argv.index("--confirm") + 1 < len(argv) else None
+            asked = []
+
+            def confirm(info):
+                print(info["text"])
+                if given is not None and given == code:
+                    return True
+                asked.append(1)
+                return False
+            try:
+                restore_world(cfg, path, kit=kit, confirm=confirm, operator=operator)
+            except TroveRefusal as e:
+                if e.code == "cancelled" and asked:
+                    print(f"Nothing was changed. To do this, run it again with: --confirm {code}")
+                    return 3
+                raise
+            print("Done: the world was restored from the backup. The database folder of before is kept "
+                  "(python launcher_trove.py discard-previous shows it).")
             return 0
         if mode == "restore-unstartable" and len(argv) > 2:
             # The recovery path for a database that does not start. Only from here, only for the backup that is named,

@@ -188,13 +188,20 @@ If a statement's connection to the database cannot be opened in time, the launch
 
 The kit has three ways of its own to replace the whole database in place: the launcher's "Start the world over", `launcher_world.py restore <copy>` (also used by itself when an open world's update is taken back), and the open world's update, whose way back is that restore. They drop the database and load it again without checking the result, without a new world epoch and without a folder of before.
 
-For a world with XITrove history they are refused before anything is changed, saved or dropped. History means: any trove account, stored stack, character token, transfer log row or audit record, or a world epoch. It counts when XITrove is switched off now and when the trove is empty. They are also refused while a whole-world restore of XITrove's is unfinished or running, and when it cannot be established whether the world has history.
+For a world with XITrove history the restore and the update are refused before anything is changed, saved or dropped. History means: any trove account, stored stack, character token, transfer log row or audit record, or a world epoch. It counts when XITrove is switched off now and when the trove is empty. All three are also refused while a whole-world restore of XITrove's is unfinished or running, and when it cannot be established whether the world has history.
+
+"Start the world over" works for a world with history (since 2026-12-07), the XITrove way:
+- the trove and the squad mates' bags are erased with everything else;
+- the copy of the world before is XITrove's own backup, `backups\db-before-erase-<time>.sql` with its `.manifest.json` (not the plain copy in `backups\world`);
+- the new world gets an audit record `start-over` at once and, when it is complete, a new world epoch and a record `start-over-done` (the epoch is also in `backups\xitrove-epochs.log`).
+
+To put the world before back: close the game, keep the launcher open (it keeps the database running), and run `python launcher_trove.py restore backups\db-before-erase-<time>.sql`. It reads the backup in beside the world, prints what would be lost and a code, and changes nothing; run it again with `--confirm <code>` to restore. It is the ordinary whole-world restore (sections 3 to 9 apply). That backup is accepted although the new world is not the world it was made of: the `start-over` record names its world and its SHA-256. If a start-over stops part way, the same command is the way back.
 
 | What was refused | What to do |
 |---|---|
-| Putting the database back from a copy | Use XITrove's restore with a backup the launcher made (CHARACTERS, Whole database). A copy from `backups\world` has no manifest and is not accepted by it |
+| Putting the database back from a copy | Use XITrove's restore with a backup the launcher made (`backups\db-*.sql` with its manifest; CHARACTERS, Whole database makes one): `python launcher_trove.py restore backups\<file>.sql`. A copy from `backups\world` has no manifest and is not accepted by it |
 | An update of an open world | Nothing was changed and that release is left alone. Update the world with the launcher's own window (UPDATE); it saves the database and never puts one back by itself |
 | An update that was already in when this launcher arrived, and now cannot be taken back ("could not be taken back completely") | The world does not start by itself. The server and launcher files were put back, the database was not. Decide by hand: install the update again with the launcher's window, or restore a launcher backup with XITrove's restore. Then delete `backups\world\update\state.json` |
-| Start the world over | Not available for a world with XITrove history |
+| Start the world over | Refused only for the reasons above other than history (an unfinished or running restore, a guard, folders of a restore, a history that cannot be established), or when its XITrove backup could not be made or the game servers run. Settle that first (`python launcher_trove.py status`), then start over again |
 
 Do not empty XITrove's tables to get past the refusal.

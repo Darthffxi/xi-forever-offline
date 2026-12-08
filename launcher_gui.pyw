@@ -3564,9 +3564,11 @@ class UpdatesTab(tk.Frame):
             "Start the world over",
             "This erases EVERYTHING in your world: all your characters, their items and gil, your squad mates, the bot "
             "players, the auction house, linkshells, mail and Hardcore records. Characters away visiting another world "
-            "are erased too.\n\nKept: your game logins (you sign in as before), the launcher's settings, add-ons and "
+            "are erased too. If this world has used XITrove, everything stored in the trove and in squad mates' bags "
+            "is erased as well.\n\nKept: your game logins (you sign in as before), the launcher's settings, add-ons and "
             "the character backup files.\n\nA full copy of the old world is saved first (backups\\world, "
-            "db-before-erase-...).\n\nType ERASE to start over:", parent=self)
+            "db-before-erase-...; for a world that has used XITrove: backups\\db-before-erase-....sql, which only "
+            "XITrove's restore puts back).\n\nType ERASE to start over:", parent=self)
         if (typed or "").strip() != "ERASE":
             if typed is not None:
                 messagebox.showinfo("Start the world over", "Nothing was erased (you need to type ERASE).", parent=self)
