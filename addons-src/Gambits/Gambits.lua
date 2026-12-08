@@ -21,7 +21,7 @@ share codes).
 
 addon.name    = 'Gambits'
 addon.author  = 'XI: Forever Offline'
-addon.version = '0.4.24' -- (0.4.24, 2026-12-07, the sweep) a pet command may name its jug pet, avatar or maneuver (server cap petname1); Call rows wait 120 s (the squad's hidden wait is gone); a warning when every weapon skill rule waits for a skillchain; Summoner Rage / Ward: By rules or Off; Stock Thief pairs Sneak / Trick Attack with the weapon skill; (0.4.23, 2026-12-07) "Normal attacks" is no longer a setting of a Rule Set: it is the mate's Auto-attack in the Squads menu; (0.4.22, 2026-12-07, owner: combat choices in Gambits) weapon skills only by rules with "Add weapon skill rules" and the Melee reach conditions (cap wsonly1); the ranged attack of a mate at a range is a Stock row and a Summoner's automatic Rage / Ward choice is gone (cap stock2); (0.4.21, 2026-12-07, Gambits-only plan phase 2) the Stock sets are the default behaviour (server cap stock1): weapon skill rows (cap ws1), pet command rows, the subject Its pet and the pet conditions (cap pet1); Role, Mode and the switches are gone; (0.4.20, 2026-12-08) Stock starters for THF, BST and PUP: every squad job has one; (0.4.19, 2026-12-07) you and your party's bots as members: their kind and presence from the server (cap members1), no Summoner section or WS gear sets for them, labels (gambits off) / (engine off) / (not here); (0.4.18, 2026-12-06/07) Stock starters per job, the role Healer in role targets / filters, the condition "enemy is not of ecosystem" (server cap noteco1), SMN Apply preset, Best Enspell help; (0.4.17, 2026-12-05) "Also out of combat" checkbox on a rule (server cap ooc1); (0.4.16, 2026-12-05) "takes physical / magic damage" conditions (squad_editor.lua); 0.4.14-0.4.15 are the bags work
+addon.version = '0.4.25' -- (0.4.25, 2026-12-08) "Refresh early" checkbox on a spell rule (server cap early1; share code format 5), Options: "This window only" beside Theme (this window keeps its own colours); (0.4.24, 2026-12-07, the sweep) a pet command may name its jug pet, avatar or maneuver (server cap petname1); Call rows wait 120 s (the squad's hidden wait is gone); a warning when every weapon skill rule waits for a skillchain; Summoner Rage / Ward: By rules or Off; Stock Thief pairs Sneak / Trick Attack with the weapon skill; (0.4.23, 2026-12-07) "Normal attacks" is no longer a setting of a Rule Set: it is the mate's Auto-attack in the Squads menu; (0.4.22, 2026-12-07, owner: combat choices in Gambits) weapon skills only by rules with "Add weapon skill rules" and the Melee reach conditions (cap wsonly1); the ranged attack of a mate at a range is a Stock row and a Summoner's automatic Rage / Ward choice is gone (cap stock2); (0.4.21, 2026-12-07, Gambits-only plan phase 2) the Stock sets are the default behaviour (server cap stock1): weapon skill rows (cap ws1), pet command rows, the subject Its pet and the pet conditions (cap pet1); Role, Mode and the switches are gone; (0.4.20, 2026-12-08) Stock starters for THF, BST and PUP: every squad job has one; (0.4.19, 2026-12-07) you and your party's bots as members: their kind and presence from the server (cap members1), no Summoner section or WS gear sets for them, labels (gambits off) / (engine off) / (not here); (0.4.18, 2026-12-06/07) Stock starters per job, the role Healer in role targets / filters, the condition "enemy is not of ecosystem" (server cap noteco1), SMN Apply preset, Best Enspell help; (0.4.17, 2026-12-05) "Also out of combat" checkbox on a rule (server cap ooc1); (0.4.16, 2026-12-05) "takes physical / magic damage" conditions (squad_editor.lua); 0.4.14-0.4.15 are the bags work
 addon.desc    = 'Gambits: Rule Sets for your squad mates (Target -> Conditions -> Action).'
 addon.link    = ''
 
@@ -103,7 +103,9 @@ end
 -- section is open; (0.3.2) roles_open: the Party roles section is open
 local DEFAULTS = { theme = 'classic', scale = 100, interval = 1.0, hide_echo = true, win_w = 0, win_h = 0, show_all = false,
                    ws_open = false, roles_open = false }
-local PREFS = { show_all = true, ws_open = true, roles_open = true } -- (the editor may read and set only these)
+-- (0.4.25) own_theme = true ("This window only"): this window keeps its own colours. Not a default: the key is in a settings
+-- file only once the player ticked it, so a file saved before 0.4.25 stays as it is
+local PREFS = { show_all = true, ws_open = true, roles_open = true, own_theme = true } -- (the editor may read and set only these)
 local settingsLib
 do
     local ok, mod = pcall(require, 'settings')
@@ -177,6 +179,7 @@ local function clean_settings(s)
     s.show_all = s.show_all == true
     s.ws_open = s.ws_open == true
     s.roles_open = s.roles_open == true
+    if s.own_theme ~= true then s.own_theme = nil end
     return s
 end
 
@@ -452,7 +455,8 @@ function G.sync_theme(t, force)
 
     G.themeAt = t
     local shared, id = G.follow:poll(t, true)
-    local want = shared or G.settings.theme
+    -- (0.4.25, owner S3) "This window only": this window keeps its own saved theme whatever the character's shared choice is
+    local want = (not G.settings.own_theme and shared) or G.settings.theme
     if want ~= Ed.themeName then
         Ed.set_theme(want)
     end
@@ -473,7 +477,8 @@ function G.pick_theme(name)
         pcall(settingsLib.save)
     end
 
-    if G.follow and G.follow:pick(name, make_dir) then
+    -- (0.4.25) with "This window only" the choice stays here: the shared choice and the other windows are left alone
+    if not G.settings.own_theme and G.follow and G.follow:pick(name, make_dir) then
         G.theme_signal() -- (0.3.7) the Squads menu reads the choice at its next frame, not at its next look
     end
 
@@ -743,6 +748,16 @@ function G.start()
         set_pref = function(key, value)
             if PREFS[key] then
                 G.settings[key] = value == true
+                if key == 'own_theme' then
+                    G.settings[key] = value == true or nil
+                    -- (0.4.25) ticked: the colours shown now become this window's own; cleared: back to the shared choice
+                    if value == true then
+                        G.settings.theme = Ed.themeName or G.settings.theme
+                    end
+
+                    G.themeAt = nil
+                end
+
                 save_settings()
             end
         end,

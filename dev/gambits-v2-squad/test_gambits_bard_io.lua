@@ -190,7 +190,7 @@ do
           and helper:find('GetTier() == tier', 1, true) and helper:find('isDeleted()', 1, true),
           'gambits_container.cpp: tier 0 = HasStatusEffect(effect) as before; else the effect at exactly that tier')
     check(gc:find('predicateResults.push_back(HasStatusEffectTier(triggerTarget, predicate.condition_arg));', 1, true)
-          and gc:find('predicateResults.push_back(!HasStatusEffectTier(triggerTarget, predicate.condition_arg));', 1, true)
+          and gc:find('bool missing = !HasStatusEffectTier(triggerTarget, predicate.condition_arg);', 1, true) -- (2026-12-08: Refresh early adds to it)
           and not gc:find('HasStatusEffect(static_cast<xi::StatusEffect>(predicate.condition_arg))', 1, true),
           'STATUS and NOT_STATUS both use it (and nothing else reads their argument the old way)')
     local sq = assert(readAll(SERVER_ROOT .. '/modules/custom/cpp/squad.cpp'))
@@ -736,8 +736,8 @@ do
     refused(code:sub(1, #code - 5), 'check number', 'cut at the end')
     refused(code:sub(1, 10), 'check number', 'only the start')
     refused('GS1', 'too short', 'the prefix alone')
-    refused(code:gsub('^GS1', 'GS5'), 'newer Gambits',
-        'an unknown format version (GS5; GS2 is the F22 format since 0.4.0, GS3 and/or since 0.4.11, GS4 Also out of combat since 0.4.17)')
+    refused(code:gsub('^GS1', 'GS6'), 'newer Gambits',
+        'an unknown format version (GS6; GS2 is the F22 format since 0.4.0, GS3 and/or since 0.4.11, GS4 Also out of combat since 0.4.17, GS5 Refresh early since 0.4.25)')
     refused(code:sub(1, 30) .. '0' .. code:sub(31), 'never has', 'a character outside Base58 (0)')
     refused('GS1' .. string.rep('z', SC.MAX_CODE), 'longer than any Rule Set code', 'oversized')
     refused('hello there', 'not a Gambits share code', 'random text')

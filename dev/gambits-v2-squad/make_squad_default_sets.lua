@@ -34,7 +34,7 @@ M.init({ now = function() return 0 end, queue_command = function() end })
 M._S.server = { version = 99, maxRules = 32, maxLine = 120, maxChunks = 64 }
 
 -- ---------------------------------------------------------------- a rule table as Lua text, always in the same order
-local KEY_ORDER = { 'id', 'on', 'target', 'include', 'exclude', 'cond', 'cond2', 'conds', 'wake', 'ooc', 'action', 'retry', 'level' }
+local KEY_ORDER = { 'id', 'on', 'target', 'include', 'exclude', 'cond', 'cond2', 'conds', 'wake', 'ooc', 'early', 'action', 'retry', 'level' }
 local function lit(v)
     if type(v) == 'string' then
         return string.format('%q', v):gsub('^"', "'"):gsub('"$', "'")

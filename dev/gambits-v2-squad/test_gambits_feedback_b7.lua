@@ -463,5 +463,112 @@ do
     end
 end
 
+-- ================================================================= (0.4.25, 2026-12-08, owner S5) Refresh early (early)
+section('Refresh early: Rule Set check, engine marker, wire flag "e", editor, share code format 5')
+do
+    local function r(t) t.id, t.on = t.id or 'r1', true; return t end
+    check(ai.c.REFRESH_EARLY == 82, 'gambits.lua: REFRESH_EARLY = 82')
+    local src = readAll(LUA_DIR .. '/squad_rulesets.lua')
+    check(src:find('set early = true on the rule instead', 1, true) ~= nil, 'the bare condition is refused in a Rule Set (it is a rule flag)')
+
+    SquadRefreshEarlyEngine = nil
+    check(not R.earlyReady(), 'an older xi_map: not ready')
+    check(not has(G.capsMore(), 'early1'), '... and no early1 cap for the editor')
+    check(has(problems(r({ target = 'PARTY', cond = { 'NOT_STATUS', 'PROTECT' }, action = { 'family', 'PROTECTRA' }, early = true })), 'updated map server'),
+        'an older xi_map: the check says it needs the new map server')
+    SquadRefreshEarlyEngine = function() return 1 end
+    check(R.earlyReady(), 'the new xi_map: ready')
+    check(has(G.capsMore(), 'early1'), '... the editor gets the early1 cap')
+
+    local rule = { id = 'r1', on = true, target = 'PARTY', cond = { 'NOT_STATUS', 'PROTECT' }, action = { 'family', 'PROTECTRA' }, early = true }
+    check(problems(r({ target = 'PARTY', cond = { 'NOT_STATUS', 'PROTECT' }, action = { 'family', 'PROTECTRA' }, early = true })) == '',
+        'early = true on a spell family rule is valid: ' .. problems(rule))
+    check(has(problems(r({ target = 'PARTY', cond = { 'NOT_STATUS', 'PROTECT' }, action = { 'family', 'PROTECTRA' }, early = 1 })), 'true or false'),
+        'early must be a boolean')
+    check(has(problems(r({ target = 'SELF', cond = { 'NOT_STATUS', 'BERSERK' }, action = { 'ja', 'BERSERK' }, early = true })), 'casts a spell'),
+        'early on a job ability rule is refused')
+
+    local wire = G.encodeRule(rule, 1)
+    check(wire and wire:sub(-2) == ',e', 'the wire: FLAGS "e" in field 16: ' .. tostring(wire))
+    local back = wire and G.decodeRule(wire, 1)
+    check(back and back.early == true and back.ooc == nil and back.wake == nil, 'and back: early alone')
+    check(back and G.encodeRule(back, 1) == wire, 'encode(decode(x)) == x')
+    local all = G.decodeRule('1,PARTY,NOT_STATUS,PROTECT,,,f,PROTECTRA,,,,,,,,woe', 1)
+    check(all and all.wake == true and all.ooc == true and all.early == true, '"woe": all three flags together')
+    check(G.decodeRule('1,PARTY,NOT_STATUS,PROTECT,,,f,PROTECTRA,,,,,,,,ew', 1) == nil, 'flags out of order are refused')
+    check(G.decodeRule('1,PARTY,NOT_STATUS,PROTECT,,,f,PROTECTRA,,,,,,,,ee', 1) == nil, 'a flag twice is refused')
+
+    local sq = readAll(LUA_DIR .. '/squad.lua')
+    check(sq:find('parts[#parts + 1] = { ai.c.REFRESH_EARLY, 0 }', 1, true) ~= nil and sq:find('Rs.earlyReady()', 1, true) ~= nil,
+        'squad.lua adds the REFRESH_EARLY marker only with the new xi_map')
+    local gc = readAll(SERVER_ROOT .. '/src/map/ai/helpers/gambits_container.cpp')
+    check(gc and gc:find('case G_CONDITION::REFRESH_EARLY:', 1, true) ~= nil and gc:find('StatusRunsOutWithin(triggerTarget', 1, true) ~= nil
+        and gc:find('CGambitsContainer::RefreshEarlyWindow', 1, true) ~= nil, 'C++: the marker, the window and the "runs out within" test')
+    local cpp = readAll(SERVER_ROOT .. '/modules/custom/cpp/squad.cpp')
+    check(cpp and cpp:find('"SquadRefreshEarlyEngine"', 1, true) ~= nil, 'xi_map registers SquadRefreshEarlyEngine')
+
+    -- the editor
+    local E = dofile(ADDON_DIR .. '/squad_editor.lua')
+    local row = { on = true, target = 'PARTY', cond = 'NOT_STATUS', arg = 'PROTECT', kind = 'family', name = 'PROTECTRA', early = true }
+    check(E.needs_long(row), 'the editor: early needs the long form')
+    local ew = E.encode_rule(row)
+    check(ew == wire, 'the editor writes what the server writes: ' .. tostring(ew))
+    local eb = E.decode_rule('1,PARTY,NOT_STATUS,PROTECT,,,f,PROTECTRA,,,,,,,,woe')
+    check(eb and eb.wake == true and eb.ooc == true and eb.early == true, 'the editor reads "woe"')
+    check(E.decode_rule('1,PARTY,NOT_STATUS,PROTECT,,,f,PROTECTRA,,,,,,,,x') == nil, 'the editor refuses an unknown flag')
+    local edsrc = readAll(ADDON_DIR .. '/squad_editor.lua')
+    check(edsrc:find('Refresh early##gsq-early', 1, true) and edsrc:find("M.cap('early1') or r.early", 1, true), 'the checkbox, shown with the early1 cap')
+
+    -- share code format 5
+    local C = dofile(ADDON_DIR .. '/share_code.lua')
+    local set = { job = 'WHM', name = 'Buffs', rules = {
+        { on = true, target = 'PARTY', cond = 'NOT_STATUS', arg = 'PROTECT', kind = 'family', name = 'PROTECTRA', early = true },
+        { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '75', kind = 'family', name = 'CURE', ooc = true } } }
+    local code, why = C.encode(set)
+    check(code and code:sub(1, 3) == 'GS5', 'a set with early: a format 5 code ' .. tostring(why or (code and code:sub(1, 8))))
+    local d = code and C.decode(code)
+    check(d and d.rules[1].early == true and d.rules[1].ooc == nil and d.rules[2].ooc == true and d.rules[2].early == nil,
+        'round trip keeps Refresh early and Also out of combat, each on its rule')
+    local o = C.encode({ job = 'WHM', name = 'Ooc', rules = { { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '75', kind = 'family', name = 'CURE', ooc = true } } })
+    check(o and o:sub(1, 3) == 'GS4', 'a set with only Also out of combat stays format 4')
+    if OLD_ADDON and code then
+        local OldC = dofile(OLD_ADDON .. '/share_code.lua')
+        local od, owhy = OldC.decode(code)
+        check(od == nil and has(owhy, 'newer Gambits'), 'an older Gambits refuses the format 5 code: ' .. tostring(owhy))
+    end
+end
+
+-- ================================================================= (2026-12-08, owner S1 / S3, Discord Jaymz) source checks
+section('Fight radius, own colours per window, a character\'s weapon skills in the editor (source checks)')
+do
+    local sq = readAll(LUA_DIR .. '/squad.lua')
+    check(sq:find("elseif what == 'fight' then", 1, true) ~= nil and sq:find("player:setCharVar('SQUAD_CAMP_FIGHT', math.floor(n))", 1, true) ~= nil,
+        'squad.lua: !squad camp fight sets SQUAD_CAMP_FIGHT')
+    check(sq:find("string.format('squadpanel:campfight|%d'", 1, true) ~= nil and sq:find("rawget(_G, 'SquadCampFightEngine')", 1, true) ~= nil,
+        'squad.lua: the campfight line, only with the new xi_map')
+    local tc = readAll(SERVER_ROOT .. '/src/map/ai/controllers/trust_controller.cpp')
+    local uses = 0
+    for _ in tc:gmatch('campFightRadius%(PMaster%)') do uses = uses + 1 end
+    check(uses >= 6 and tc:find('"SQUAD_CAMP_FIGHT"', 1, true) ~= nil, 'C++: the camp reads the player\'s own radius everywhere (' .. uses .. ' uses)')
+    local body = tc:sub((tc:find('auto campFocus', 1, true)))
+    check(body:find('[^%w_]CampFightRadius[^%w_]') == nil, 'C++: no use of the fixed radius is left below campFightRadius')
+    local cpp = readAll(SERVER_ROOT .. '/modules/custom/cpp/squad.cpp')
+    check(cpp:find('"SquadCampFightEngine"', 1, true) ~= nil, 'xi_map registers SquadCampFightEngine')
+    check(cpp:find('charutils::hasWeaponSkill(PChar, id) && charutils::canUseWeaponSkill(PChar, id)', 1, true) ~= nil,
+        'GetSquadWeaponSkillIds answers for a character (Jaymz)')
+
+    local menu = readAll(ADDON_DIR .. '/../servermenu/servermenu.lua')
+    check(menu:find("payload:match('^campfight|(%d+)$')", 1, true) ~= nil and menu:find("campCommand('camp fight ' .. pickF)", 1, true) ~= nil,
+        'Squads menu: reads campfight and sends !squad camp fight')
+    check(menu:find("own_colors = 'false'", 1, true) ~= nil and menu:find('This window only##smowntheme', 1, true) ~= nil
+        and menu:find('(not X.ownTheme() and shared) or own', 1, true) ~= nil, 'Squads menu: This window only')
+    local gl = readAll(ADDON_DIR .. '/Gambits.lua')
+    check(gl:find('(not G.settings.own_theme and shared) or G.settings.theme', 1, true) ~= nil
+        and gl:find('if not G.settings.own_theme and G.follow and G.follow:pick(name, make_dir) then', 1, true) ~= nil,
+        'Gambits: its own theme wins while This window only is ticked, and a pick is not shared then')
+    local ui1, ui2, ui3 = readAll(ADDON_DIR .. '/xifo_ui.lua'), readAll(ADDON_DIR .. '/../servermenu/xifo_ui.lua'), readAll(ADDON_DIR .. '/../XITrove/xifo_ui.lua')
+    check(ui1 == ui2 and ui1 == ui3, 'xifo_ui.lua is untouched: the three copies are still identical')
+end
+
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

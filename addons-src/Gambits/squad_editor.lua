@@ -241,7 +241,7 @@ end
 -- true when a row needs the long wire form (server version 12): a third or fourth condition, a subject, Wake to act,
 -- (0.4.17) Also out of combat
 function M.needs_long(r)
-    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true then
+    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true or r.early == true then -- (0.4.25: Refresh early)
         return true
     end
 
@@ -521,7 +521,7 @@ function M.encode_rule(r)
         fields[12], fields[13] = c('cond3', 'of3', 'or3'), s(r.arg3)
         fields[14], fields[15] = c('cond4', 'of4', 'or4'), s(r.arg4)
         -- (0.4.17) FLAGS "w" Wake to act, "o" Also out of combat (server cap ooc1)
-        fields[16] = (r.wake == true and 'w' or '') .. (r.ooc == true and 'o' or '')
+        fields[16] = (r.wake == true and 'w' or '') .. (r.ooc == true and 'o' or '') .. (r.early == true and 'e' or '') -- (0.4.25: e, cap early1)
         return table.concat(fields, ',')
     end
 
@@ -592,12 +592,13 @@ function M.decode_rule(text)
         r.arg3 = v(f[13])
         r.cond4, r.of4, r.or4 = c(f[14])
         r.arg4 = v(f[15])
-        if f[16] ~= '' and f[16] ~= 'w' and f[16] ~= 'o' and f[16] ~= 'wo' then
+        if string.match(f[16], '^w?o?e?$') == nil then
             return nil
         end
 
         r.wake = string.find(f[16], 'w', 1, true) ~= nil or nil
         r.ooc = string.find(f[16], 'o', 1, true) ~= nil or nil
+        r.early = string.find(f[16], 'e', 1, true) ~= nil or nil -- (0.4.25) Refresh early
         if (r.cond3 == nil and r.cond4 ~= nil) or (r.cond2 == nil and r.cond3 ~= nil) then
             return nil -- (conditions in order)
         end
@@ -4727,7 +4728,7 @@ function M.rule_short(r, cat)
         return prefix .. M.cond_short(p[1], p[2], cat)
     end, ' + ', ' or ')
     local text = string.format('%s: %s -> %s%s', M.roles_text(r) or M.TARGET_SHORT[r.target or ''] or M.target_label(r.target), when ~= '' and when or '?',
-        M.action_text(r), (r.wake and ' (wakes)' or '') .. (r.ooc and ' (also out of combat)' or ''))
+        M.action_text(r), (r.wake and ' (wakes)' or '') .. (r.ooc and ' (also out of combat)' or '') .. (r.early and ' (refreshes early)' or ''))
     if r.retry and tonumber(r.retry) and tonumber(r.retry) > 0 then
         text = text .. string.format(' (wait %s s)', r.retry)
     end
@@ -4756,7 +4757,7 @@ function M.rule_summary(r, cat)
         return prefix .. M.cond_text(p[1], p[2], cat)
     end, ' and ', ' or ')
     local text = string.format('%s: %s -> %s%s', M.roles_text(r) or M.TARGET_SUMMARY[r.target or ''] or M.target_label(r.target), when ~= '' and when or '(no condition)', M.action_text(r),
-        (r.wake and ' (wakes the mate from resting in a fight)' or '') .. (r.ooc and ' (also between fights)' or ''))
+        (r.wake and ' (wakes the mate from resting in a fight)' or '') .. (r.ooc and ' (also between fights)' or '') .. (r.early and ' (recast just before the effect runs out)' or ''))
     if r.retry and r.retry ~= '' and tonumber(r.retry) and tonumber(r.retry) > 0 then
         text = text .. string.format(' (then waits %s s)', r.retry)
     end
@@ -7448,6 +7449,24 @@ local function rule_editor(d, r, cat, readonly)
 
             tooltip('The rule runs in fights as usual and also between fights. Between fights it works like an "Out of combat" '
                 .. 'rule: on the mate itself or the party, spells and job abilities only, once you have stood still a few seconds.')
+            same(s(12))
+        end
+    end
+
+    -- (0.4.25, 2026-12-08, owner S5; server cap early1) Refresh early: a rule that casts a spell when a status is missing
+    -- also casts it just before that status runs out. Only for a spell or a spell family.
+    if M.cap('early1') or r.early then
+        if r.kind ~= 'spell' and r.kind ~= 'family' then
+            r.early = nil
+        else
+            local early = { r.early == true }
+            if g.Checkbox('Refresh early##gsq-early', early) then
+                r.early = early[1] or nil
+            end
+
+            tooltip('For a rule with a "does not have" status condition (e.g. Party: does not have Protect -> Protectra): the spell is '
+                .. 'cast again just before the effect runs out (its cast time + 2 seconds before), so the effect never drops. '
+                .. 'Without the tick the rule waits until the effect is gone.')
             same(s(12))
         end
     end
@@ -10765,7 +10784,18 @@ function M.draw()
             api.on_theme(theme)
         end
     end
-    tooltip('The colours of this window and of the Squads menu, the Profile and the Spells window, for this character.')
+    tooltip('The colours of this window and of the Squads menu, the Profile and the Spells window, for this character. '
+        .. 'With "This window only" ticked: the colours of this window alone.')
+    -- (0.4.25, owner S3) own colours for this window
+    if api.get_pref and api.set_pref then
+        same_if_fits(s(140))
+        local own = { api.get_pref('own_theme') == true }
+        if g.Checkbox('This window only##gsq-own-theme', own) then
+            api.set_pref('own_theme', own[1])
+        end
+        tooltip('Ticked: the theme you pick here colours only the Gambits window, and a theme picked in the Squads menu does not change it. '
+            .. 'Cleared: this window follows the theme chosen for the character again.')
+    end
     end
 
     if S.showOptions and api.get_scale and api.set_scale then
