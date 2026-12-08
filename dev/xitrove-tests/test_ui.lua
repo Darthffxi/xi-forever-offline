@@ -1439,5 +1439,295 @@ do
     check(frame(c, m) and m.balanced() and m.has('Moving 3 x item4096'), 'a running move is named')
 end
 
+section('drag & drop and double-click (DD1)')
+do
+    -- the recording ImGui, plus what a drag needs: the mouse, the rectangles of the children and of the last item.
+    -- m.active = label prefix of the row held down; m.dragging / m.released / m.down = the left button;
+    -- m.double = label prefix of the row double-clicked; m.mouse = { x, y }.
+    local LEFT, RIGHT = { 0, 0, 300, 300 }, { 310, 0, 600, 300 }
+    local function dragMock()
+        local m = mock()
+        local g = m.g
+        m.rects = { ['##xt-left'] = LEFT, ['##xt-right'] = RIGHT, ['##xt-detail'] = { 0, 310, 600, 390 } }
+        m.mouse, m.down = { 150, 100 }, true
+        local stack = {}
+        local beginChild, endChild = g.BeginChild, g.EndChild
+        g.BeginChild = function(id, ...)
+            stack[#stack + 1] = id
+            return beginChild(id, ...)
+        end
+        g.EndChild = function()
+            stack[#stack] = nil
+            return endChild()
+        end
+        local function rect()
+            return m.rects[stack[#stack]] or { 0, 0, 640, 420 }
+        end
+        g.GetWindowPos = function() local r = rect() return r[1], r[2] end
+        g.GetWindowSize = function() local r = rect() return r[3] - r[1], r[4] - r[2] end
+        for _, name in ipairs({ 'Selectable', 'Button' }) do
+            local inner = g[name]
+            g[name] = function(label, ...)
+                m.last = label
+                return inner(label, ...)
+            end
+        end
+        local function is(prefix)
+            return prefix ~= nil and m.last ~= nil and string.sub(m.last, 1, #prefix) == prefix
+        end
+        g.IsItemActive = function() return is(m.active) end
+        g.IsMouseDragging = function() return m.dragging == true end
+        g.IsMouseReleased = function() return m.released == true end
+        g.IsMouseDown = function() return m.down == true end
+        g.IsMouseDoubleClicked = function() return m.double ~= nil end
+        g.IsItemHovered = function()
+            if m.double ~= nil then
+                return is(m.double)
+            end
+            return m.hover == true
+        end
+        g.GetMousePos = function() return m.mouse[1], m.mouse[2] end
+        -- a place of the strip "<slot> <name>##xt-drop<slot>" lies at x = 100 * slot, y = 350..370
+        local function itemRect()
+            local k = m.last and tonumber(string.match(m.last, '##xt%-drop(%d+)$'))
+            if k == nil then
+                return { -50, -50, -40, -40 }
+            end
+            return { 100 * k, 350, 100 * k + 80, 370 }
+        end
+        g.GetItemRectMin = function() local r = itemRect() return r[1], r[2] end
+        g.GetItemRectMax = function() local r = itemRect() return r[3], r[4] end
+        return m
+    end
+
+    local function bagClient(state)
+        local c = client(state)
+        c.moveVerdict = { 'ok' }
+        function c.where()
+            return c.S.bag or 0, 'Trove', 2, 1000
+        end
+        for _, name in ipairs({ 'refresh_bags', 'set_bag', 'move' }) do
+            c[name] = function(a)
+                c.calls[#c.calls + 1] = { name = name, arg = a }
+            end
+        end
+        function c.check_move()
+            return c.moveVerdict[1], c.moveVerdict[2]
+        end
+        return c
+    end
+
+    local function reset()
+        UI.drag, UI.dropMove, UI.note = nil, nil, nil
+    end
+
+    local ROWS = { { id = 5, itemId = 4096, qty = 12 } }
+    local BAGS = { { slot = 1, name = 'Altair', used = 3, capacity = 150 }, { slot = 4, name = 'Vega', used = 10, capacity = 150 } }
+
+    -- an ImGui without the functions a drag needs: no drag & drop, the window as before (every other section)
+    reset()
+    local c, m = client({ rows = ROWS }), mock()
+    m.click = nil
+    check(frame(c, m) and m.balanced() and UI.drag == nil, 'an ImGui without drag support: nothing changes')
+
+    -- inventory -> trove: the drag begins on the row held down, the ghost says what a release would do
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    check(frame(c, m) and m.balanced() and UI.drag ~= nil and UI.drag.side == 'inv' and UI.drag.slot == 1, 'the drag of an inventory row begins')
+    check(m.has('Drop it on the list on the right to store it.') and c.called('deposit') == nil, 'while dragging: the hint, nothing sent')
+    m = dragMock()
+    m.mouse = { 400, 100 }
+    check(frame(c, m, nil, { keep = true }) and m.balanced() and m.has('Release to store it'), 'over the trove: the ghost says Release to store it')
+    m = dragMock()
+    m.mouse, m.released = { 400, 100 }, true
+    check(frame(c, m, nil, { keep = true }) and m.balanced(), 'the release: draw')
+    check(c.called('select_inventory') ~= nil and c.called('select_inventory').arg == 1 and c.called('deposit') ~= nil and UI.drag == nil,
+        'released on the trove: select + Deposit')
+
+    -- the stack already selected keeps its quantity field: no new selection, only Deposit
+    reset()
+    c, m = client({ rows = ROWS, sel = { side = 'inv', slot = 1, id = 4098, count = 12, qty = 5 } }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    frame(c, m)
+    m = dragMock()
+    m.mouse, m.released = { 400, 100 }, true
+    frame(c, m, nil, { keep = true })
+    check(c.called('select_inventory') == nil and c.called('deposit') ~= nil, 'the selected stack: Deposit with its quantity, no new selection')
+
+    -- released on the list it came from: nothing
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    frame(c, m)
+    m = dragMock()
+    m.mouse, m.released = { 100, 100 }, true
+    check(frame(c, m, nil, { keep = true }) and m.balanced() and c.called('deposit') == nil and c.called('select_inventory') == nil and UI.drag == nil,
+        'released on its own list: nothing')
+
+    -- released outside both lists: nothing
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    frame(c, m)
+    m = dragMock()
+    m.mouse, m.released = { 900, 900 }, true
+    check(frame(c, m, nil, { keep = true }) and c.called('deposit') == nil and UI.drag == nil, 'released elsewhere: nothing')
+
+    -- the button let go where the window did not see it: the drag ends, nothing sent
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    frame(c, m)
+    m = dragMock()
+    m.down, m.mouse = false, { 400, 100 }
+    check(frame(c, m, nil, { keep = true }) and UI.drag == nil and c.called('deposit') == nil, 'a release not seen: the drag ends')
+
+    -- the stack changed while it was dragged: nothing sent, and the window says so
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    frame(c, m)
+    m = dragMock()
+    m.mouse, m.released = { 400, 100 }, true
+    local changed = { [1] = { id = 4098, count = 5, flags = 0 }, [4] = INVENTORY[4] }
+    check(frame(c, m, changed, { keep = true }) and c.called('deposit') == nil and c.called('select_inventory') == nil, 'a changed stack: nothing sent')
+    m = dragMock()
+    check(frame(c, m, changed, { keep = true }) and m.has('That stack changed while you dragged it. Nothing was sent.'), 'a changed stack: the note')
+
+    -- no drag from an equipped item, while transfers are blocked, while a transfer is checked, while a deposit asks
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item16535##xt-inv', true
+    check(frame(c, m) and m.balanced() and UI.drag == nil, 'an equipped item is not dragged')
+    c, m = client({ rows = ROWS }), dragMock()
+    c.blockedText = P.message('combat')
+    m.active, m.dragging = 'item4098##xt-inv', true
+    check(frame(c, m) and UI.drag == nil, 'blocked (combat): no drag')
+    c, m = client({ rows = ROWS, pending = { op = 'put', qty = 1, itemId = 4098, state = 'sent' } }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    check(frame(c, m) and UI.drag == nil, 'a transfer being checked: no drag')
+    c, m = client({ rows = ROWS, confirm = { sel = {} } }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    check(frame(c, m) and UI.drag == nil, 'a deposit waiting for its confirmation: no drag')
+
+    -- blocked between the start and the release: nothing sent, the reason shown
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4098##xt-inv', true
+    frame(c, m)
+    c.blockedText = P.message('combat')
+    m = dragMock()
+    m.mouse, m.released = { 400, 100 }, true
+    check(frame(c, m, nil, { keep = true }) and c.called('deposit') == nil, 'blocked at the release: nothing sent')
+
+    -- trove -> inventory: select the row + Withdraw
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4096##xt-trove', true
+    check(frame(c, m) and UI.drag ~= nil and UI.drag.side == 'trove' and m.has('Drop it on your inventory to take it out.'), 'the drag of a stored row begins')
+    m = dragMock()
+    m.mouse, m.released = { 100, 100 }, true
+    check(frame(c, m, nil, { keep = true }) and m.balanced(), 'the withdrawal release: draw')
+    check(c.called('select_row') ~= nil and c.called('select_row').arg.id == 5 and c.called('withdraw') ~= nil, 'released on the inventory: select + Withdraw')
+
+    -- the list shows another place by the release: nothing sent
+    reset()
+    c, m = bagClient({ rows = ROWS, bags = BAGS, bag = 0 }), dragMock()
+    m.active, m.dragging = 'item4096##xt-trove', true
+    frame(c, m)
+    c.S.bag = 4
+    m = dragMock()
+    m.mouse, m.released = { 100, 100 }, true
+    check(frame(c, m, nil, { keep = true }) and c.called('withdraw') == nil and c.called('select_row') == nil, 'another place shown now: nothing sent')
+
+    -- squad bags: a strip of the other places; a release on one = select + Move there
+    reset()
+    c, m = bagClient({ rows = ROWS, bags = BAGS, bag = 0 }), dragMock()
+    m.active, m.dragging = 'item4096##xt-trove', true
+    check(frame(c, m) and m.balanced() and m.has('Or move it to') and m.button('1 Altair##xt-drop1') ~= nil and m.button('4 Vega##xt-drop4') ~= nil
+        and m.button('Trove##xt-drop0') == nil, 'the strip: the mates, not the place shown')
+    m = dragMock()
+    m.mouse = { 420, 360 }
+    check(frame(c, m, nil, { keep = true }) and m.has('Release to move it to 4 Vega'), 'over a place: the ghost names it')
+    m = dragMock()
+    m.mouse, m.released = { 420, 360 }, true
+    check(frame(c, m, nil, { keep = true }) and m.balanced(), 'the move release: draw')
+    check(c.called('select_row') ~= nil and c.called('move') ~= nil and c.called('move').arg == 4 and c.called('withdraw') == nil, 'released on Vega: select + Move to 4')
+
+    -- the server has not described the stack yet: the drop waits for it instead of asking for another press
+    reset()
+    local stored = { side = 'trove', row = 5, itemId = 4096, count = 12, qty = 12 }
+    c, m = bagClient({ rows = ROWS, bags = BAGS, bag = 0, sel = stored }), dragMock()
+    c.moveVerdict = { 'ahead' }
+    m.active, m.dragging = 'item4096##xt-trove', true
+    frame(c, m)
+    m = dragMock()
+    m.mouse, m.released = { 120, 360 }, true
+    check(frame(c, m, nil, { keep = true }) and c.called('move') == nil and UI.dropMove ~= nil and UI.dropMove.to == 1, 'ahead: the drop waits')
+    m = dragMock()
+    m.down = false
+    check(frame(c, m, nil, { keep = true }) and m.has('Moving it as soon as the server has checked this item...') and c.called('move') == nil, 'ahead: the window says so')
+    c.moveVerdict = { 'ok' }
+    m = dragMock()
+    m.down = false
+    check(frame(c, m, nil, { keep = true }) and c.called('move') ~= nil and c.called('move').arg == 1 and UI.dropMove == nil, 'described: the move is sent once')
+    -- another selection meanwhile: the waiting drop is given up
+    reset()
+    c, m = bagClient({ rows = ROWS, bags = BAGS, bag = 0, sel = stored }), dragMock()
+    c.moveVerdict = { 'ahead' }
+    m.active, m.dragging = 'item4096##xt-trove', true
+    frame(c, m)
+    m = dragMock()
+    m.mouse, m.released = { 120, 360 }, true
+    frame(c, m, nil, { keep = true })
+    c.S.sel = { side = 'inv', slot = 1, id = 4098, count = 12, qty = 12 }
+    c.moveVerdict = { 'ok' }
+    m = dragMock()
+    m.down = false
+    check(frame(c, m, nil, { keep = true }) and c.called('move') == nil and UI.dropMove == nil, 'another selection: the waiting drop is given up')
+
+    -- no bags known: no strip
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.active, m.dragging = 'item4096##xt-trove', true
+    check(frame(c, m) and not m.has('Or move it to'), 'no bags: no strip')
+
+    -- double-click: the whole stack to the other side
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    m.double, m.down = 'item4098##xt-inv', false
+    check(frame(c, m) and m.balanced() and c.called('select_inventory') ~= nil and c.called('deposit') ~= nil and c.called('withdraw') == nil,
+        'double-click on an inventory row: Deposit')
+    c, m = client({ rows = ROWS }), dragMock()
+    m.double, m.down = 'item4096##xt-trove', false
+    check(frame(c, m) and c.called('select_row') ~= nil and c.called('withdraw') ~= nil and c.called('deposit') == nil, 'double-click on a stored row: Withdraw')
+    c, m = client({ rows = ROWS }), dragMock()
+    m.double, m.down = 'item16535##xt-inv', false
+    check(frame(c, m) and c.called('deposit') == nil, 'double-click on an equipped item: nothing')
+    reset()
+    c, m = client({ rows = ROWS }), dragMock()
+    c.blockedText = P.message('combat')
+    m.double, m.down = 'item4098##xt-inv', false
+    check(frame(c, m) and c.called('deposit') == nil, 'double-click while blocked: nothing sent')
+    m = dragMock()
+    m.down = false
+    check(frame(c, m, nil, { keep = true }) and m.has(P.message('combat')), 'double-click while blocked: the reason')
+
+    -- a failure in the middle of a drag frame leaves ImGui's stacks balanced
+    for at = 1, 60 do
+        reset()
+        c, m = bagClient({ rows = ROWS, bags = BAGS, bag = 0 }), dragMock()
+        m.active, m.dragging = 'item4096##xt-trove', true
+        frame(c, m)
+        m = dragMock()
+        m.mouse, m.failAt = { 420, 360 }, at
+        frame(c, m, nil, { keep = true })
+        check(m.balanced(), 'unbalanced after a failure at call ' .. at)
+    end
+
+    reset()
+end
+
 print(string.format('ui: %d checks, %d failures', checks, failures))
 os.exit(failures == 0 and 0 or 1)

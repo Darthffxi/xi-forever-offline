@@ -15,6 +15,11 @@ restore protection are not part of this build, and the server keeps XITrove swit
 - **Left:** your inventory. **Right:** your whole trove (it is read from the server when the window opens; a large
   trove takes a moment, and the list says how far it is).
 - Select an item, set the quantity, press **Deposit** or **Withdraw**.
+- Or **drag** it (0.5.1): drag a row from your inventory onto the list on the right to store it, or a stored row onto
+  your inventory to take it out. A **double-click** on a row sends the whole stack to the other side. While a stored
+  row is dragged and the squad bags are shown, a strip below the lists names the other places: drop it on one to move it
+  there. A drop does exactly what the buttons do (one transfer at a time, the same checks); if you had selected that
+  stack and lowered its quantity first, that quantity is moved.
 - **Search** by name, pick a **category** (weapons, armor, consumables, scrolls, crystals, materials, furnishings,
   other: the game's own item types) and an **order** (as stored, name, quantity, category) for each list.
 - Stacks of the same plain item are shown as **one line** with their sum ("Dhalmel Meat x24"). Click the line to see
