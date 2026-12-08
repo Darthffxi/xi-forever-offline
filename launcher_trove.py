@@ -630,13 +630,18 @@ def fence_issues(q, accid=None):
     """[{'kind': 'restored'|'foreign', 'accid', 'charid', 'name', 'var', 'token'}] - empty when the fence holds.
     'restored': a record whose character carries another token, or none. 'foreign': a character that carries a token
     this world has no record for. Bots, the test engine's accounts, the co-op away account and co-op guests are left
-    out, as the server never evaluates the fence for them."""
+    out, as the server never evaluates the fence for them.
+    (2026-12-08, Discord: "The XITrove records of _1 do not match", XITrove off for the whole world) Deleted characters
+    (chars.accid = 0) are left out too: they cannot log in, so the server's fence is never asked about them. The
+    launcher's own delete (launcher_charcards.delete_character, launcher_passport's guest removal) deletes their
+    char_vars, '[WH]gen' with them, while their XITrove record stays; the game's own delete keeps both. Should such a
+    character ever be brought back by hand, the server's fence still judges it at its login (fail-closed for it alone)."""
     if schema_state(q) != "complete":
         return []
     issues = []
     where, params = ("AND wc.accid = ?", (accid,)) if accid is not None else ("", ())
     for r in q("SELECT wc.accid, wc.charid, c.charname, wc.gen, cv.value, (cv.charid IS NULL) FROM warehouse_char wc "
-               "JOIN chars c ON c.charid = wc.charid AND c.timecreated <=> wc.char_created "
+               "JOIN chars c ON c.charid = wc.charid AND c.timecreated <=> wc.char_created AND c.accid <> 0 "
                "LEFT JOIN char_vars cv ON cv.charid = wc.charid AND cv.varname = '[WH]gen' "
                f"WHERE (cv.charid IS NULL OR cv.value < 0 OR cv.value <> wc.gen) {where} ORDER BY wc.accid, wc.charid", params):
         issues.append({"kind": "restored", "accid": _int(r[0]), "charid": _int(r[1]), "name": r[2], "token": _int(r[3]),
@@ -649,7 +654,7 @@ def fence_issues(q, accid=None):
                "JOIN char_vars cv ON cv.charid = c.charid AND cv.varname = '[WH]gen' "
                "JOIN accounts a ON a.id = c.accid "
                "LEFT JOIN warehouse_char wc ON wc.accid = c.accid AND wc.charid = c.charid AND wc.char_created <=> c.timecreated "
-               f"WHERE wc.charid IS NULL AND c.accid < ? AND a.login <> ? {guests}{where} ORDER BY c.accid, c.charid",
+               f"WHERE wc.charid IS NULL AND c.accid <> 0 AND c.accid < ? AND a.login <> ? {guests}{where} ORDER BY c.accid, c.charid",
                (TEST_ACCOUNT_BASE, AWAY_LOGIN) + params):
         issues.append({"kind": "foreign", "accid": _int(r[0]), "charid": _int(r[1]), "name": r[2], "token": None, "var": _int(r[3])})
     return issues

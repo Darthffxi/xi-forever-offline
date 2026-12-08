@@ -313,6 +313,44 @@ class Preflight(Base):
         out = self.check()
         self.assertTrue(out["enable"], out)
 
+    def test_a_character_deleted_in_the_launcher_does_not_switch_xitrove_off(self):
+        """(2026-12-08, Discord: "The XITrove records of _1 do not match") The launcher's delete removes the character's
+        '[WH]gen' and keeps its record; such a character cannot log in, so it is not judged. A living character whose
+        token is wrong still is."""
+        import launcher_charcards as cc
+        token = tt.transfer(self.home, ACC, CHAR)
+        ct.make_character(self.home, ACC, CHAR + 1, "Sibling", linkshell=False)
+        self.home.commit()
+        sibling = tt.transfer(self.home, ACC, CHAR + 1)
+        self.assertTrue(self.check()["enable"])
+        # deleted the launcher's way (CHARACTERS page): renamed _<charid>, accid 0, char_vars gone, the record stays
+        self.assertEqual(cc.delete_character(self.home, CHAR, ["homeplayer"]), "Traveller")
+        left = tt.rows(self.home, "SELECT c.accid, c.charname, (SELECT COUNT(*) FROM char_vars v WHERE v.charid = c.charid AND v.varname = '[WH]gen'), "
+                                  "(SELECT COUNT(*) FROM warehouse_char w WHERE w.charid = c.charid) FROM chars c WHERE c.charid = ?", (CHAR,))[0]
+        self.home.rollback()
+        self.assertEqual([int(left[0]), str(left[1]), int(left[2]), int(left[3])], [0, f"_{CHAR}", 0, 1])   # (the state Krellion's world was in)
+        out = self.check()
+        self.assertTrue(out["enable"], out)
+        self.assertEqual((out["restored"], out["foreign"], out["reasons"]), ([], [], []))
+        self.assertEqual(self.fence(self.home), [])
+        # deleted the game's way (the login server: accid 0, char_vars kept): the same
+        ct.run(self.home, "UPDATE chars SET accid = 0, original_accid = ? WHERE charid = ?", (ACC, CHAR + 1))
+        self.home.commit()
+        self.assertTrue(self.check()["enable"])
+        # a living character whose token does not match its record still keeps XITrove off
+        ct.run(self.home, "UPDATE chars SET accid = ? WHERE charid = ?", (ACC, CHAR + 1))
+        ct.run(self.home, "UPDATE char_vars SET value = ? WHERE charid = ? AND varname = '[WH]gen'", (sibling % 2000000000 + 1, CHAR + 1))
+        self.home.commit()
+        out = self.check()
+        self.assertFalse(out["enable"])
+        self.assertEqual(out["restored"], ["Sibling"])
+        # ...and so does one without a token at all (a copy from before XITrove), as long as it is not deleted
+        ct.run(self.home, "UPDATE char_vars SET value = ? WHERE charid = ? AND varname = '[WH]gen'", (sibling, CHAR + 1))
+        ct.run(self.home, "UPDATE chars SET accid = ?, charname = 'Traveller' WHERE charid = ?", (ACC, CHAR))
+        self.home.commit()
+        self.assertEqual(self.check()["restored"], ["Traveller"])
+        self.assertTrue(token)
+
     def test_a_journal_stops_the_start(self):
         os.makedirs(os.path.join(self.kit_home, "backups"))
         with open(trove.journal_path(self.kit_home), "w") as handle:
