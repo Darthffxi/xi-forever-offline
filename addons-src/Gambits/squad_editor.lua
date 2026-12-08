@@ -2567,7 +2567,24 @@ do
     for job, t in pairs(M.STOCK_TEMPLATES) do
         local head = {}
         for _, r in ipairs(PETS[job] and PETS[job]() or {}) do head[#head + 1] = r end
+        -- (0.4.26, audit A1) a melee job with /THF: Sneak Attack with the weapon skill, as the Stock Thief has it: after the
+        -- pet rows, right before the weapon skill rows it is paired with. The squad used it by itself for a /THF until
+        -- now; with a set only a rule does. Left out for a mate without that sub job (or under its level) when it is
+        -- called, like every sub job row.
+        -- (the owner, 2026-12-08: "a /THF should not use Trick Attack, it gives little unless you are a Thief") no Trick
+        -- Attack row for a sub job: only the Stock Thief has it. Whoever wants it adds the rule.
+        if CHAIN[job] and job ~= 'THF' then
+            head[#head + 1] = { on = true, target = 'SELF', cond = 'TP_GTE', arg = '1000', cond2 = 'NOT_STATUS', arg2 = 'SNEAK_ATTACK',
+                                kind = 'ja', name = 'SNEAK_ATTACK' }
+        end
+
         for _, r in ipairs(M.stock_ws_rows(job)) do head[#head + 1] = r end
+        if CHAIN[job] and job ~= 'THF' then
+            local noteAt = t.about:find(STOCK_NOTE, 1, true)
+            if noteAt then
+                t.about = t.about:sub(1, noteAt - 1) .. ' /THF: Sneak Attack with the weapon skill.' .. STOCK_NOTE
+            end
+        end
 
         for i = #head, 1, -1 do table.insert(t.rules, 1, head[i]) end
         if job == 'THF' then
@@ -4204,7 +4221,9 @@ M.KIND_HELP     = {
         .. 'settings no longer call, send or release the avatar by themselves (a Blood Pact still calls the avatar it needs).',
     ws = 'A weapon skill on the mate\'s enemy: "Best" closes the best skillchain it can when one is open and otherwise uses '
         .. 'its opening weapon skill; or pick one by name (the mate must be out to list them). The conditions say when: "TP at '
-        .. 'least 1000" with "Its enemy: a skillchain is open" closes, with "a partner is ready to close" opens. Only these '
+        .. 'least 1000" with "Its enemy: a skillchain is open" closes, with "a partner is ready to close" opens. A partner is another '
+        .. 'member with 1000 TP whose own rules close (a weapon skill rule with "a skillchain is open"); a member that only uses its '
+        .. 'weapon skill at a TP value is not one (you and bot players without rules count by their TP). Only these '
         .. 'rules use a weapon skill: a Rule Set without one uses none ("Add weapon skill rules" puts the usual ones in), and '
         .. 'the automatic skillchain roles and the Weapon Skills section\'s timing no longer apply.',
     burstcap = 'A magic burst like "Magic burst", but never above the tier you choose: with III it casts Fire III, or Fire II '
@@ -7464,7 +7483,7 @@ local function rule_editor(d, r, cat, readonly)
                 r.early = early[1] or nil
             end
 
-            tooltip('For a rule with a "does not have" status condition (e.g. Party: does not have Protect -> Protectra): the spell is '
+            tooltip('For a rule with the condition "Status: is missing" (e.g. Party: No Protect -> Protectra): the spell is '
                 .. 'cast again just before the effect runs out (its cast time + 2 seconds before), so the effect never drops. '
                 .. 'Without the tick the rule waits until the effect is gone.')
             same(s(12))
@@ -10637,7 +10656,7 @@ local function right_panel(mate)
 
         ws_section(mate)
         smn_section(mate) -- (F13) a Summoner's avatar settings and pact rules
-        roles_section() -- (0.3.2) the whole party, not only this mate
+        -- (0.4.26, the owner) Party roles are drawn above the two panels now (M.draw): they are the whole party's, not this mate's
         local bottom = cursor_y()
         if afterList and bottom then
             -- what the editor needs below its rule list (next frame's limit): the largest seen while the same set, the
@@ -10815,6 +10834,12 @@ function M.draw()
 
     -- the two panels take the room that is left; (0.3.1) a status area (about three lines, wrapped, never cut) only while
     -- there is something to say
+    -- (0.4.26, the owner: "a more general setting, it should be at the top") Party roles: for the whole party, so above the
+    -- two panels (it was the last section under one mate's rules). Closed it is its header and one summary line.
+    if M.mate() ~= nil then
+        roles_section()
+    end
+
     local mate = M.mate()
     local statusH = (S.progress or S.message) and s(58) or s(6)
     if mate == nil then

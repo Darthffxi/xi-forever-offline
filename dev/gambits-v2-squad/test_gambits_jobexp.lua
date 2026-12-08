@@ -1173,7 +1173,7 @@ do
           and M.encode_rule(reward) == '1,SELF,HPP_LT.P,50,,,t,REWARD,90,,,,,,,', 'Stock Beastmaster: Reward below 50 % of its pet\'s HP, on the wire as HPP_LT.P and kind t - ' .. M.encode_rule(reward))
     local back = M.decode_rule(M.encode_rule(reward))
     check(back and back.of1 == 'PET' and back.kind == 'pet' and back.name == 'REWARD', 'the editor reads it back (the subject Its pet, a pet command)')
-    local opener = M.STOCK_TEMPLATES.WAR.rules[2]
+    local opener = M.STOCK_TEMPLATES.WAR.rules[3] -- (0.4.26: the /THF Sneak Attack row stands before the weapon skill rows)
     check(opener.kind == 'ws' and opener.cond3 == 'SC_PARTNER_READY' and opener.cond2 == 'NOT_SC_AVAILABLE' and opener.of2 == 'ENEMY'
           and M.rule_short and M.action_text(opener) == 'Weapon skill (best)', 'Stock Warrior: opens a skillchain when none is open and a partner is ready to close')
     -- (0.4.22, owner 2026-12-07) the ranged attack of a mate at a range is the last Stock row; normal attacks are the set's

@@ -128,17 +128,17 @@ Settings live in `config/addons/GambitsV2/` (per character). An unsaved draft is
   spell data), the common ones, and **Custom...** for any other name (typed with spaces; a name the server does not
   have is marked and never changed silently).
 - **Tooltips** on every dropdown entry: targets, conditions, families (their spells and levels), spells, effects.
-- **Weapon Skills** is a section of the same editor (click its header to open it; remembered); closed, it shows one
-  line with what is saved. The **Save** button stays visible below the rules.
-- **Party roles (0.3.2):** a section below Weapon Skills (remembered) for who the targets **Tank, Melee, Mage and
+- **Weapon skills** are rules like any other since 0.4.22 (action **Weapon skill**: Best, or one by name; "Add weapon
+  skill rules" puts the job's usual ones in). The old Weapon Skills section with its timing settings is gone; what is
+  left of it is the **Weapon skill gear set**. The **Save** button stays visible below the rules.
+- **Party roles (0.3.2; at the top of the window since 0.4.26):** a section (remembered) for who the targets **Tank, Melee, Mage and
   Ranged** mean (and who a Bard's role songs reach): you and each squad mate, with a dropdown **Auto / Tank / Melee /
   Mage / Ranged** - the same setting as `!squad partyrole`, stored on the server. **Auto** follows the main job and can
   mean more than one target (a PLD is "Auto (Tank, Melee)"); a role you choose replaces the job for every target (a
   PLD set to Melee is no longer a Tank) and stays when the job changes, until you choose Auto again. A change counts
-  only when the server confirms it; it works at once for a mate that is out, else from its next call. It is **not**
-  the Squad menu's Role (Auto / Tank / Damage / Healer / Support): that one filters a mate's default job rules (Damage,
-  for one, cures only below 30% HP and drops status removal), is not used while a Rule Set is assigned, and never
-  decides who a target is. The target tooltips and the "uses: default job rules" line say so too. Closed, the section
+  only when the server confirms it; it works at once for a mate that is out, else from its next call. (The Squad
+  menu's own Role and Mode, which filtered the built-in job rules, are gone since 0.4.21: Party roles are the only
+  roles.) Closed, the section
   shows who counts as what in your whole party, dualbox characters and other members included (read-only: they set
   their own with `!squad partyrole me <role>`). Needs gambits_squad.lua version 7; with an older server the section
   only says so.
@@ -174,7 +174,10 @@ Settings live in `config/addons/GambitsV2/` (per character). An unsaved draft is
   a rule the editor cannot show exactly is marked **[kept]** and its set is read-only.
 
 ## Without a Rule Set
-A mate with no Rule Set chosen behaves exactly as before: its built-in job rules, role and mode, unchanged by GambitsV2.
+A mate with no Rule Set of its own runs the **Stock set** of its job (since 0.4.21): the squad's standard rules for the
+job as a Rule Set, weapon skills and pet commands included. It opens in the editor by itself, and saving a change makes
+it your own set. Nothing else decides what a mate does in a fight: the Squad menu's Role, Mode, switches and weapon
+skill settings are gone. Where it stands, its normal attacks on or off, and the camp are set in the Squads menu.
 The job ability check (level, sub job, merits) applies to every squad mate's job abilities.
 
 ## Tested

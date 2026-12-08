@@ -37,16 +37,16 @@ MODE_HELP = {
     "aggressive": "cures 15% HP earlier (also on top of a Tank or Damage limit); holds no MP back",
     "conserve": "cures 15% HP later and keeps 40% MP before buffs, debuffs, nukes and status removal",
 }
-ROLE_FOOTER = ("The role changes only the mate's default job rules. A Gambits Rule Set replaces those rules and is not "
-               "filtered by the role. It is not the Gambits party role (Tank / Melee / Mage / Ranged).")
-
-
-def behavior_help_text():
-    """The Behavior page's legend: one line per role, then the modes."""
-    lines = [f"{role}: {ROLE_HELP[role]}." for role in ("tank", "damage", "healer", "support", "auto")]
-    lines.append("")
-    lines += [f"{mode}: {MODE_HELP[mode]}." for mode in ("aggressive", "conserve")]
-    return "\n".join(lines)
+# (2026-12-08) The server no longer reads a role or mode (ROLES, MODES, ROLE_HELP and MODE_HELP above, get_behavior and
+# set_behavior below are kept for stored values and older tools): what a mate does in a fight is its Gambits Rule Set.
+# This is the whole text of the Squad tab's Behavior page now.
+BEHAVIOR_TEXT = ("What a mate does in a fight is its Rule Set in Gambits: type /gambits in the game. A mate with no Rule "
+                 "Set of its own runs the Stock set of its job, which opens in the Gambits window so you can change it.\n\n"
+                 "Party roles (who counts as Tank, Melee, Mage, Ranged or Healer for a rule's target) are at the top of "
+                 "the Gambits window.\n\n"
+                 "Where a mate stands (Range, Position), whether it uses its normal attacks, resting and the camp are in "
+                 "the Squads menu in the game.\n\n"
+                 "The Role and Mode that used to be here, and the job rules editor, are gone: the game no longer uses them.")
 
 # WAR MNK WHM BLM RDM THF are available from the start; the other jobs are "advanced" and must be unlocked
 # on the character first (the game keeps that as a bit per job id in char_jobs.unlocked).

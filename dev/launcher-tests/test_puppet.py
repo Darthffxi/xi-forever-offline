@@ -134,10 +134,11 @@ class SetupInForce(unittest.TestCase):
         self.assertEqual((rec["frame"], rec["head"]), ("valoredge", "valoredge"))
         self.assertEqual(rec["attach"], ids("tension_spring_ii", "attuner"))          # Strobe is not in the melee preset
         self.assertEqual((rec["maneuvers"], rec["man_from"]), ([1, 5, 3], "preset"))
+        # (2026-12-08) a stored Role no longer chooses the preset (the server stopped reading it): still the default
         sq.set_behavior(self.conn, 7, 12, "tank", "balanced")
         rec, _ctx = self.rec()
-        self.assertEqual((rec["preset"], rec["maneuvers"]), ("tank", [1, 4, 7]))
-        self.assertEqual(rec["attach"], ids("strobe", "tension_spring_ii", "attuner"))   # the tank preset's order
+        self.assertEqual((rec["preset"], rec["role"], rec["maneuvers"]), ("melee", "auto", [1, 5, 3]))
+        self.assertEqual(rec["attach"], ids("tension_spring_ii", "attuner"))
         rec, _ctx = self.rec(free=True)
         self.assertEqual(len(rec["attach"]), 12)
 
@@ -196,7 +197,7 @@ class Changes(unittest.TestCase):
         ok, text = self.change("preset", "nonsense")
         self.assertFalse(ok)
         self.assertTrue(text.startswith("Presets: role melee tank"))
-        self.assertEqual(self.change("preset", "role"), (True, "Ayame's automaton follows her role again (the melee preset)."))
+        self.assertEqual(self.change("preset", "role"), (True, "Ayame's automaton uses the default again (the melee preset)."))
         self.assertEqual(self.state()[0]["preset"], "melee")
 
     def test_frame_head_attach_detach(self):

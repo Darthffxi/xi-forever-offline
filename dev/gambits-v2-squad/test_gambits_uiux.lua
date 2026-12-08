@@ -345,7 +345,9 @@ local function fakeGui(opts)
         g.SetNextItemOpen = function(v) g.nextOpen = v end
         g.CollapsingHeader = function(label) g.labels[#g.labels + 1] = label; item(); g.log[#g.log + 1] = 'header ' .. label
             local open = g.nextOpen == true
-            if g.clicks.header then g.clicks.header = nil; open = not open end
+            -- (0.4.26) true: the first header drawn; a text: only the header whose label holds it (Party roles are drawn first now)
+            local want = g.clicks.header
+            if want == true or (type(want) == 'string' and label:find(want, 1, true) ~= nil) then g.clicks.header = nil; open = not open end
             return open end
     end
     return g
@@ -433,7 +435,7 @@ do
     check(not wsg and hasText(g, 'Open to see and change Mira\'s weapon skill settings.'), 'closed and not loaded: no wsg request, "Open to see ..."')
     g.labels = {}
     S.ws = { slot = 1, data = { slot = 1, source = 'd', mode = 1, tp = 1000, ws = 0, engine = true, out = false }, edit = { control = 0, mode = 1, tp = 1000, ws = 0 } }
-    g.clicks.header = true
+    g.clicks.header = 'gsq-ws-section'
     M.draw()
     check(S.wsOpen == true and prefs.ws_open == true, 'clicking the header opens it, and the choice is saved in the settings')
     g.labels = {}

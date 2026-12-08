@@ -421,7 +421,9 @@ def record(conn, charid, mate, ctx, R):
     {'frame', 'head' (names), 'attach' (ids), 'maneuvers' (elements 1..8), 'man_from' ('preset', 'own', 'off'),
      'custom', 'preset' (the one followed, None with her own setup), 'chosen', 'role_preset', 'held', 'left', 'level'}"""
     saved = read_vars(conn, charid, mate["id"])
-    role, _mode = sq.get_behavior(conn, charid, mate["id"])
+    # (2026-12-08) the server no longer reads a mate's Role (squad_puppet.lua PU.roleOf answers 'auto'): the preset a
+    # mate follows without a choice of its own is the default one, whatever SQUAD_AI_ still holds
+    role = "auto"
     role_preset = R["role_preset"].get(role) or R["order"][0]
     state, preset = saved["S"], None
     if state == 1:
@@ -544,7 +546,7 @@ def change(conn, charid, mate, rec, ctx, R, verb, value=None):
         write_var(conn, charid, var(mate_id, "S"), 0)
         write_var(conn, charid, var(mate_id, "M"), 0)
         _clear_own(conn, charid, mate_id)
-        return True, f"{name}'s automaton follows her role again (the {rec['role_preset']} preset)."
+        return True, f"{name}'s automaton uses the default again (the {rec['role_preset']} preset)."
     if verb == "preset":
         if value not in R["order"]:
             return False, "Presets: role " + " ".join(R["order"])

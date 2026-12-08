@@ -570,5 +570,107 @@ do
     check(ui1 == ui2 and ui1 == ui3, 'xifo_ui.lua is untouched: the three copies are still identical')
 end
 
+-- ================================================================= (2026-12-08) SA + TA together, the Summoner's rest, Party roles on top
+section('Sneak Attack + Trick Attack before one weapon skill; a pact is finished before a rest; Party roles above the panels (source checks)')
+do
+    local sata = readAll(SERVER_ROOT .. '/src/map/ai/helpers/gambits_sata.h')
+    check(sata:find('inline auto MayStack(', 1, true) ~= nil and sata:find('inline auto AttackPauseOver(', 1, true) ~= nil
+        and sata:find('constexpr uint32_t AttackPauseMs = 6500;', 1, true) ~= nil, 'gambits_sata.h: MayStack, AttackPauseOver and the pause limit')
+    local gc = readAll(SERVER_ROOT .. '/src/map/ai/helpers/gambits_container.cpp')
+    local at = gc:find('case sata::FollowUp::TryWeaponSkill:', 1, true)
+    local stackAt = at and gc:find('if (TryStackSata(tick))', at, true)
+    local wsAt = at and gc:find('RuleWeaponSkillNow(true)', at, true)
+    check(stackAt ~= nil and wsAt ~= nil and stackAt < wsAt, 'the follow-up tries the other ability before the weapon skill')
+    local pauses, resumes = 0, 0
+    for _ in gc:gmatch('PauseAttacksForSata%(tick%);') do pauses = pauses + 1 end
+    for _ in gc:gmatch('ResumeAttacksAfterSata%(tick%);') do resumes = resumes + 1 end
+    check(pauses == 2, 'the swings are paused at both places a paired ability is used (' .. pauses .. ')')
+    check(resumes == 3, 'and given back every tick when due, after the weapon skill and when the follow-up ends (' .. resumes .. ')')
+    check(gc:find('PController->SetAutoAttackEnabled(m_sataPausedWas);', 1, true) ~= nil, 'what the Attack setting was comes back, not always "on"')
+    check(gc:find('battleutils::IsSquadPositionFree(POwner), false, CloserOpening(target).has_value()', 1, true) ~= nil,
+        'stacking only for a position-free mate and never for a skillchain close')
+    local cpp = readAll(SERVER_ROOT .. '/modules/custom/cpp/squad.cpp')
+    check(cpp:find('"SquadSataStackEngine"', 1, true) ~= nil, 'xi_map registers SquadSataStackEngine')
+
+    local smn = readAll(LUA_DIR .. '/squad_summoner.lua')
+    check(smn:find('function S.pactPending(mob)', 1, true) ~= nil
+        and smn:find('return st.intent ~= nil and mob:getMP() >= S.pactCost(mob, st.intent.name)', 1, true) ~= nil,
+        'squad_summoner.lua: pactPending (a sent pact, or one it can pay for)')
+    local sq = readAll(LUA_DIR .. '/squad.lua')
+    local pend = sq:find('pcall(xi.squad.summoner.pactPending, mob)', 1, true)
+    local sit = pend and sq:find('pcall(xi.squad.summoner.onRest, mob)', pend, true)
+    check(pend ~= nil and sit ~= nil and sit - pend < 700, 'squad.lua restTick: no rest is started while a pact is on its way')
+
+    local ed = readAll(ADDON_DIR .. '/squad_editor.lua')
+    local drawAt = ed:find('function M.draw()', 1, true)
+    local rolesAt = drawAt and ed:find('roles_section()', drawAt, true)
+    local leftAt = drawAt and ed:find("child('##gsq-left'", drawAt, true)
+    check(rolesAt ~= nil and leftAt ~= nil and rolesAt < leftAt, 'the editor: Party roles are drawn above the two panels')
+    local rp = ed:sub((ed:find('local function right_panel(mate)', 1, true)), drawAt)
+    check(rp:find('\n        roles_section()', 1, true) == nil, '... and no longer under one mate\'s rules')
+    -- (2026-12-08, the owner: step A) only a member with a closing weapon skill rule is a skillchain partner
+    check(gc:find('auto CGambitsContainer::HasClosingWeaponSkillRule() const -> bool', 1, true) ~= nil
+        and gc:find('ready = other.HasClosingWeaponSkillRule() && !other.tp_skills.empty();', 1, true) ~= nil
+        and gc:find('ready = other.HasWeaponSkillRules() && !other.tp_skills.empty();', 1, true) == nil,
+        'C++: a partner is a member whose weapon skill rules close (SC_AVAILABLE), not any member with a weapon skill rule')
+    check(ed:find('whose own rules close (a weapon skill rule with "a skillchain is open")', 1, true) ~= nil, 'the editor\'s help says who a partner is')
+    check(ed:find('the condition "Status: is missing" (e.g. Party: No Protect -> Protectra)', 1, true) ~= nil,
+        'the Refresh early tooltip names the condition as the editor does')
+end
+-- ================================================================= (2026-12-08) the pre-ship audit: A1, A2, B1, P2-P4
+section('Audit fixes: no built-in SA/TA with a set, !idle off keeps the Attack setting, !help, cached flags (source checks)')
+do
+    local sq = readAll(LUA_DIR .. '/squad.lua')
+    local tickAt = sq:find('function squadThiefTick(mob)', 1, true)
+    local oldAt = tickAt and sq:find('if lvl >= 15 and target ~= nil and target:isAlive() then', tickAt, true)
+    local guardAt = tickAt and sq:find("if mob:getLocalVar('SQUAD_HAS_SET') == 1 then", tickAt, true)
+    local notThief = tickAt and sq:find('if lvl == 0 then', tickAt, true)
+    check(guardAt ~= nil and oldAt ~= nil and guardAt < oldAt, 'A1: with a set the built-in Sneak / Trick Attack branch is never reached')
+    check(notThief ~= nil and notThief < guardAt, 'P3: a mate that is not a Thief leaves the tick at once')
+
+    local stock = dofile(LUA_DIR .. '/squad_default_sets.lua')
+    local withThf, without = {}, {}
+    for job, set in pairs(type(stock.sets) == 'table' and stock.sets or stock) do
+        if type(set) ~= 'table' or type(set.rules) ~= 'table' then set = { rules = {} } end
+        local sa, ta, firstWs, saAt = false, false, nil, nil
+        for i, rule in ipairs(set.rules or {}) do
+            if rule.action[1] == 'ja' and rule.action[2] == 'SNEAK_ATTACK' then sa, saAt = true, i end
+            if rule.action[1] == 'ja' and rule.action[2] == 'TRICK_ATTACK' then ta = true end
+            if rule.action[1] == 'ws' and firstWs == nil then firstWs = i end
+        end
+        if sa then
+            withThf[#withThf + 1] = job
+            check(firstWs ~= nil and saAt < firstWs, job .. ': Sneak Attack stands before the weapon skill rows it is paired with')
+            -- (the owner, 2026-12-08) Trick Attack only in the Stock Thief: a /THF gets Sneak Attack alone
+            check(ta == (job == 'THF'), job .. ': Trick Attack ' .. (job == 'THF' and 'is in the Stock Thief' or 'is not a /THF row'))
+        else
+            without[#without + 1] = job
+        end
+    end
+    table.sort(withThf); table.sort(without)
+    check(table.concat(withThf, ' ') == 'BLU BST COR DRG DRK MNK NIN PLD PUP RDM SAM THF WAR',
+        'A1: the Stock sets of the melee jobs hold the /THF rows: ' .. table.concat(withThf, ' '))
+    check(table.concat(without, ' ') == 'BLM BRD RNG SMN WHM', 'the casting and ranged jobs do not: ' .. table.concat(without, ' '))
+
+    local idle = readAll(LUA_DIR .. '/squad_idle.lua')
+    check(idle:find("sw.autoAttack(player:getCharVar('SQUAD_AUTOATK_' .. e:getLocalVar('SQUAD_ID')), e:getMainJob())", 1, true) ~= nil
+        and idle:find('pcall(function() e:setAutoAttackEnabled(true) end)', 1, true) == nil,
+        'A2: !idle off puts back what the mate\'s Attack setting says, not always "on"')
+
+    local help = readAll(SERVER_ROOT .. '/modules/custom/late/help_command.lua')
+    check(help:find("'!squad ai  ", 1, true) == nil and help:find("'!squad role <slot>", 1, true) == nil
+        and help:find("'!squad sw <slot>", 1, true) == nil and help:find("'!squad ws <slot>", 1, true) == nil,
+        'B1: !help no longer lists !squad ai / role / mode / sw / ws')
+    check(help:find('/gambits', 1, true) ~= nil and help:find('!squad autoattack', 1, true) ~= nil and help:find('!squad camp fight', 1, true) ~= nil,
+        '... and names Gambits, !squad autoattack and !squad camp fight')
+
+    local gc = readAll(SERVER_ROOT .. '/src/map/ai/helpers/gambits_container.cpp')
+    local resets = 0
+    for _ in gc:gmatch('m_wsRuleFlags = %-1;') do resets = resets + 1 end
+    check(resets == 3 and gc:find('return (WsRuleFlags() & 1) != 0;', 1, true) ~= nil and gc:find('return (WsRuleFlags() & 2) != 0;', 1, true) ~= nil,
+        'P2: the weapon skill rule flags are worked out once per change of the rule list (' .. resets .. ' resets)')
+    local tc = readAll(SERVER_ROOT .. '/src/map/ai/controllers/trust_controller.cpp')
+    check(tc:find('if (PMaster->id == lastMaster && now - lastAt < 400ms)', 1, true) ~= nil, 'P4: the Fight radius is read once per player and tick')
+end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)
