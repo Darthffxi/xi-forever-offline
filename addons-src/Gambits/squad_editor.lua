@@ -716,6 +716,9 @@ M.FAMILY_ORDER = {
     'BEHEMOTH', 'BUFFALO', 'COEURL', 'DHALMEL', 'MANTICORE', 'RABBIT', 'RAM', 'SHEEP', 'TIGER', 'OPO_OPO', 'LIZARD', 'RAPTOR',
     'EFT', 'ADAMANTOISE', 'BUGARD', 'MANDRAGORA', 'FUNGUAR', 'SAPLING', 'TREANT', 'CACTAUR', 'MORBOL', 'DRAGON', 'WYVERN',
     'HYDRA', 'PUK', 'ELEMENTAL', 'HIPPOGRYPH',
+    -- (2026-12-09, Discord Jaymz "Empty families not in mob family") the Empty of Promyvion (xi.mobFamily 110-116; the
+    -- ecosystem list already had EMPTY). RECEPTACLE is the Memory Receptacle.
+    'CRAVER', 'GORGER', 'RECEPTACLE', 'SEETHER', 'THINKER', 'WANDERER', 'WEEPER',
 }
 -- (2026-11-29, catm "jmfso") ENEMY_ECOSYSTEM "UNDEAD": the ecosystems (xi.ecosystem names) offered
 M.ECOSYSTEM_ORDER = {
@@ -3208,7 +3211,11 @@ end
 
 -- The outcome of a save is not known (no answer, a zone change, the server lost the unfinished save, or "stale"):
 -- read the set list back and decide from what the server has. Never writes.
-function M.verify_save(d, snap, why)
+-- stale (2026-12-09, Discord mark devlin "Cannot save gambit"): the server refused the save because the set changed since it
+-- was loaded. Before, the draft kept the old revision when the set on the server had other rows, so every Save after that was
+-- refused the same way and only loading the set again (losing the rows) got out of it. Now the draft takes the server's
+-- current revision, and a second Save replaces the set with these rows.
+function M.verify_save(d, snap, why, stale)
     S.progress = 'Not sure the save went through (' .. why .. '): checking on the server...'
     local function unresolved(w)
         S.progress = nil
@@ -3231,10 +3238,19 @@ function M.verify_save(d, snap, why)
         end
 
         table.sort(cands, function(a, b) return a > b end)
+        local newer = nil -- (stale) the header of this set as the server has it now, with other rows
         local function try(i)
             if cands[i] == nil then
                 S.progress = nil
                 M.save_draft_file()
+                if stale and newer ~= nil and newer.rev ~= nil and S.draft == d and d.num == snap.num then
+                    d.rev = newer.rev
+                    say(string.format('Not saved: Rule Set %d changed on the server since it was loaded (an earlier save may have '
+                        .. 'gone through without an answer). Your rows are kept: press Save again to replace it with them, or '
+                        .. 'Refresh to see the server\'s version.', snap.num), false)
+                    return
+                end
+
                 say('Not saved (checked on the server: ' .. why .. '). Your rows are kept; press Save to try again.', false)
                 return
             end
@@ -3245,6 +3261,9 @@ function M.verify_save(d, snap, why)
                     saved(d, snap, hdr.num, hdr.rev, hdr.id)
                     say(string.format('Saved as Rule Set %d (confirmed by reading it back from the server).', hdr.num))
                 else
+                    if hdr and snap.num > 0 and hdr.num == snap.num then
+                        newer = hdr
+                    end
                     try(i + 1)
                 end
             end, unresolved)
@@ -3329,7 +3348,7 @@ function M.save(after)
         end,
         on_fail = function(failWhy, kind)
             if kind == 'unknown' or job.lost or job.code == 'stale' then
-                M.verify_save(d, snap, failWhy) -- it may have been written: look before saying anything
+                M.verify_save(d, snap, failWhy, job.code == 'stale') -- it may have been written: look before saying anything
                 return
             end
 

@@ -548,6 +548,37 @@ for _, s in ipairs(data().sets) do if s.num == mine.num then edited = s end end
 check(okE and edited.rules[1].cond[2] == 61 and Ed._S.message:find('Saved as Rule Set ' .. mine.num, 1, true),
       'an edit refused as stale after a lost answer is checked: the server has these rows, so it is reported saved (' .. tostring(Ed._S.message) .. ')')
 
+-- (0.4.27, 2026-12-09, Discord mark devlin "Cannot save gambit") the set changed on the server since it was loaded and holds
+-- OTHER rows: refused as stale, said so, and the draft takes the server's revision, so the second Save replaces the set.
+-- Before, the draft kept the old revision and every Save was refused the same way.
+do -- (its own block: the main chunk is at LuaJIT's 200 locals)
+Ed.open_set(mine.num, false); run_until(idle, 20)
+do
+    local raw = data()
+    for _, s in ipairs(raw.sets) do
+        if s.num == mine.num then s.rules[1].cond[2] = 77 end -- (changed elsewhere: another save whose answer was lost)
+    end
+    local fw = assert(io.open(P, 'wb')); fw:write('return ' .. St.valueText(raw) .. '\n'); fw:close()
+    if type(St.reload) == 'function' then St.reload() end
+    package.loaded[DATA] = nil
+end
+Ed._S.draft.rules[1].arg = '62'; Ed._S.draft.dirty = true
+local revBefore = Ed._S.draft.rev
+Ed.save()
+local okSt = run_until(idle, 60)
+local after1
+for _, s in ipairs(data().sets) do if s.num == mine.num then after1 = s end end
+check(okSt and Ed._S.message:find('changed on the server since it was loaded', 1, true) and after1.rules[1].cond[2] == 77 and
+      Ed._S.draft.rev ~= revBefore and Ed._S.draft.rules[1].arg == '62',
+      'a set changed on the server: refused, said so, rows kept, the draft takes the server revision (' .. tostring(Ed._S.message) .. ')')
+Ed.save()
+local okSt2 = run_until(idle, 60)
+local after2
+for _, s in ipairs(data().sets) do if s.num == mine.num then after2 = s end end
+check(okSt2 and after2.rules[1].cond[2] == 62 and Ed._S.message:find('Saved as Rule Set ' .. mine.num, 1, true),
+      'the second Save replaces the set with the rows of the editor (' .. tostring(Ed._S.message) .. ')')
+end
+
 -- zoning in the middle of a save
 Ed._S.draft = draft('Zoned', 32, longRule)
 local wz = game.writes
