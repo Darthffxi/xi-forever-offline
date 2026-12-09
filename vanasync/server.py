@@ -281,8 +281,13 @@ class LauncherCollection:
         """The launcher's song files: regular files right in its folder (no sub-folders, no links)."""
         if not safe_entry(self.folder, stat.S_ISDIR):
             return None
-        return sorted((p for p in self.folder.iterdir() if p.suffix.lower() in LAUNCHER_SOUNDS
-                       and safe_entry(p, stat.S_ISREG)), key=lambda p: p.name.lower())
+        found = [p for p in self.folder.iterdir() if p.suffix.lower() in LAUNCHER_SOUNDS and safe_entry(p, stat.S_ISREG)]
+        # (0.10.1) the launcher keeps a WAV copy of each song beside its MP3 (it plays WAV itself): one song, so the WAV
+        # twin of an MP3 is left out. Both under one source id made each check swap the entry between the two files and
+        # copy every song again. A WAV with no MP3 beside it still counts.
+        mp3 = {p.stem.lower() for p in found if p.suffix.lower() == ".mp3"}
+        return sorted((p for p in found if not (p.suffix.lower() == ".wav" and p.stem.lower() in mp3)),
+                      key=lambda p: p.name.lower())
 
     def look(self):
         found = self.files()
@@ -337,6 +342,9 @@ class LauncherCollection:
         unless the launcher names them) and its file name as its title."""
         songs = notes.get("songs") if isinstance(notes.get("songs"), dict) else {}
         listed = [v for k, v in songs.items() if isinstance(k, str) and k.lower() == name.lower()]
+        if not listed:      # (0.10.1) a song shipped only as WAV keeps the credit music.json gives its MP3 name
+            stem = Path(name).stem.lower()
+            listed = [v for k, v in songs.items() if isinstance(k, str) and Path(k).stem.lower() == stem]
         fallback = launcher_key(name).replace("_", " ").title()
         if not listed:
             return fallback, ""

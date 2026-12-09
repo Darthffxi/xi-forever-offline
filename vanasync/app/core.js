@@ -224,6 +224,11 @@ export class CombatState {
       snapshot = { ...rest, drawn: snapshot.engaged === true, engaged: battle };
     }
     if ((snapshot.zone ?? this.game.zone) !== this.game.zone) this.visit++;
+    // (0.10.1, J's Game Sync Verification handoff) the player only passes a snapshot on when it changes, so "the last
+    // riding / fishing state" is the moment it stopped, not the last time it was set: a ride or a fishing spell longer
+    // than the hold used to end its music at once on dismount (and on every zone line while riding)
+    if (this.game.mount && !snapshot.mount) this.rodeAt = now;
+    if (this.game.fishing && !snapshot.fishing) this.fishedAt = now;
     if (this.game.engaged && !snapshot.engaged) this.endedAt = now;
     if (snapshot.engaged) this.endedAt = null;
     // a fight, a cutscene or another zone ends the fishing hold (casting again starts it again)

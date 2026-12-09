@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.1 · Game Sync holds and the launcher's WAV songs (2026-12-08)
+
+J's Post-Patch Diagnostics and Game Sync Verification handoffs.
+
+- **Mount Music no longer cuts out on dismount or at zone lines.** Mount Music is meant to stay 8 seconds after the
+  last riding state (so a zone line while riding, where the game briefly says "not riding", keeps it). The player
+  only takes a game state in when it changes, so "the last riding state" was really the moment you got on: after a
+  ride longer than 8 seconds the music stopped the instant you dismounted, and at every zone line. The hold now starts
+  when riding stops. Fishing Music had the same flaw with its 20-second hold between casts; fixed the same way.
+- **The launcher's songs shipped twice (MP3 and WAV).** The launcher now keeps a WAV copy beside each MP3. Both counted
+  as the same song, so every check of the launcher folder swapped each Launcher Collection entry between the two files
+  and copied all 26 again (on Windows a song in use cannot be swapped, which repeats the check every 5 seconds). The
+  WAV twin of an MP3 is now left out; a song shipped only as WAV still counts and keeps its MP3 credit. A profile the
+  WAV build already churned settles on the MP3 at the next check.
+- Nothing else changed: battle detection, the battle sets, the add-on (0.7.1) and every setting are as in 0.10.0.
+
 ## 0.10.0 · Resonance 07-08, Alternate battle set, layout pass (2026-12-06)
 
 J's three handoffs: Resonance of Vana'diel (Updated Songs 7 and 8), Add Alternate Battle Theme Selection, Player Layout
