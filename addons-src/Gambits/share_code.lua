@@ -24,7 +24,7 @@ VOCABULARY (format 1) must never be reordered or shortened: new words go to a ne
 
 local C = {}
 C.PREFIX = 'GS'
-C.VERSION = 4       -- the newest format this file writes and reads (it reads 1-3 too); 4 (2026-12-05): Also out of combat
+C.VERSION = 5       -- the newest format this file writes and reads (it reads 1-4 too); 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
 C.MAX_CODE = 6000   -- characters of one code (32 of the longest rules are far below this)
 C.MAX_RULES = 32
 
@@ -282,7 +282,7 @@ C.needsV3 = needsV3
 
 -- (format 2) does this row use anything format 1 cannot carry?
 local function needsMore(r)
-    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true then
+    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true or r.early == true then
         return true
     end
 
@@ -337,7 +337,12 @@ function C.encode(d)
 
         -- (format 4, 2026-12-05) Also out of combat: one more bit after the "or" bits
         if r.ooc == true then
-            version = 4
+            version = math.max(version, 4)
+        end
+
+        -- (format 5, 2026-12-08) Refresh early: one more bit after the Also out of combat bit
+        if r.early == true then
+            version = 5
         end
     end
 
@@ -444,6 +449,10 @@ function C.encode(d)
 
                 if version >= 4 then
                     w.bits(1, r.ooc == true and 1 or 0)
+                end
+
+                if version >= 5 then
+                    w.bits(1, r.early == true and 1 or 0)
                 end
             end
         end
@@ -606,6 +615,10 @@ function C.decode(text)
 
                 if format >= 4 then
                     row.ooc = r.bits(1) == 1 or nil
+                end
+
+                if format >= 5 then
+                    row.early = r.bits(1) == 1 or nil
                 end
             end
 

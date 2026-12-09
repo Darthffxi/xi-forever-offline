@@ -199,11 +199,11 @@ class AutomatonPage(tk.Frame):
         elif rec["chosen"]:
             about = f"follows the {rec['preset']} preset"
         else:
-            about = f"follows her Role ({rec['role']}): the {rec['preset']} preset"
+            about = f"uses the default: the {rec['preset']} preset"
         self.info.configure(text=f"Puppetmaster {rec['level']}, {about}.")
 
         self.setup_names = ["role"] + list(R["order"]) + (["own"] if rec["custom"] else [])
-        labels = [f"By role ({pp.pretty(rec['role_preset'])})"] + [pp.pretty(n) for n in R["order"]] + (["Her own setup"] if rec["custom"] else [])
+        labels = [f"Default ({pp.pretty(rec['role_preset'])})"] + [pp.pretty(n) for n in R["order"]] + (["Her own setup"] if rec["custom"] else [])
         self.setup_box.configure(values=labels)
         self.setup_box.current(self.setup_names.index("own" if rec["custom"] else rec["preset"] if rec["chosen"] else "role"))
         changed = rec["custom"] or rec["chosen"] or rec["man_from"] != "preset"

@@ -188,9 +188,11 @@ do
 
     -- the default WHM Protectra / Shellra: out of combat only, with this map server
     local src = readAll(LUA_DIR .. '/squad.lua')
-    local whm = src:match('jobs%[jobIds%.WHM%] =(.-)\njobs%[') or ''
-    check(whm:find("both(cond(ai.c.NOT_STATUS, 'PROTECT'), cond(ai.c.OUT_OF_COMBAT, 0)), family('PROTECTRA')", 1, true)
-        and whm:find("both(cond(ai.c.NOT_STATUS, 'SHELL'), cond(ai.c.OUT_OF_COMBAT, 0)), family('SHELLRA')", 1, true),
+    -- (the sweep, 2026-12-07) the built-in lists are gone: the rule is a row of the Stock White Mage
+    src = readAll(LUA_DIR .. '/squad_default_sets.lua')
+    local whm = src:match('WHM = {(.-)\n        BLM = {') or ''
+    check(whm:find("cond = { 'NOT_STATUS', 'PROTECT' }, cond2 = { 'OUT_OF_COMBAT' }, action = { 'family', 'PROTECTRA' }", 1, true)
+        and whm:find("cond = { 'NOT_STATUS', 'SHELL' }, cond2 = { 'OUT_OF_COMBAT' }, action = { 'family', 'SHELLRA' }", 1, true),
         'the default WHM Protectra / Shellra wait for the end of the fight')
 end
 

@@ -345,7 +345,9 @@ local function fakeGui(opts)
         g.SetNextItemOpen = function(v) g.nextOpen = v end
         g.CollapsingHeader = function(label) g.labels[#g.labels + 1] = label; item(); g.log[#g.log + 1] = 'header ' .. label
             local open = g.nextOpen == true
-            if g.clicks.header then g.clicks.header = nil; open = not open end
+            -- (0.4.26) true: the first header drawn; a text: only the header whose label holds it (Party roles are drawn first now)
+            local want = g.clicks.header
+            if want == true or (type(want) == 'string' and label:find(want, 1, true) ~= nil) then g.clicks.header = nil; open = not open end
             return open end
     end
     return g
@@ -433,7 +435,7 @@ do
     check(not wsg and hasText(g, 'Open to see and change Mira\'s weapon skill settings.'), 'closed and not loaded: no wsg request, "Open to see ..."')
     g.labels = {}
     S.ws = { slot = 1, data = { slot = 1, source = 'd', mode = 1, tp = 1000, ws = 0, engine = true, out = false }, edit = { control = 0, mode = 1, tp = 1000, ws = 0 } }
-    g.clicks.header = true
+    g.clicks.header = 'gsq-ws-section'
     M.draw()
     check(S.wsOpen == true and prefs.ws_open == true, 'clicking the header opens it, and the choice is saved in the settings')
     g.labels = {}
@@ -530,10 +532,19 @@ do
     check(hasText(g, 'Unsaved changes') and hasText(g, 'Mira uses this Rule Set and is not summoned: the saved rules apply when it is called.'), 'the bar says what is not saved and when it applies')
     MATES[1].chosen = 0
     -- the Starter dropdown (THF has two), the single starter button (WAR)
+    -- (2026-12-08) every job has one Stock starter now; the dropdown for more than one is kept, and tested with THF's two
+    -- Basic templates put in as its starters
+    local gt0 = fakeGui()
+    setup(gt0, 6, nil)
+    M.draw()
+    check(hasLabel(gt0, 'Starter: Stock Thief##gsq-tpl1') and not logHas(gt0, 'combo ##gsq-tpl = Starter...'), 'THF: one Starter button, Stock Thief')
+    local startersFor = M.starters_for
+    M.starters_for = M.templates_for
     local gt = fakeGui()
     setup(gt, 6, nil)
     M.draw()
-    check(logHas(gt, 'combo ##gsq-tpl = Starter...') and not hasLabel(gt, '##gsq-tpl1'), 'THF: one Starter dropdown for its two starters')
+    M.starters_for = startersFor
+    check(logHas(gt, 'combo ##gsq-tpl = Starter...') and not hasLabel(gt, '##gsq-tpl1'), 'a job with two starters (THF\'s Basic two): one Starter dropdown')
     local gw = fakeGui()
     setup(gw, 4, nil)
     M.draw()

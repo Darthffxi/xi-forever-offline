@@ -20,10 +20,6 @@ try:
 except Exception:  # the Squad tab just won't appear
     sq = None
 
-try:
-    import launcher_rules as lr
-except Exception:  # the rules editor just won't be offered
-    lr = None
 
 try:
     import launcher_thirdparty as tp
@@ -624,274 +620,9 @@ class ItemPicker(tk.Toplevel):
         self.destroy()
 
 
-class RuleDialog(tk.Toplevel):
-    """Add or change one squad rule. Calls on_ok(rule) with a rule that has passed the checks."""
-
-    def __init__(self, parent, names, rule=None, on_ok=None):
-        super().__init__(parent)
-        self.title("Rule")
-        self.configure(bg=BG)
-        self.transient(parent)
-        self.resizable(False, False)
-        self.names, self.on_ok, self.original = names, on_ok, rule
-        rule = rule or {"on": True, "target": "PARTY", "cond": ["ALWAYS", 0], "action": ["family", "CURE"]}
-        body = tk.Frame(self, bg=BG)
-        body.pack(padx=14, pady=12)
-        self.on_var = tk.BooleanVar(value=rule.get("on", True))
-        tk.Checkbutton(body, text="This rule is on", variable=self.on_var, bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG,
-                       activeforeground=FG).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 6))
-        self.target_labels = [lr.TARGET_LABELS[t] for t in lr.TARGETS]
-        self.target_box = self.combo(body, 1, "For", self.target_labels, readonly=True, width=26)
-        self.target_box.set(lr.TARGET_LABELS.get(rule.get("target"), lr.TARGET_LABELS["PARTY"]))
-        self.cond1 = self.condition(body, 2, "When", rule.get("cond"), False)
-        self.cond2 = self.condition(body, 3, "And", rule.get("cond2"), True)
-        self.kind_box = self.combo(body, 4, "Do", list(lr.ACTIONS), readonly=True, width=26)
-        self.kind_box.set(rule["action"][0] if rule.get("action") else "family")
-        self.kind_box.bind("<<ComboboxSelected>>", lambda e: self.refresh_action())
-        self.kind_text = tk.Label(body, text="", bg=BG, fg=DIM)
-        self.kind_text.grid(row=4, column=2, sticky="w", padx=6)
-        self.name_box = self.combo(body, 5, "Name", [], readonly=False, width=26)
-        if rule.get("action") and len(rule["action"]) == 2:
-            self.name_box.set(rule["action"][1])
-        self.refresh_action()
-        tk.Label(body, text="Retry (seconds)", bg=BG, fg=FG).grid(row=6, column=0, sticky="w", pady=3)
-        self.retry_var = tk.StringVar(value=str(rule.get("retry", "")))
-        tk.Entry(body, textvariable=self.retry_var, width=8, bg=PANEL, fg=FG, insertbackground=FG, relief="flat").grid(row=6, column=1, sticky="w")
-        tk.Label(body, text="the least time before it may repeat on the same enemy", bg=BG, fg=DIM).grid(row=6, column=2, sticky="w", padx=6)
-        tk.Label(body, text="Least level", bg=BG, fg=FG).grid(row=7, column=0, sticky="w", pady=3)
-        self.level_var = tk.StringVar(value=str(rule.get("level", "")))
-        tk.Entry(body, textvariable=self.level_var, width=8, bg=PANEL, fg=FG, insertbackground=FG, relief="flat").grid(row=7, column=1, sticky="w")
-        tk.Label(body, text="job abilities only: the level the mate needs for it", bg=BG, fg=DIM).grid(row=7, column=2, sticky="w", padx=6)
-        bar = tk.Frame(self, bg=BG)
-        bar.pack(pady=(0, 12))
-        tk.Button(bar, text="OK", command=self.ok, bg=ACCENT, fg="white", relief="flat", padx=18).pack(side="left", padx=4)
-        tk.Button(bar, text="Cancel", command=self.destroy, bg=PANEL, fg=FG, relief="flat", padx=14).pack(side="left", padx=4)
-
-    def combo(self, parent, row, label, values, readonly, width):
-        tk.Label(parent, text=label, bg=BG, fg=FG).grid(row=row, column=0, sticky="w", pady=3)
-        box = ttk.Combobox(parent, values=values, state="readonly" if readonly else "normal", width=width)
-        box.grid(row=row, column=1, sticky="w")
-        return box
-
-    def condition(self, parent, row, label, cond, allow_none):
-        names = (["(none)"] if allow_none else []) + list(lr.CONDITIONS)
-        name_box = self.combo(parent, row, label, names, readonly=True, width=26)
-        arg_box = ttk.Combobox(parent, values=[], width=20)
-        arg_box.grid(row=row, column=2, sticky="w", padx=6)
-        name, text = lr.condition_to_fields(cond) if cond else ("(none)" if allow_none else "ALWAYS", "")
-        name_box.set(name)
-        parts = {"name": name_box, "arg": arg_box}
-        name_box.bind("<<ComboboxSelected>>", lambda e: self.refresh_condition(parts))
-        self.refresh_condition(parts, text)
-        return parts
-
-    def refresh_condition(self, parts, text=None):
-        name = parts["name"].get()
-        kind = lr.CONDITIONS.get(name, (None, None))[1]
-        parts["arg"].configure(values=self.names.get(kind, []) if kind in ("effect", "flag", "ecosystem") else [],
-                               state="normal" if kind else "disabled")
-        parts["arg"].set(text if (text is not None and kind) else "")
-
-    def refresh_action(self):
-        kind = self.kind_box.get()
-        self.kind_text.configure(text=lr.ACTIONS.get(kind, ""))
-        named = kind in ("family", "spell", "ja")
-        self.name_box.configure(values=self.names.get(kind, []) if named else [], state="normal" if named else "disabled")
-        if not named:
-            self.name_box.set("")
-
-    def ok(self):
-        label = self.target_box.get()
-        target = lr.TARGETS[self.target_labels.index(label)] if label in self.target_labels else None
-        fields = {"cond": (self.cond1["name"].get(), self.cond1["arg"].get()), "cond2": (self.cond2["name"].get(), self.cond2["arg"].get())}
-        rule, problems = lr.build_rule(self.on_var.get(), target, fields["cond"][0], fields["cond"][1], fields["cond2"][0], fields["cond2"][1],
-                                       self.kind_box.get(), self.name_box.get(), self.retry_var.get(), self.level_var.get())
-        if problems:
-            messagebox.showerror("Rule", "\n".join(problems), parent=self)
-            return
-        rule = lr.keep_original_conditions(self.original, rule, fields)
-        self.destroy()
-        if self.on_ok:
-            self.on_ok(rule)
-
-
-class RulesEditor(tk.Toplevel):
-    """Edit what each job does: the rules a squad mate follows, starting from the built-in ones. Saved to squad_rules_user.json, and written
-    for the server as modules/custom/lua/squad_rules_data.lua (read when the servers start)."""
-
-    COLUMNS = (("on", "On", 42), ("target", "For", 130), ("when", "When", 230), ("and", "And", 170), ("do", "Do", 190), ("retry", "Retry s", 56), ("level", "Level", 48))
-
-    def __init__(self, parent, cfg):
-        super().__init__(parent)
-        self.title("Squad job rules")
-        self.configure(bg=BG)
-        self.geometry("1000x600")
-        self.transient(parent)
-        defaults = lr.load_json(os.path.join(HERE, "squad-data", "squad_rules_default.json"))
-        if not defaults:
-            messagebox.showerror("Squad job rules", "I could not find squad-data\\squad_rules_default.json.\n\nInstall the squad behavior update first.")
-            self.after(0, self.destroy)
-            return
-        self.names = lr.known_names(defaults)
-        user_path = os.path.join(HERE, "squad-data", "squad_rules_user.json")
-        lua_path = os.path.join(cfg["server_dir"], "modules", "custom", "lua", "squad_rules_data.lua")
-        self.state = lr.EditorState(lr.RuleSet(defaults, lr.load_json(user_path)), user_path, lua_path)
-        self.build()
-        self.refresh()
-        self.protocol("WM_DELETE_WINDOW", self.close)
-
-    def build(self):
-        style = ttk.Style(self)
-        style.configure("Rules.Treeview", background=PANEL, fieldbackground=PANEL, foreground=FG, rowheight=24, borderwidth=0)
-        style.map("Rules.Treeview", background=[("selected", ACCENT)], foreground=[("selected", "white")])
-        style.configure("Rules.Treeview.Heading", background=PANEL2, foreground=FG, relief="flat")
-        # (2026-11-22, wildthing: players looked here for a way to add spells) what this editor is, and where the rest lives
-        note = tk.Frame(self, bg=PANEL2)
-        note.pack(fill="x", padx=12, pady=(12, 0))
-        tk.Label(note, text="Job rules are the built-in behaviour every squad mate of a job follows: when it uses the abilities "
-                            "and spells its job already knows. They can't add new spells or choose them for one mate. For that, "
-                            "use Gambits: type /gambits in the game to give one mate your own Rule Sets (spells, targets, "
-                            "conditions, weapon skills). When a Gambits Rule Set is applied to a mate, it decides that mate's actions.",
-                 bg=PANEL2, fg=FG, wraplength=820, justify="left").pack(side="left", padx=10, pady=8)
-        tk.Button(note, text="Gambits guide", relief="flat", bg=ACCENT, fg="white", padx=10,
-                  command=lambda: __import__("webbrowser").open(
-                      "https://discord.com/channels/1571346961779400859/1573535859980894338")).pack(side="right", padx=10, pady=8)
-        top = tk.Frame(self, bg=BG)
-        top.pack(fill="x", padx=12, pady=(12, 4))
-        tk.Label(top, text="Job", bg=BG, fg=FG).pack(side="left")
-        self.job_box = ttk.Combobox(top, values=lr.JOB_ORDER, state="readonly", width=6)
-        self.job_box.set(self.state.job)
-        self.job_box.pack(side="left", padx=6)
-        self.job_box.bind("<<ComboboxSelected>>", lambda e: self.pick())
-        self.part_var = tk.StringVar(value=self.state.part)
-        for part in lr.PARTS:
-            tk.Radiobutton(top, text=lr.PART_LABELS[part], value=part, variable=self.part_var, command=self.pick, bg=BG, fg=FG, selectcolor=PANEL,
-                           activebackground=BG, activeforeground=FG).pack(side="left", padx=(8, 0))
-        self.enabled_var = tk.BooleanVar(value=True)
-        self.enabled_check = tk.Checkbutton(top, text="Use my rules for this job", variable=self.enabled_var, command=self.toggle_enabled, bg=BG, fg=FG,
-                                            selectcolor=PANEL, activebackground=BG, activeforeground=FG)
-        self.enabled_check.pack(side="left", padx=(20, 0))
-        self.status = tk.Label(self, text="", bg=BG, fg=DIM, anchor="w")
-        self.status.pack(fill="x", padx=14)
-
-        middle = tk.Frame(self, bg=BG)
-        middle.pack(fill="both", expand=True, padx=12, pady=6)
-        self.tree = ttk.Treeview(middle, columns=[c[0] for c in self.COLUMNS], show="headings", style="Rules.Treeview", selectmode="browse")
-        for key, title, width in self.COLUMNS:
-            self.tree.heading(key, text=title)
-            self.tree.column(key, width=width, anchor="w", stretch=key in ("when", "do"))
-        scroll = ttk.Scrollbar(middle, command=self.tree.yview)
-        self.tree.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        self.tree.pack(side="left", fill="both", expand=True)
-        self.tree.bind("<Double-1>", lambda e: self.edit_rule())
-
-        bar = tk.Frame(self, bg=BG)
-        bar.pack(fill="x", padx=12, pady=4)
-        for text, command in (("Add rule", self.add_rule), ("Edit", self.edit_rule), ("Delete", self.delete_rule), ("Move up", lambda: self.move(-1)),
-                              ("Move down", lambda: self.move(1)), ("Turn on / off", self.toggle_rule)):
-            tk.Button(bar, text=text, command=command, bg=PANEL, fg=FG, relief="flat", padx=10, pady=3).pack(side="left", padx=(0, 6))
-        tk.Button(bar, text="Reset this list", command=self.reset_list, bg=PANEL, fg=FG, relief="flat", padx=10, pady=3).pack(side="right", padx=(6, 0))
-        tk.Button(bar, text="Reset this job", command=self.reset_job, bg=PANEL, fg=FG, relief="flat", padx=10, pady=3).pack(side="right")
-
-        tk.Label(self, text=("Rules are read top to bottom. A role or mode (Behavior page) still applies on top of them. How a mate stands and moves is not part of "
-                             "the rules. Names the server does not know are skipped and logged, so a typo never stops a mate from appearing."),
-                 bg=BG, fg=DIM, wraplength=950, justify="left").pack(anchor="w", padx=14, pady=(2, 0))
-        bottom = tk.Frame(self, bg=BG)
-        bottom.pack(fill="x", padx=12, pady=8)
-        tk.Button(bottom, text="Save", command=self.save, bg=ACCENT, fg="white", relief="flat", padx=22, pady=4).pack(side="left")
-        tk.Button(bottom, text="Close", command=self.close, bg=PANEL, fg=FG, relief="flat", padx=16, pady=4).pack(side="left", padx=8)
-        self.msg = tk.Label(bottom, text="", bg=BG, fg=DIM, wraplength=760, justify="left")
-        self.msg.pack(side="left", padx=10)
-
-    def say(self, text):
-        self.msg.configure(text=text)
-
-    def pick(self):
-        self.state.pick(self.job_box.get(), self.part_var.get())
-        self.refresh()
-
-    def refresh(self, select=None):
-        self.tree.delete(*self.tree.get_children())
-        for i, row in enumerate(self.state.rows()):
-            self.tree.insert("", "end", iid=str(i), values=[row[key] for key, _title, _w in self.COLUMNS])
-        job = self.state.job
-        self.enabled_var.set(self.state.rs.enabled(job))
-        self.enabled_check.configure(state="normal" if self.state.rs.is_custom(job) else "disabled")
-        self.status.configure(text=f"{job} - {lr.PART_LABELS[self.state.part]}: {self.state.status()}")
-        if select is not None and 0 <= select < len(self.state.rules):
-            self.tree.selection_set(str(select))
-            self.tree.see(str(select))
-
-    def selected(self):
-        chosen = self.tree.selection()
-        return int(chosen[0]) if chosen else None
-
-    def need_selection(self):
-        index = self.selected()
-        if index is None:
-            self.say("Pick a rule in the list first.")
-        return index
-
-    def add_rule(self):
-        index = self.selected()
-        at = None if index is None else index + 1
-        RuleDialog(self, self.names, None, lambda rule: (self.state.add(rule, at), self.refresh(select=len(self.state.rules) - 1 if at is None else at)))
-
-    def edit_rule(self):
-        index = self.need_selection()
-        if index is not None:
-            RuleDialog(self, self.names, self.state.rules[index], lambda rule: (self.state.update(index, rule), self.refresh(select=index)))
-
-    def delete_rule(self):
-        index = self.need_selection()
-        if index is not None and messagebox.askyesno("Delete rule", "Delete this rule?", parent=self):
-            self.state.delete(index)
-            self.refresh(select=min(index, len(self.state.rules) - 1))
-
-    def move(self, delta):
-        index = self.need_selection()
-        if index is not None:
-            self.refresh(select=self.state.move(index, delta))
-
-    def toggle_rule(self):
-        index = self.need_selection()
-        if index is not None:
-            self.state.toggle(index)
-            self.refresh(select=index)
-
-    def toggle_enabled(self):
-        self.state.set_enabled(bool(self.enabled_var.get()))
-        self.refresh()
-
-    def reset_list(self):
-        if messagebox.askyesno("Reset", "Put this list back to the built-in rules?", parent=self):
-            self.state.reset_list()
-            self.refresh()
-
-    def reset_job(self):
-        if messagebox.askyesno("Reset", f"Put every list of {self.state.job} back to the built-in rules?", parent=self):
-            self.state.reset_job()
-            self.refresh()
-
-    def save(self):
-        try:
-            self.say(self.state.save())
-        except ValueError as problem:
-            messagebox.showerror("Squad job rules", str(problem), parent=self)
-        except OSError as problem:
-            messagebox.showerror("Squad job rules", f"Could not write the files: {problem}", parent=self)
-
-    def close(self):
-        if self.state.dirty:
-            answer = messagebox.askyesnocancel("Squad job rules", "Save your changes before closing?", parent=self)
-            if answer is None:
-                return
-            if answer:
-                self.save()
-                if self.state.dirty:
-                    return
-        self.destroy()
+# (2026-12-08) The "Squad job rules" window (RuleDialog, RulesEditor) is gone: it edited the built-in job rules, written to
+# squad_rules_data.lua, which the server no longer reads. A mate's rules are its Gambits Rule Set (the Stock set of its
+# job when it has none). squad-data\squad_rules_user.json is left where it is.
 
 
 class HoverTip:
@@ -1144,22 +875,9 @@ class SquadTab(tk.Frame):
         pages.add(page, text=" Behavior ")
         self.beh_title = tk.Label(page, text="", bg=BG, fg=FG, font=(UI_FONT, 10, "bold"))
         self.beh_title.pack(anchor="w", padx=10, pady=(10, 4))
-        f = self.row(page, "Role")
-        self.role_box = ttk.Combobox(f, values=sq.ROLES, state="readonly", width=12)
-        self.role_box.pack(side="left")
-        f = self.row(page, "Mode")
-        self.mode_box = ttk.Combobox(f, values=sq.MODES, state="readonly", width=12)
-        self.mode_box.pack(side="left")
-        tk.Button(f, text="Apply", command=self.apply_behavior, bg=PANEL, fg=FG, relief="flat", padx=14).pack(side="left", padx=10)
-        tk.Label(page, text=sq.behavior_help_text(),
-                 bg=BG, fg=DIM, wraplength=520, justify="left").pack(anchor="w", padx=10, pady=(8, 4))
-        tk.Label(page, text="Applies the next time you call the mate. Change it with the game closed here, or in the game (the Squad panel, /sq). "
-                            + sq.ROLE_FOOTER,
-                 bg=BG, fg=DIM, wraplength=520, justify="left").pack(anchor="w", padx=10)
-        tk.Button(page, text="Edit job rules...", command=self.open_rules, bg=ACCENT, fg="white", relief="flat", padx=14, pady=4).pack(anchor="w", padx=10, pady=(12, 2))
-        tk.Label(page, text="Job rules set how every mate of a job behaves by default. To choose your own spells, targets and "
-                            "conditions for one mate, use Gambits instead (type /gambits in the game).",
-                 bg=BG, fg=DIM, wraplength=520, justify="left").pack(anchor="w", padx=10, pady=(0, 8))
+        # (2026-12-08) Role, Mode and "Edit job rules" are gone from this page: the server no longer reads them. What a
+        # mate does in a fight is its Gambits Rule Set; this page only says where that is set.
+        tk.Label(page, text=sq.BEHAVIOR_TEXT, bg=BG, fg=DIM, wraplength=520, justify="left").pack(anchor="w", padx=10, pady=(4, 8))
 
     def build_greetings_page(self, pages):
         page = tk.Frame(pages, bg=BG)
@@ -1397,35 +1115,9 @@ class SquadTab(tk.Frame):
 
     def show_behavior(self):
         m = self.mate
-        if m is None or lr is None:
+        if m is None:
             return
-        try:
-            role, mode = sq.get_behavior(self.conn, self.charid(), m["id"])
-        except Exception as problem:
-            self.beh_title.configure(text=f"{m['name']}: role and mode (could not be read: {problem})")
-            return
-        self.role_box.set(role)
-        self.mode_box.set(mode)
-        self.beh_title.configure(text=f"{m['name']}: role and mode")
-
-    def apply_behavior(self):
-        def go():
-            m = self.mate
-            if m is None:
-                return
-            if self.is_running():
-                messagebox.showinfo("Squad", "The servers are running, and they keep a character's variables in memory, so a change made here "
-                                             "could be lost.\n\nClose the game first, or use the Squad panel in the game (/sq).")
-                return
-            sq.set_behavior(self.conn, self.charid(), m["id"], self.role_box.get(), self.mode_box.get())
-            self.say(f"Saved: {m['name']} is now {self.role_box.get()} / {self.mode_box.get()}. It applies the next time you call them.")
-        self.guard(go)
-
-    def open_rules(self):
-        if lr is None:
-            messagebox.showerror("Squad", "The rules editor (launcher_rules.py) is missing. Unpack the squad behavior update again.")
-            return
-        RulesEditor(self, self.cfg)
+        self.beh_title.configure(text=f"{m['name']}: how it fights")
 
     def say(self, text):
         self.msg.configure(text=text)

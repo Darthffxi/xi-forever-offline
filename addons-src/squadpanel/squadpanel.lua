@@ -15,7 +15,7 @@ A role or mode applies when a mate is called, so "Apply now" dismisses the squad
 
 addon.name    = 'squadpanel';
 addon.author  = 'XI: Forever Offline';
-addon.version = '0.14';
+addon.version = '0.15';   -- (0.15, Gambits-only plan) on a server that says stock1 (cap2 line) the Role, Mode and On/off rows are gone: the Rule Set decides, and roles are set in Gambits
 addon.desc    = 'Click to set the role, mode and switches of your squad mates, or read their stats and gear.';
 addon.link    = '';
 
@@ -586,28 +586,29 @@ local function render()
                 imgui.SameLine(0, 6);
             end
             if imgui.Button('Sheet##sheet' .. mate.slot, { 56, 20 }) then openSheet(mate.slot); end
-            imgui.Text('Role  ');
-            for _, role in ipairs(ROLES) do
+            imgui.Text(S.stock and 'Rules: its Rule Set in Gambits (SQUAD tab); roles: Party roles there.' or 'Role  ');
+            for _, role in ipairs(S.stock and {} or ROLES) do
                 imgui.SameLine(0, 4);
                 if colored(mate.role == role, 'role' .. mate.slot .. role, role, 84, ROLE_COLORS[role]) then setBehavior(mate, 'role', role); end
                 hoverTip(ROLE_INFO.HELP[role] .. '\n\n' .. ROLE_INFO.FOOTER);
             end
             -- (0.14) a quiet gold note when the Role restricts this job's default healing (ROLE_INFO.note)
             local note, noteRole, noteJob = ROLE_INFO.note(mate);
+            if S.stock then note = nil; end
             if note then
                 imgui.SameLine(0, 10);
                 if imgui.TextColored then imgui.TextColored(C.gold, '(i) ' .. noteJob .. ' - Role: ' .. noteRole);
                 else imgui.Text('(i) ' .. noteJob .. ' - Role: ' .. noteRole); end
                 hoverTip(note);
             end
-            imgui.Text('Mode  ');
-            for _, mode in ipairs(MODES) do
+            if not S.stock then imgui.Text('Mode  '); end
+            for _, mode in ipairs(S.stock and {} or MODES) do
                 imgui.SameLine(0, 4);
                 if colored(mate.mode == mode, 'mode' .. mate.slot .. mode, mode, 104) then setBehavior(mate, 'mode', mode); end
                 hoverTip(ROLE_INFO.MODE[mode]);
             end
-            imgui.Text('On/off');
-            for _, name in ipairs(SWITCHES) do
+            if not S.stock then imgui.Text('On/off'); end
+            for _, name in ipairs(S.stock and {} or SWITCHES) do
                 imgui.SameLine(0, 4);
                 local on = hasBit(mate.mask, SW_BIT[name]);
                 if colored(on, 'sw' .. mate.slot .. name, name, 58) then setSwitch(mate, name, not on); end
@@ -615,7 +616,7 @@ local function render()
             imgui.Separator();
         end
         -- (the legend has '%': TextWrapped reads its text as a printf format, so it is drawn wrapped and unformatted)
-        for _, line in ipairs({ ROLE_INFO.LEGEND, ROLE_INFO.MODE_LEGEND, ROLE_INFO.NOTE_LEGEND }) do
+        for _, line in ipairs(S.stock and {} or { ROLE_INFO.LEGEND, ROLE_INFO.MODE_LEGEND, ROLE_INFO.NOTE_LEGEND }) do
             if imgui.PushTextWrapPos and imgui.PopTextWrapPos and imgui.TextUnformatted then
                 imgui.PushTextWrapPos(0); imgui.TextUnformatted(line); imgui.PopTextWrapPos();
             else
@@ -1047,6 +1048,8 @@ ashita.events.register('text_in', 'squadpanel_text_in', function (e)
     local text = strip(e.message_modified or e.message);
     local at = text:find('squadpanel:', 1, true);
     if at then
+        -- (0.15) the server's cap2 words: stock1 = Role, Mode and the switches are gone (Gambits-only plan)
+        if text:find('squadpanel:cap2|', 1, true) and text:find('stock1', 1, true) then S.stock = true; end
         if now() < S.waitUntil + 3 then e.blocked = true; end                -- hidden only while the panel asked for it
         onLine(text:sub(at + 11));
         return;
