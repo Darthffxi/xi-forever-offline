@@ -939,6 +939,7 @@ RATE_FIELDS = [
     ("main.HOMEPOINT_TELEPORT",         "main.lua", "HOMEPOINT_TELEPORT",          "Home Point teleports (1 = on, 0 = classic)", 1, 0, 1, "int"),
     ("main.ENABLE_SURVIVAL_GUIDE",      "main.lua", "ENABLE_SURVIVAL_GUIDE",       "Survival Guide teleports (1 = on, 0 = classic)", 1, 0, 1, "int"),
     ("main.JEUNO_OP_WARP",              "main.lua", "JEUNO_OP_WARP",               "Outpost warp NPC in Lower Jeuno (1 = on)", 0, 0, 1, "int"),
+    ("main.AF_UPGRADE_MIDNIGHT",        "main.lua", "AF_UPGRADE_MIDNIGHT",         "AF/relic armor +1 ready at the next Vana'diel midnight (1 = on)", 0, 0, 1, "int"),
     ("map.BASE_SPEED",                  "map.lua",  "BASE_SPEED",                  "Run speed (40 = the era, 50 = retail)", 40,  40,  120,   "int"),
     ("map.MOUNT_SPEED",                 "map.lua",  "MOUNT_SPEED",                 "Chocobo and mount speed (80 = retail)", 80,  50,  150,   "int"),
 ]

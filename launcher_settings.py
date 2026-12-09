@@ -338,6 +338,9 @@ S("dyna_currency_ah", "rules", "Comforts", SWITCH, "Dynamis currency on the auct
   tip="Bronzepieces, Whiteshells, Byne Bills and the 100 and 10,000 pieces can be put up on the auction house, "
       "and bought there, as on HorizonXI. The launcher changes one mark in the game's item file when you press PLAY "
       "(switching it off puts the mark back). Off = the era: the game will not let you sell them there. (Torvo)")
+S("main.AF_UPGRADE_MIDNIGHT", "rules", "Comforts", FLAG, "Shorter AF and relic armor +1 wait",
+  tip="Sagheera in Port Jeuno has your upgraded Artifact or relic armor +1 ready at the next Vana'diel midnight (about "
+      "an hour). Off = the era, as on Phoenix (the default): ready after the next weekly conquest tally. (Phenomffxi)")
 S("map.AH_ANYWHERE", "rules", "Comforts", FLAG, "Auction house from anywhere",
   tip="For the ahgo add-on (OPTIONS > Addons): its /ah command opens the auction house wherever you stand, and with "
       "this on you can bid and sell there from any area. Off = the era: the auction house only answers in areas "
