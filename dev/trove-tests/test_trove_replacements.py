@@ -136,17 +136,23 @@ class Replacements(unittest.TestCase):
         look = (lambda: KIT.checksums()) if sums else (lambda: None)       # (sums=False: a table is broken on purpose)
         before, epoch, files = look(), self.epoch_rows() if sums else None, self.world_files()
         said = {}
-        for action in ("erase", "restore", "update"):                      # the one check, asked directly
+        # (2026-12-07) a history alone no longer stops "Start the world over": it goes the XITrove way (test_8);
+        # every other refusal still stops it
+        erase = "history" not in codes
+        for action in (("erase",) if erase else ()) + ("restore", "update"):   # the one check, asked directly
             with self.assertRaises(trove.TroveRefusal) as caught:
                 trove.require_replaceable(self.cfg, self.kit, action)
             self.assertIn(caught.exception.code, codes, str(caught.exception))
             self.assertIn(word, str(caught.exception))
+        if not erase:
+            self.assertTrue(trove.require_replaceable(self.cfg, self.kit, "erase"))    # (the history is returned)
         # "Start the world over"
-        watch = Watch()
-        with self.assertRaises(keep.KeepError) as caught:
-            keep.erase_world(self.cfg, self.kit, self.server, log=self.lines.append, run=watch)
-        said["erase"] = str(caught.exception)
-        self.assertEqual(watch.changing(), [])
+        if erase:
+            watch = Watch()
+            with self.assertRaises(keep.KeepError) as caught:
+                keep.erase_world(self.cfg, self.kit, self.server, log=self.lines.append, run=watch, running=False)
+            said["erase"] = str(caught.exception)
+            self.assertEqual(watch.changing(), [])
         # put the database back from a copy, by hand
         watch = Watch()
         with self.assertRaises(keep.KeepError) as caught:
@@ -171,10 +177,14 @@ class Replacements(unittest.TestCase):
         for what, text in said.items():
             self.assertIn(word, text, what)
             self.assertIn("refused", text, what)
-        if instead:
+        if erase:
             self.assertIn("Nothing was erased", said["erase"])
+            self.assertIn("then start the world over again", said["erase"])     # (E2: what to do, not "no way")
+            self.assertNotIn("no way", said["erase"])
+        if instead:
             for what in ("restore", "take back"):
                 self.assertIn("XITrove's own restore", said[what])
+                self.assertIn("python launcher_trove.py restore backups", said[what])
                 self.assertIn("OPERATOR-RECOVERY.md", said[what])
                 self.assertIn("Nothing was changed", said[what])
             self.assertIn("is not started either", said["update"])
@@ -208,8 +218,9 @@ class Replacements(unittest.TestCase):
         self.assertGreater(self.count("warehouse_item"), 0)
         copy = self.a_copy()
         said = self.all_refused("XITrove history", copy)
-        self.assertIn("stored stack(s)", said["erase"])
-        self.assertIn("whether or not XITrove is switched on now and whether or not anything is stored", said["erase"])
+        self.assertIn("stored stack(s)", said["restore"])
+        self.assertIn("whether or not XITrove is switched on now and whether or not anything is stored", said["restore"])
+        self.assertIn("stored stack(s)", ", ".join(trove.require_replaceable(self.cfg, self.kit, "erase")))
 
     def test_2_history_with_an_empty_trove_and_with_xitrove_switched_off(self):
         copy = self.a_copy()
@@ -217,8 +228,8 @@ class Replacements(unittest.TestCase):
         self.sql("DELETE FROM warehouse_item;\n")
         self.assertEqual(self.count("warehouse_item"), 0)
         said = self.all_refused("XITrove history", copy)
-        self.assertNotIn("stored stack", said["erase"])
-        self.assertIn("transfer log row(s)", said["erase"])
+        self.assertNotIn("stored stack", said["restore"])
+        self.assertIn("transfer log row(s)", said["restore"])
         # XITrove switched off, in the launcher and in the server's settings: the same answer
         tt.set_switch(self.kit, False)
         KIT.write_settings(False)
@@ -240,8 +251,9 @@ class Replacements(unittest.TestCase):
                 self.assertEqual(len(found), 1, found)
                 self.assertIn(word, found[0])
                 with self.assertRaises(trove.TroveRefusal) as caught:
-                    trove.require_replaceable(self.cfg, self.kit, "erase")
+                    trove.require_replaceable(self.cfg, self.kit, "restore")
                 self.assertEqual(caught.exception.code, "history")
+                self.assertEqual(trove.require_replaceable(self.cfg, self.kit, "erase"), found)   # (erase: returned, not refused)
         self.sql("DROP TABLE keep_account;\nDROP TABLE keep_char;\nDROP TABLE keep_log;\n")
         self.all_refused("XITrove history", copy)                           # (the last trace, through every entry point)
 
@@ -429,7 +441,7 @@ class Replacements(unittest.TestCase):
         # the two functions ask before anything else of theirs, and do their work inside the lock
         for name, action, work in (("restore", "restore", "_restore"), ("erase_world", "erase", "_erase_world")):
             fn = body(name)
-            self.assertIn(f'with _xitrove_held(cfg, kit, "{action}", run):', fn)
+            self.assertIn(f'with _xitrove_held(cfg, kit, "{action}", run)', fn)
             for later in ("setup.sql(", "backup_now(", "check_backup(", "dump_command(", "import_order("):
                 self.assertNotIn(later, fn, (name, later))
             self.assertIn(f"return {work}(", fn)
@@ -441,6 +453,15 @@ class Replacements(unittest.TestCase):
         self.assertEqual(source.count("DROP DATABASE IF EXISTS"), 2)
         self.assertIn("DROP DATABASE IF EXISTS", body("_restore"))
         self.assertIn("DROP DATABASE IF EXISTS", body("_erase_world"))
+        # (2026-12-07) a world with history: XITrove's backup before the drop, the first record right after it, before
+        # the server's tables are loaded, and the epoch after the logins are back
+        fn = body("_erase_world")
+        at = lambda text: fn.index(text)
+        self.assertLess(at("trove.start_over_backup("), at("DROP DATABASE IF EXISTS"))
+        self.assertLess(at("DROP DATABASE IF EXISTS"), at("trove.start_over_begun("))
+        self.assertLess(at("trove.start_over_begun("), at("for index, path in enumerate(files, 1)"))
+        self.assertLess(at("SOURCE {accounts."), at("trove.start_over_done("))
+        self.assertIn("held.history", body("erase_world"))
         # the ways in: the button, the command, the take-back of an update
         self.assertIn("wk.erase_world(cfg, HERE, cfg[\"server_dir\"]", read("launcher_gui.pyw"))
         self.assertEqual(sum(read(n).count("erase_world(") for n in ("launcher_gui.pyw", "launcher_world.py", "launcher_pages.py", "launcher_coop_gui.py")), 1)
@@ -454,6 +475,117 @@ class Replacements(unittest.TestCase):
             self.assertLess(asked, fn.index(later), later)
         look = source[source.index("    def look(self):"):source.index("    def countdown(self, now):")]
         self.assertLess(look.index('_xitrove(self.cfg, self.kit, "update", self.run)'), look.index("download(self.kit, found"))
+
+    # ------------------------------------------------------------------------------------------------------------------
+    def admin(self, action):
+        return KIT.root_rows(f"SELECT detail, state_before, state_after FROM {trove.ADMIN_TABLE} WHERE accid = 0 AND action = ? ORDER BY id",
+                             (action,), database=WORLD)
+
+    def test_8_start_over_a_world_with_history_and_put_it_back(self):
+        """(2026-12-07) "Start the world over" for a world with items in the trove, for real, and the way back."""
+        self.assertGreater(self.count("warehouse_item"), 0)
+        old_epoch, old_world = KIT.epoch(), trove.world_id(trove.cli_runner(self.cfg, database=WORLD, root=True))
+        backups = os.path.join(self.kit, "backups")
+        # the game servers running: refused before anything was saved or dropped
+        listing = lambda: sorted(n for n in os.listdir(backups) if n != trove.BUSY_LOCK)     # (the lock's file stays, by design)
+        before, made = KIT.checksums(), listing()
+        watch = Watch()
+        with self.assertRaises(keep.KeepError) as caught:
+            keep.erase_world(self.cfg, self.kit, self.server, log=self.lines.append, run=watch, running=True)
+        self.assertIn("servers are running", str(caught.exception))
+        self.assertIn("Nothing was erased", str(caught.exception))
+        self.assertEqual((watch.changing(), KIT.checksums(), listing(), self.world_files()), ([], before, made, []))
+        self.assertIsNone(trove.busy(self.kit))
+        # started over, for real
+        watch = Watch()
+        saved = keep.erase_world(self.cfg, self.kit, self.server, log=self.lines.append, run=watch, running=False)
+        self.assertEqual(os.path.dirname(saved), os.path.abspath(backups))
+        self.assertTrue(re.fullmatch(r"db-before-erase-\d{8}-\d{6}\.sql", os.path.basename(saved)), saved)
+        manifest = trove.read_manifest(saved)
+        self.assertEqual((manifest["reason"], manifest["servers_running"], manifest["world_id"]), ("before-erase", False, old_world))
+        self.assertEqual(self.world_files(), [])                            # (no plain copy: it could only be put back in place)
+        self.assertTrue(any("DROP DATABASE" in c for c in watch.changing()))
+        # everything went, the trove with it; the login stayed
+        self.assertEqual((self.count("chars"), self.count("warehouse_item"), self.count("warehouse_account"), self.count("warehouse_log"),
+                          self.count("warehouse_char"), self.count("accounts WHERE login = 'worldplayer'"), KIT.broken()), (0, 0, 0, 0, 0, 1, []))
+        # the records and the new epoch
+        begun, done = self.admin(trove.START_OVER), self.admin(trove.START_OVER_DONE)
+        self.assertEqual((len(begun), len(done)), (1, 1))
+        record = json.loads(begun[0][1])
+        self.assertEqual((record["world_id"], record["sha256"], record["file"]), (old_world, manifest["sha256"], os.path.basename(saved)))
+        self.assertEqual(record["old_epoch"], old_epoch)
+        self.assertIn("stored stack(s)", ", ".join(record["history"]))
+        new_epoch = KIT.epoch()
+        self.assertIsNotNone(new_epoch)
+        self.assertNotEqual(new_epoch, old_epoch)
+        self.assertEqual(json.loads(done[0][2]), {"epoch": new_epoch})
+        with open(os.path.join(backups, trove.EPOCH_LOG), encoding="utf-8") as handle:
+            self.assertIn(f"{new_epoch[0]}/{new_epoch[1]} after starting the world over", handle.read())
+        self.assertTrue(any("XITrove" in line and "launcher_trove.py restore" in line for line in self.lines))
+        self.assertIsNone(trove.busy(self.kit))
+        # the new world has history from its first moment: the in-place ways stay closed...
+        found = trove.world_history(trove.cli_runner(self.cfg))
+        self.assertTrue(any("audit record" in f for f in found) and "a world epoch" in found, found)
+        with self.assertRaises(trove.TroveRefusal) as caught:
+            trove.require_replaceable(self.cfg, self.kit, "restore")
+        self.assertEqual(caught.exception.code, "history")
+        # ...and only THAT backup is accepted as one of this world: not another backup of the world before
+        q = trove.cli_runner(self.cfg, database=WORLD, root=True)
+        self.assertTrue(trove._started_over_from(q, manifest))
+        self.assertFalse(trove._started_over_from(q, dict(manifest, sha256="0" * 64)))
+        self.assertFalse(trove._started_over_from(q, dict(manifest, world_id="another")))
+        pristine = trove.read_manifest(KIT.pristine)
+        self.assertEqual(pristine["world_id"], old_world)
+        with self.assertRaises(trove.TroveRefusal) as caught:
+            trove.restore_world(self.cfg, KIT.pristine, kit=self.kit, confirm=lambda info: True, running=False, log=self.lines.append)
+        self.assertIn("not a backup of this world", str(caught.exception))
+        # starting over again (the second time the world has history through the records alone) works too
+        again = keep.erase_world(self.cfg, self.kit, self.server, log=self.lines.append, running=False)
+        self.assertNotEqual(again, saved)
+        self.assertEqual(len(self.admin(trove.START_OVER)), 1)               # (the records of the first start-over went with that world)
+        self.assertEqual(json.loads(self.admin(trove.START_OVER)[0][1])["sha256"], trove.read_manifest(again)["sha256"])
+        # the way back: XITrove's restore of the backup the LAST start-over made (the world of the first is in it)
+        self.assertNotEqual(KIT.epoch(), new_epoch)
+        trove.restore_world(self.cfg, again, kit=self.kit, confirm=lambda info: True, running=False, log=self.lines.append)
+        self.assertEqual((self.count("chars"), self.count("warehouse_item"), KIT.broken()), (0, 0, []))
+        self.assertEqual(len(self.admin(trove.START_OVER)), 1)               # (the world of the first start-over is back)
+        self.assertEqual(json.loads(self.admin(trove.START_OVER)[0][1])["sha256"], manifest["sha256"])
+        self.assertIsNone(trove.restore_pending(self.kit))
+        # ...and from there, the world of before the first start-over: its items are back
+        trove.discard_previous(self.cfg, trove.previous_folders(self.cfg)[0]["name"], self.kit)
+        trove.restore_world(self.cfg, saved, kit=self.kit, confirm=lambda info: True, running=False, log=self.lines.append)
+        self.assertEqual((self.count("chars"), KIT.broken()), (2, []))
+        self.assertGreater(self.count("warehouse_item"), 0)
+        self.assertEqual(trove.world_id(trove.cli_runner(self.cfg, database=WORLD, root=True)), old_world)
+        self.assertEqual(self.admin(trove.START_OVER), [])
+
+    def test_9_a_start_over_that_stops_part_way(self):
+        """The server's SQL fails to load after the database was emptied: the world has history (the first record), so
+        the in-place ways stay closed, and the message names XITrove's restore of the backup, which this world accepts."""
+        def failing(cmd, kw):
+            if any("world.sql" in str(part) for part in cmd) or "world.sql" in str(kw.get("input") or ""):
+                class Failed:
+                    returncode, stdout, stderr = 1, "", "ERROR 1064 (42000): a broken file"
+                return Failed()
+            return subprocess.run(cmd, **kw)
+        watch = Watch(failing)
+        with self.assertRaises(keep.KeepError) as caught:
+            keep.erase_world(self.cfg, self.kit, self.server, log=self.lines.append, run=watch, running=False)
+        said = str(caught.exception)
+        self.assertIn("stopped part way", said)
+        self.assertIn("python launcher_trove.py restore backups\\db-before-erase-", said)
+        self.assertNotIn("SYSTEM > the world's copies", said)
+        self.assertIsNone(trove.busy(self.kit))
+        self.assertEqual(len(self.admin(trove.START_OVER)), 1)
+        self.assertEqual(self.admin(trove.START_OVER_DONE), [])
+        # the half-loaded world: its history cannot even be read in full (no server_variables yet), and the in-place
+        # ways refuse either way - as 'check' here, as 'history' once the tables are there
+        for action in ("restore", "update"):
+            with self.assertRaises(trove.TroveRefusal) as caught:
+                trove.require_replaceable(self.cfg, self.kit, action)
+            self.assertIn(caught.exception.code, ("check", "history"))
+        dump = os.path.join(self.kit, "backups", re.search(r"db-before-erase-[\d-]+\.sql", said).group(0))
+        self.assertTrue(trove._started_over_from(trove.cli_runner(self.cfg, database=WORLD, root=True), trove.read_manifest(dump)))
 
 
 if __name__ == "__main__":
