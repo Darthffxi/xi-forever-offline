@@ -2,7 +2,30 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.17 (next)
+## v0.4.18 (next)
+
+### New
+• Dynamis currency on the auction house (RULES > Comforts, off by default): sell Bronzepieces, Whiteshells, Byne Bills and the 100 and 10,000 pieces under Others > Misc. 3. The auction house sells them at today's HorizonXI prices. Thanks Torvo.
+• Outpost warp NPC in Jeuno (RULES > Travel, off by default): an Outpost Warper by Home Point #1 in Lower Jeuno sends you to any outpost your nation's own teleporters would, for the same fee. Thanks Akiraheaven.
+• Shorter AF and relic armor +1 wait (RULES > Comforts, off by default): Sagheera has your +1 ready at the next Vana'diel midnight instead of after the weekly conquest tally. Thanks Phenomffxi and InsidiousDecay.
+• Mog Wardrobe 8 also takes gear with an enchantment (Exp rings and bands, warp rings, teleport earrings...), so you can wear and use them straight from it.
+• The XIFO app uses XITrove: with XITrove on, Craftzilla's materials and crystals and Phone Fishing's rods and bait also come from your trove.
+• Craftzilla also uses what's in your Mog Safe, Storage, Mog Locker and Mog Safe 2 (in the game, the add-on and the app). Thanks FalconX51.
+• Squads and Gambits by wildcabbagepatch (Gambits 0.4.26, Squads menu 1.66): Gambits now decides how squad mates fight, with Stock sets as the default; weapon skills and pets by rules, Party roles, Sneak Attack and Trick Attack together, a camp Fight radius and Refresh early.
+• XITrove 0.5.1 by wildcabbagepatch: drag and drop and double-click in the trove window, and Start the world over works for a world that has used XITrove.
+• VanaSync 0.10.1 by JØ: mount and fishing music fade out instead of cutting off at a dismount or zone line.
+• XIFO app 1.8.4: no daily limit on Phone Fishing, and the Hocho (Cooking +3 in the main hand) counts on the Craft tab. Thanks Syfin, Zach and Pochy.
+
+### Fixes
+• The launcher no longer starts a hidden PowerShell to play music when Windows can't play an MP3 (some antivirus flagged it); the theme songs ship as WAV files too. Thanks Vinci Alessandro.
+• Linux: GE-Proton 11-15, which uses DXVK for the game: no more crackling audio on the Steam Deck or memory creeping up. Thanks Alis and Asanda Nima.
+• A squad mate's job counts for AF quests again in Enveloped in Darkness, Yomi Okuri and A Thief in Norg. Thanks mir1000.
+• Pso'Xja's towers have the era's level caps again (40, 50 and 60). Thanks Ryenoh.
+• Craftzilla and the app pay the same NPC prices as the game (Phoenix's era prices, so Eye Drops sell for 519). Thanks Zerikferil.
+• Your squad mates no longer show a Pile of Chocobo Bedding on the website. Thanks shandi235.
+• The Forever Gloves' look no longer fails to build on some PCs. Thanks Dexee.
+
+## v0.4.17 · 7 December 2026
 
 ### New
 • Stinkshell 2.0: the cross-world chat now works like a real linkshell. Lines show in your normal chat log as [Stinkshell] <Name> text in their own pearl colour (/stink color green, aqua, gold, rose, purple or coral), you talk with /sl like /l, and the old 1999 chat-room window is now a small shell panel in the game's menu style with members and a Say box (/stink or /sl to open). /stink joins on adds the join and leave lines; /stink log off keeps the chat log quiet.
