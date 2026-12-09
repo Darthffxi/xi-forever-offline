@@ -445,8 +445,10 @@ def tool_gear(kit=HERE):
     return _TOOLS
 
 
-def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None):
-    """The card of one character, as the armory takes it (see armory_service.clean_card)."""
+def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None, trove=False):
+    """The card of one character, as the armory takes it (see armory_service.clean_card).
+    trove (2026-12-08): XITrove is on, so the app also counts the plain stacks in the character's trove (app_trove.py)
+    for Craftzilla's materials and Phone Fishing's rods and bait."""
     cur = conn.cursor()
     try:
         row = _one(cur, "SELECT charname, nation, playtime, quests, keyitems, titles, UNIX_TIMESTAMP(timecreated) FROM chars WHERE charid = ?", (charid,))
@@ -468,6 +470,13 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None):
         gil = _one(cur, "SELECT quantity FROM char_inventory WHERE charid = ? AND location = 0 AND slot = 0 AND itemId = ?", (charid, GIL))
         hcv = dict(_all(cur, "SELECT varname, value FROM char_vars WHERE charid = ? AND varname LIKE ?", (charid, "[HC]%")))
         inv = _all(cur, "SELECT itemId, SUM(quantity) FROM char_inventory WHERE charid = ? GROUP BY itemId", (charid,))
+        trove_have = {}
+        if trove:
+            try:
+                import app_trove
+                trove_have = app_trove.counts(cur, charid)
+            except Exception:
+                trove_have = {}
         rods = {int(r[0]) for r in _all(cur, "SELECT rodid FROM fishing_rod")} if _has(cur, "fishing_rod") else set()
         baits = {int(r[0]) for r in _all(cur, "SELECT baitid FROM fishing_bait")} if _has(cur, "fishing_bait") else set()
         mates = []
@@ -484,11 +493,17 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None):
                         (charid,)) if craft else []
         worn = {(int(c), int(s)) for c, s in _all(cur, "SELECT containerid, slotid FROM char_equip WHERE charid = ?", (charid,))} if craft else set()
         names = item_names(cur, [i for _, i in equip_rows] + [i for m in mates for _, i in m["gear"]]
-                           + [i for i, _ in inv if int(i) in rods or int(i) in baits])
+                           + [i for i, _ in inv if int(i) in rods or int(i) in baits]
+                           + [i for i in trove_have if i in rods or i in baits])
     finally:
         cur.close()
         conn.rollback()
 
+    # rods and bait the app can use: the character's own, plus (XITrove on) the trove's
+    gear_have = {}
+    for i, q in list(inv) + list(trove_have.items()):
+        if int(i) in rods or int(i) in baits:
+            gear_have[int(i)] = gear_have.get(int(i), 0) + int(q or 0)
     crafts = {CRAFTS[int(s)]: {"skill": round(int(v) / 10, 1), "rank": int(r)} for s, v, r in skills if int(s) in CRAFTS}
     fish_skill = crafts.get("Fishing", {"skill": 0.0, "rank": 0})
     card = {
@@ -501,8 +516,8 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None):
         "titles": popcount(titles), "keyitems": popcount(keyitems, stride=128, part=64),
         "playtime": int(playtime or 0), "created": int(created or 0), "gil": int((gil or [0])[0] or 0), "world": world,
         "fishing": {"skill": fish_skill["skill"], "rank": fish_skill["rank"], "cap": (fish_skill["rank"] + 1) * 10,
-                    "rods": [{"id": int(i), "name": names.get(int(i), f"Item {i}")} for i, q in inv if int(i) in rods],
-                    "bait": [{"id": int(i), "name": names.get(int(i), f"Item {i}"), "qty": int(q)} for i, q in inv if int(i) in baits]},
+                    "rods": [{"id": i, "name": names.get(i, f"Item {i}")} for i, q in sorted(gear_have.items()) if i in rods],
+                    "bait": [{"id": i, "name": names.get(i, f"Item {i}"), "qty": q} for i, q in sorted(gear_have.items()) if i in baits]},
         "squad": [{"name": m["name"], "race": m["race"], "face": m["face"], "mjob": m["mjob"], "sjob": m["sjob"], "level": m["level"],
                    "equip": [{"slot": s, "id": i, "name": names.get(i, f"Item {i}")} for s, i in m["gear"]]} for m in mates],
     }
@@ -527,6 +542,9 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None):
         for item, loc, slot, qty in bag_rows:
             item = int(item)
             if item != GIL and (int(loc), int(slot)) not in worn and item in craft["items"]:
+                bags[item] = bags.get(item, 0) + int(qty)
+        for item, qty in trove_have.items():           # (2026-12-08) XITrove on: the trove's materials too
+            if item != GIL and item in craft["items"]:
                 bags[item] = bags.get(item, 0) + int(qty)
         blob = bytes(keyitems or b"")
         pick = lambda key: float(craft[key].get(mode, craft[key].get(0, 1.0)))
@@ -565,10 +583,11 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
         rates = fishing_rates(kit)
         tm_rates = fishing_rates(kit, "main.TM_GIL_RATE")
         craft = craft_world(kit)
+        trove = _trove_on(kit)
         cards = []
         for charid, name in chars:
             try:
-                cards.append(build_card(conn, charid, world, rates, tm_rates, craft))
+                cards.append(build_card(conn, charid, world, rates, tm_rates, craft, trove))
             except Exception as e:                    # one odd character never stops the others
                 log(f"{name}: not synced ({e})")
     finally:
@@ -747,7 +766,22 @@ def where_text(count):
     return ", ".join(parts) if parts else "in the delivery box"
 
 
-def apply_craft(cur, charid, name, craft):
+def _trove_on(kit=HERE):
+    """(2026-12-08) XITrove is switched on in the launcher: the app also uses the trove (app_trove.py)."""
+    try:
+        import app_trove
+        return app_trove.switched_on(kit)
+    except Exception:
+        return False
+
+
+def _from_trove(cur, charid, item, count, report_id, seq):
+    """Takes what the bags did not have out of the character's XITrove (app_trove.take). Returns how many."""
+    import app_trove
+    return app_trove.take(cur, charid, item, count, report_id, seq)
+
+
+def apply_craft(cur, charid, name, craft, trove=False, report_id=None):
     """(2026-12-03) One report of Craftzilla's crafting into the database; returns the line for the log.
     - the character's own materials used: out of the carried bags first, then wherever else they are (never what is
       worn, never gil). What is no longer there (used in the game since) is let go: nothing else is held back for it;
@@ -756,7 +790,7 @@ def apply_craft(cur, charid, name, craft):
     - skill: up to the guild rank's cap, as the server would; a negative amount is the specialization rule's."""
     worn = {(int(c), int(s)) for c, s in _all(cur, "SELECT containerid, slotid FROM char_equip WHERE charid = ?", (charid,))}
     gone = 0
-    for u in craft.get("used") or []:
+    for ui, u in enumerate(craft.get("used") or []):
         item, left = int(u.get("item", 0) or 0), int(u.get("count", 0) or 0)
         if not item or item == GIL:
             continue
@@ -774,6 +808,8 @@ def apply_craft(cur, charid, name, craft):
                 cur.execute("UPDATE char_inventory SET quantity = quantity - ? WHERE charid = ? AND location = ? AND slot = ?",
                             (take, charid, loc, slot))
             left -= take
+        if left > 0 and trove and report_id is not None:          # (2026-12-08) then the trove's, XITrove on
+            left -= _from_trove(cur, charid, item, left, report_id, f"c{ui}")
         gone += max(0, left)
     # (2026-12-06, notsensible) gil from results sold in the app: added before what was spent is taken (the app lets it
     # be spent at once), never above the game's 999,999,999
@@ -816,8 +852,9 @@ def apply_craft(cur, charid, name, craft):
             + (f" ({gone} material{'s' if gone != 1 else ''} had already left your bags)" if gone else "") + ".")
 
 
-def apply_reports(conn, reports, log=print):
-    """Take the phone's fishing reports into the database (the characters must be logged out). Returns the ids done."""
+def apply_reports(conn, reports, log=print, trove=False):
+    """Take the phone's fishing reports into the database (the characters must be logged out). Returns the ids done.
+    trove (2026-12-08): XITrove is on, so bait and Craftzilla materials the bags no longer have come out of the trove."""
     done = []
     cur = conn.cursor()
     try:
@@ -852,7 +889,7 @@ def apply_reports(conn, reports, log=print):
                     cur.execute("UPDATE char_inventory SET quantity = ? WHERE charid = ? AND location = 0 AND slot = 0 AND itemId = ?",
                                 (max(0, int(g[0]) + delta), charid, GIL))
             # the character's own bait used on the phone
-            for b in rep.get("bait") or []:
+            for bi, b in enumerate(rep.get("bait") or []):
                 left = int(b.get("count", 0) or 0)
                 for loc, slot, qty in _all(cur, "SELECT location, slot, quantity FROM char_inventory WHERE charid = ? AND itemId = ? "
                                                 "ORDER BY location, slot", (charid, int(b["item"]))):
@@ -865,6 +902,8 @@ def apply_reports(conn, reports, log=print):
                         cur.execute("UPDATE char_inventory SET quantity = quantity - ? WHERE charid = ? AND location = ? AND slot = ?",
                                     (take, charid, loc, slot))
                     left -= take
+                if left > 0 and trove:                    # (2026-12-08) then the trove's, XITrove on
+                    left -= _from_trove(cur, charid, int(b["item"]), left, rep["id"], f"b{bi}")
             # (2026-11-25) Tetra Master on the phone: gil won (above, in gilFound) and cards that went up a class
             tm = rep.get("tetra") or {}
             upgraded = 0
@@ -897,7 +936,7 @@ def apply_reports(conn, reports, log=print):
                     stacks[item] = stacks.get(item, 0) + int(c.get("count", 0) or 0)
             fish_where = where_text(deliver(cur, charid, name, stacks, SENDER))
             # (2026-12-03) Craftzilla: crafting done in the app
-            craft_note = apply_craft(cur, charid, name, rep.get("craft")) if rep.get("craft") else ""
+            craft_note = apply_craft(cur, charid, name, rep.get("craft"), trove, rep["id"]) if rep.get("craft") else ""
             fish = sum(int(c.get("count", 0) or 0) for c in rep.get("catches") or [] if int(c.get("item", 0) or 0) != GIL)
             if craft_note:
                 log(f"{name}: {craft_note}")
@@ -938,7 +977,7 @@ def fish(cfg, kit=HERE, log=print):
     if reports:
         conn = connect(cfg)
         try:
-            done = apply_reports(conn, reports, log)
+            done = apply_reports(conn, reports, log, _trove_on(kit))
         finally:
             conn.close()
         data = load(kit)

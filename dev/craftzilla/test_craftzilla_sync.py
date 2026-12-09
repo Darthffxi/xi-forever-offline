@@ -122,7 +122,7 @@ def world(mode=0):
     conn.execute("INSERT INTO char_stats VALUES (1, 3, 4, 40, 20, 500, 400)")
     rows = [(0, 0, 65535, 5000),            # gil
             (0, 1, 640, 12), (0, 2, 640, 5), (5, 1, 640, 3),                # copper ore: inventory twice, the satchel
-            (1, 1, 640, 40),                                                # ...and the Mog Safe, which the app does not see
+            (1, 1, 640, 40),                                                # ...and the Mog Safe (seen since 2026-12-08, FalconX51)
             (0, 3, 4096, 6), (0, 4, 12432, 1), (0, 5, 12432, 1),            # crystals; two Faceguards, one of them worn
             (0, 6, 4509, 12), (0, 7, 17396, 9)]                             # distilled water; bait (not a craft material)
     conn.executemany("INSERT INTO char_inventory VALUES (1, ?, ?, ?, ?)", rows)
@@ -150,7 +150,7 @@ CRAFT_WORLD = {"items": frozenset([640, 4096, 12432, 4509, 649]), "keys": [1986,
 class Launcher(unittest.TestCase):
     def test_1_card(self):
         c = L.build_card(world(), 1, craft=CRAFT_WORLD)["craft"]
-        self.assertEqual(c["bags"], [[640, 20], [4096, 6], [4509, 12], [12432, 1]])     # carried bags only; never gil, bait or what is worn
+        self.assertEqual(c["bags"], [[640, 60], [4096, 6], [4509, 12], [12432, 1]])     # carried and Mog House bags; never gil, bait or what is worn
         self.assertEqual(c["keys"], [1986, 2018])                                       # had, not merely seen
         self.assertEqual((c["rate"], c["ahRate"], c["ah"], c["spec"], c["tags"]), (2.0, 1.0, True, 3200, ["ROTZ", "COP", "TOAU"]))
         steel = L.build_card(world(2), 1, craft=CRAFT_WORLD)["craft"]

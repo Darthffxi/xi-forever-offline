@@ -25,7 +25,7 @@ class PhoneCards(unittest.TestCase):
         A.connect = lambda cfg: Conn()
         A.home_characters = lambda conn: [(1, "Shown"), (2, "Old"), (3, "New")]
         A.existing_names = lambda conn: {"shown", "old", "new"}
-        A.build_card = lambda conn, cid, world, r, t, craft=None: {"name": {1: "Shown", 2: "Old", 3: "New"}[cid]}   # (craft: Craftzilla, 2026-12-03)
+        A.build_card = lambda conn, cid, world, r, t, craft=None, trove=False: {"name": {1: "Shown", 2: "Old", 3: "New"}[cid]}   # (craft: Craftzilla, 2026-12-03)
         A.fishing_rates = lambda kit, key=None: {}
         A.load = lambda kit=None: dict(self.data)
         A.save = lambda data, kit=None: None
