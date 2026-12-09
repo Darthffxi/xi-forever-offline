@@ -2,7 +2,7 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.18 (next)
+## v0.4.18 · 8 December 2026
 
 ### New
 • Dynamis currency on the auction house (RULES > Comforts, off by default): sell Bronzepieces, Whiteshells, Byne Bills and the 100 and 10,000 pieces under Others > Misc. 3. The auction house sells them at today's HorizonXI prices. Thanks Torvo.
@@ -14,7 +14,7 @@ Newest first. The launcher shows this file on SYSTEM > Patch notes; the same not
 • Squads and Gambits by wildcabbagepatch (Gambits 0.4.26, Squads menu 1.66): Gambits now decides how squad mates fight, with Stock sets as the default; weapon skills and pets by rules, Party roles, Sneak Attack and Trick Attack together, a camp Fight radius and Refresh early.
 • XITrove 0.5.1 by wildcabbagepatch: drag and drop and double-click in the trove window, and Start the world over works for a world that has used XITrove.
 • VanaSync 0.10.1 by JØ: mount and fishing music fade out instead of cutting off at a dismount or zone line.
-• XIFO app 1.8.4: no daily limit on Phone Fishing, and the Hocho (Cooking +3 in the main hand) counts on the Craft tab. Thanks Syfin, Zach and Pochy.
+• XIFO app 1.8.4 (out with the next app update): no daily limit on Phone Fishing, and the Hocho (Cooking +3 in the main hand) counts on the Craft tab. Thanks Syfin, Zach and Pochy.
 
 ### Fixes
 • The launcher no longer starts a hidden PowerShell to play music when Windows can't play an MP3 (some antivirus flagged it); the theme songs ship as WAV files too. Thanks Vinci Alessandro.
