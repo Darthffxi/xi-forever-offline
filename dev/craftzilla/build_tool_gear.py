@@ -1,7 +1,7 @@
 """Gear that helps fishing or crafting, for the XIFO app's Fish and Craft tabs (2026-12-04, TheGreatCacnea's suggestion;
 Hurami: "yes absolutely and make sure to use the in-game gear icons").
 
-Reads the server's own item data (sql/item_basic.sql, item_equipment.sql, item_mods.sql) and keeps the era gear
+Reads the server's own item data (sql/item_basic.sql, item_equipment.sql, item_mods.sql, item_latents.sql) and keeps the era gear
 (armor 12000-15999, weapons 16000-18199, level 75 or less, no item level) that carries:
   FISH (127)                   fishing skill, as the game adds it (fishingutils GetEffectiveSkill)
   WOOD..COOK (128-135)         crafting skill for that craft, as the game adds it (synthutils getSynthDifficulty)
@@ -81,6 +81,14 @@ def build(server):
                 custom_mods.append(line.split("VALUES", 1)[1])
     gear = {}
     rows = [(line, False) for line in mod_lines] + [(line, True) for line in custom_mods]
+    # (2026-12-08, Pochy: the Hocho was missing) a bonus that is on whenever the piece is worn is a latent effect with the
+    # condition "equipped in slot" (40) in item_latents.sql (Hocho: Cooking +3 in the main hand). Other latents (skill
+    # below 40...) depend on the character, so they are left out.
+    latents = os.path.join(server, "sql", "item_latents.sql")
+    if os.path.exists(latents):
+        for item, mod, value, cond in re.findall(r"\((\d+),(\d+),(-?\d+),(\d+),\d+\)", open(latents, encoding="utf-8", errors="replace").read()):
+            if int(cond) == 40:
+                rows.append(("(%s,%s,%s)" % (item, mod, value), False))
     for line, own in rows:
         for item, mod, value in re.findall(r"\((\d+),(\d+),(-?\d+)\)", line):
             item, mod, value = int(item), int(mod), int(value)
