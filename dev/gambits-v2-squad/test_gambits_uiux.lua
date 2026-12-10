@@ -1681,6 +1681,25 @@ do
     for _, line in ipairs(sent) do if line:find(' wps ', 1, true) then savedLine = line end end
     check(ok and savedLine ~= nil and savedLine:find(' 777.149', 1, true) ~= nil, 'Up on row 2 saves the new order (777 first): ' .. tostring(savedLine) .. ' ' .. tostring(err))
 
+    -- (0.4.30, Discord blitz: "Preferred List is not available for player gambits") you and the bots: the list, without the
+    -- gear set, and only when the server narrows a character's list (cap wspref2)
+    mate.kind = 'me'
+    g2.labels, g2.log, g2.texts = {}, {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g2) and not logHas(g2, 'header Weapon skills (preferred list'), 'your own character without wspref2: no section: ' .. tostring(err))
+    S.server.caps = { live = true, smart1 = true, wspref1 = true, wspref2 = true, wsonly1 = true, wsset = true, ws1 = true, stock1 = true }
+    g2.labels, g2.log, g2.texts = {}, {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g2) and logHas(g2, 'header Weapon skills (preferred list): '), 'your own character with wspref2: the section, named for the list alone: ' .. tostring(err))
+    check(not logHas(g2, 'header Weapon skills (preferred list, gear set): '), 'and no gear set in its title')
+    check(hasText(g2, 'Tachi Gekko') and hasLabel(g2, 'Clear list##gsq-wp-clear'), 'the list itself is drawn for your own character')
+    mate.kind = 'bot'
+    g2.labels, g2.log, g2.texts = {}, {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g2) and logHas(g2, 'header Weapon skills (preferred list): '), 'a bot with wspref2: the section too: ' .. tostring(err))
+    mate.kind = nil
+    S.server.caps = caps
+
     -- the server's side of the list, through its request handler: an empty list, a refused one, then a stored one
     local function lines(req) local out = {} for _, l in ipairs(run(req)) do out[#out + 1] = tostring(l) end return table.concat(out, ' / ') end
     package.preload['modules/custom/lua/squad_ws_pref'] = function() return dofile(LUA_DIR .. '/squad_ws_pref.lua') end

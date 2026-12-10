@@ -295,6 +295,27 @@ do
     local cat = catalogFor('jmfs')
     check(cat ~= nil and cat.conds.ERASABLE ~= nil, 'the v12 catalog parses (ERASABLE)')
     check(M.f22_ready(), 'the editor sees the server can run the long form')
+    -- (0.4.30, 2026-12-10, DEV r96: "an entry of the list was cut or changed (RESISTS_TO:k)") the damage-type conditions
+    -- (kind k) come in the catalog of a 2026-12-10 map server, and the editor reads them
+    SquadHealerEngine, SquadSuggest1210Engine = function() return 1 end, function() return 1 end
+    local catK, whyK = catalogFor('jmfsoh')
+    check(catK ~= nil and catK.conds.WEAK_TO ~= nil and catK.conds.RESISTS_TO ~= nil and catK.conds.UNDER_TWO_HOUR ~= nil,
+        'the catalog with WEAK_TO:k / RESISTS_TO:k / UNDER_TWO_HOUR parses: ' .. tostring(whyK))
+    -- (0.4.30, the owner 2026-12-10) "2-hour ability: is under" + a second box: Any, or one 2-hour
+    check(catK ~= nil and catK.conds.UNDER_TWO_HOUR ~= nil and catK.conds.UNDER_TWO_HOUR.kind == 'k', 'UNDER_TWO_HOUR comes with kind k (a 2-hour name)')
+    check(M.count_problem('k', 'CHAINSPELL', 'UNDER_TWO_HOUR') == nil and M.count_problem('k', 'ANY', 'UNDER_TWO_HOUR') == nil
+        and M.count_problem('k', nil, 'UNDER_TWO_HOUR') == nil, 'UNDER_TWO_HOUR takes Chainspell, Any, or nothing (= any)')
+    check(M.count_problem('k', 'SLASHING', 'UNDER_TWO_HOUR') ~= nil and M.count_problem('k', 'CHAINSPELL', 'WEAK_TO') ~= nil,
+        'a damage type is no 2-hour, and a 2-hour no damage type')
+    check(M.cond_text('UNDER_TWO_HOUR', 'CHAINSPELL', catK) == 'Under Chainspell' and M.cond_text('UNDER_TWO_HOUR', 'ANY', catK) == 'Under Any 2-hour',
+        'the rule reads "Under Chainspell" / "Under Any 2-hour": ' .. tostring(M.cond_text('UNDER_TWO_HOUR', 'CHAINSPELL', catK)))
+    local r2 = { on = true, target = 'TARGET' }
+    M.set_condition(r2, 1, 'UNDER_TWO_HOUR', catK)
+    check(r2.arg == 'ANY', 'choosing "2-hour ability" starts with Any: ' .. tostring(r2.arg))
+    local wire2 = M.encode_rule({ on = true, target = 'TARGET', cond = 'UNDER_TWO_HOUR', arg = 'CHAINSPELL', kind = 'family', name = 'STUN' })
+    local srv2 = G.decodeRule(wire2, 1)
+    check(srv2 and problems(srv2) == '', 'the server reads "Its enemy: under Chainspell -> Stun" and finds it valid: ' .. tostring(wire2))
+    SquadHealerEngine, SquadSuggest1210Engine = nil, nil
 
     local row = { on = true, target = 'TARGET', cond = 'MB_AVAILABLE', cond2 = 'MPP_GTE', arg2 = '30', of2 = 'SELF',
                   cond3 = 'HPP_LT', arg3 = '80', of3 = 'ENEMY', kind = 'burstcap', name = '5', wake = true }
@@ -755,14 +776,14 @@ do
     check(d.ids[1] == 149 and #copy == 2, 'wp_copy gives a list of its own')
     local edsrc = readAll(ADDON_DIR .. '/squad_editor.lua')
     check(edsrc:find("{ 'wps', tostring(slot), #parts > 0 and table.concat(parts, '.') or '-' }", 1, true) ~= nil
-        and edsrc:find("if not M.cap('wspref1') or M.not_mate(mate) then", 1, true) ~= nil,
-        'the editor saves with wps and shows the block only with the wspref1 cap, for squad mates')
+        and edsrc:find("if not M.cap('wspref1') or (M.not_mate(mate) and not M.cap('wspref2')) then", 1, true) ~= nil,
+        'the editor saves with wps and shows the block with the wspref1 cap; for you and bots only with wspref2 (0.4.30)')
 
     -- the server side of the list: the request handlers
     local gs = readAll(LUA_DIR .. '/gambits_squad.lua')
     check(gs:find("text[i] = string.format('%d:%s', wsId, P.name(wsId))", 1, true) ~= nil, 'the wp answer carries id:NAME')
     local gl = readAll(ADDON_DIR .. '/Gambits.lua')
-    check(gl:find("addon.version = '0.4.29'", 1, true) ~= nil, 'Gambits 0.4.29')
+    check(gl:find("addon.version = '0.4.30'", 1, true) ~= nil, 'Gambits 0.4.30')
 end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)
