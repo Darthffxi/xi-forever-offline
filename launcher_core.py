@@ -1832,9 +1832,11 @@ def apply_rates(server_dir, rates):
         messages.extend(ensure_fast_travel(server_dir))
     except OSError as problem:
         messages.append(f"fast travel: could not be checked ({problem})")
-    # NM claim shield: only useful with other players competing for NMs. Off by default for solo play (modules/init.txt, applied at server start).
+    # NM claim shield: only useful with other players competing for NMs, so it stays off on this solo server. (2026-12-10) It is
+    # switched off inside modules/custom/lua/claim_shield.lua (Module:new('claim_shield', false)); its init.txt line is kept as
+    # Phoenix has it, uncommented, so Phoenix updates and team updates merge cleanly (commenting it out made them clash).
     try:
-        note = set_module(server_dir, CLAIM_SHIELD_ENTRY, bool(rates.get("claim_shield", False)))
+        note = set_module(server_dir, CLAIM_SHIELD_ENTRY, True)
         if note:
             messages.append(note)
     except OSError as problem:

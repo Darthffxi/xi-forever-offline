@@ -311,7 +311,11 @@ def put_back(g, before, ours_commit):
     """Cancel a merge that did not work and restore the files exactly as they were before the update started."""
     g.run("merge", "--abort")
     if ours_commit:
-        g.run("reset", "--mixed", before)          # our edits go back to being uncommitted changes
+        # (2026-12-10) first back to the commit that only holds our edits, so the files of updates already merged in this run
+        # go away too, then our edits go back to being uncommitted changes. A plain mixed reset to `before` kept the merged
+        # updates' files as if they were our own edits (and a new file of theirs stayed behind, blocking the next try).
+        g.run("reset", "--hard", ours_commit)
+        g.run("reset", "--mixed", before)
     else:
         g.run("reset", "--hard", before)
 
