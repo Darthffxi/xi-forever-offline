@@ -46,6 +46,11 @@ CARRIED = (0, 5, 6, 7)
 # (2026-12-08, FalconX51) the bags Craftzilla takes materials from: the carried ones first, then the Mog House's (Mog Safe,
 # Storage, Mog Locker, Mog Safe 2); never the wardrobes (gear)
 MATERIAL_BAGS = CARRIED + (1, 2, 4, 9)
+# (2026-12-09, app 2.0 Market > My bags) every bag the app lists, in the game's order (3 = the temporary items: left out)
+BAG_NAMES = {0: "Inventory", 1: "Mog Safe", 9: "Mog Safe 2", 2: "Storage", 4: "Mog Locker", 5: "Mog Satchel", 6: "Mog Sack",
+             7: "Mog Case", 8: "Mog Wardrobe", 10: "Mog Wardrobe 2", 11: "Mog Wardrobe 3", 12: "Mog Wardrobe 4",
+             13: "Mog Wardrobe 5", 14: "Mog Wardrobe 6", 15: "Mog Wardrobe 7", 16: "Mog Wardrobe 8"}
+BAG_STACKS = 1500                    # at most this many stacks in a card (a full character has about 1,000)
 CRAFT_IDS = {name: skill for skill, name in CRAFTS.items() if name != "Fishing"}
 FAME_LEVELS = (0, 50, 125, 225, 325, 425, 488, 550, 613)       # fame points at which fame level 1..9 starts
 QUEST_AREAS = 11
@@ -492,7 +497,12 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None, tr
         bag_rows = _all(cur, "SELECT itemId, location, slot, quantity FROM char_inventory WHERE charid = ? AND location IN (%s)" % ", ".join(map(str, MATERIAL_BAGS)),
                         (charid,)) if craft else []
         worn = {(int(c), int(s)) for c, s in _all(cur, "SELECT containerid, slotid FROM char_equip WHERE charid = ?", (charid,))} if craft else set()
+        # (app 2.0) every bag, for Market > My bags; what is worn is marked (it can't be sold from the phone)
+        all_rows = _all(cur, "SELECT itemId, location, slot, quantity FROM char_inventory WHERE charid = ? AND location IN (%s)"
+                        % ", ".join(map(str, BAG_NAMES)), (charid,))
+        worn_all = {(int(c), int(s)) for c, s in _all(cur, "SELECT containerid, slotid FROM char_equip WHERE charid = ?", (charid,))}
         names = item_names(cur, [i for _, i in equip_rows] + [i for m in mates for _, i in m["gear"]]
+                           + [i for i, _l, _s, _q in all_rows] + list(trove_have)
                            + [i for i, _ in inv if int(i) in rods or int(i) in baits]
                            + [i for i in trove_have if i in rods or i in baits])
     finally:
@@ -552,6 +562,26 @@ def build_card(conn, charid, world="", rates=None, tm_rates=None, craft=None, tr
                          "rate": round(pick("rate"), 3), "hq": round(pick("hq"), 3), "ahRate": round(pick("ahRate"), 3),
                          "cap": craft["cap"], "spec": craft["spec"], "modern": craft["modern"], "tags": list(craft["tags"]),
                          "ah": bool(craft["ah"]) and mode not in (1, 2, 3)}
+    # (2026-12-09, app 2.0) Market > My bags: every bag (gil left out), then XITrove when it is on: [item, count, name, worn]
+    order = list(BAG_NAMES)
+    per_bag = {}
+    for item, loc, slot, qty in all_rows:
+        item, loc = int(item), int(loc)
+        if item == GIL or int(qty or 0) <= 0:
+            continue
+        per_bag.setdefault(loc, []).append([item, int(qty), names.get(item, f"Item {item}"), 1 if (loc, int(slot)) in worn_all else 0])
+    bag_list, total = [], 0
+    for loc in sorted(per_bag, key=order.index):
+        items = sorted(per_bag[loc], key=lambda r: r[2])[:max(0, BAG_STACKS - total)]
+        total += len(items)
+        if items:
+            bag_list.append({"bag": BAG_NAMES[loc], "items": items})
+    if trove and trove_have and total < BAG_STACKS:
+        items = sorted(([int(i), int(q), names.get(int(i), f"Item {i}"), 0] for i, q in trove_have.items() if int(i) != GIL and int(q) > 0),
+                       key=lambda r: r[2])[:BAG_STACKS - total]
+        if items:
+            bag_list.append({"bag": "XITrove", "items": items})
+    card["bags"] = bag_list
     if mode:
         card["hardcore"] = {"mode": int(hcv["[HC]Mode"]), "dead": bool(int(hcv.get("[HC]Dead", 0) or 0)),
                             "deaths": int(hcv.get("[HC]Deaths", 0) or 0), "resets": int(hcv.get("[HC]Resets", 0) or 0),
@@ -568,6 +598,24 @@ def _quests_done(blob):
 
 
 # ----------------------------------------------------------------------------------------------- sync / pair
+SYNC_PART = 380 * 1024
+
+
+def sync_parts(cards, limit=SYNC_PART):
+    """The cards in groups whose JSON stays under `limit` bytes (a single bigger card goes alone)."""
+    parts, now, size = [], [], 0
+    for c in cards:
+        n = len(json.dumps(c)) + 2
+        if now and size + n > limit:
+            parts.append(now)
+            now, size = [], 0
+        now.append(c)
+        size += n
+    if now:
+        parts.append(now)
+    return parts
+
+
 def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
     """Send the cards. Returns {name: result}.
     for_phone (2026-11-27, Hurami: the app's fishing showed the rod and bait of an old session): a refresh for the paired
@@ -590,6 +638,20 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
                 cards.append(build_card(conn, charid, world, rates, tm_rates, craft, trove))
             except Exception as e:                    # one odd character never stops the others
                 log(f"{name}: not synced ({e})")
+        # (2026-12-09, app 2.0) the world's auction house for the app's Market tab (with what the phone's orders did)
+        market = None
+        try:
+            import launcher_market as mk
+            cur = conn.cursor()
+            try:
+                bag_ids = {r[0] for c in cards for b in c.get("bags") or [] for r in b["items"]}
+                market = mk.snapshot(cur, home_characters(conn), lambda ids: item_names(cur, ids), market_fees(), bag_ids)
+                market["news"] = data.get("market_news", [])[-60:]
+            finally:
+                cur.close()
+                conn.rollback()
+        except Exception as e:
+            log(f"The auction house was not sent to your phone ({e}).")
     finally:
         conn.close()
     if not cards:
@@ -600,9 +662,25 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
         vis.update({c["name"]: "hidden" for c in cards if c["name"] not in vis and c["name"] not in data.get("links", {})})
     else:
         vis = {c["name"]: data["visibility"].get(c["name"], "public") for c in cards}
-    out = call(data, "/armory/api/sync", {"cards": cards, "visibility": vis})
-    if out.get("error"):
-        raise RuntimeError(out["error"])
+    # (2026-12-09, app 2.0) with every bag in each card, many characters no longer fit one request (the armory takes
+    # 512 KB): sent in parts of at most SYNC_PART bytes, the answers put together
+    out = {"results": {}, "links": {}}
+    yours = None
+    for part in sync_parts(cards):
+        got = call(data, "/armory/api/sync", {"cards": part, "visibility": {c["name"]: vis[c["name"]] for c in part if c["name"] in vis}})
+        if got.get("error"):
+            raise RuntimeError(got["error"])
+        out["results"].update(got.get("results") or {})
+        out["links"].update(got.get("links") or {})
+        if got.get("yours") is not None:
+            yours = got["yours"]
+    if yours is not None:
+        out["yours"] = yours
+    if market:                                    # (its own request: it can be big. An older armory server lets it go by.)
+        try:
+            call(data, "/armory/api/sync", {"cards": [], "market": market})
+        except Exception as e:
+            log(f"The auction house was not sent to your phone ({e}).")
     data = load(kit)
     data["links"].update({k: base_url(data) + v for k, v in (out.get("links") or {}).items()})
     data["synced"] = int(time.time())
@@ -852,9 +930,16 @@ def apply_craft(cur, charid, name, craft, trove=False, report_id=None):
             + (f" ({gone} material{'s' if gone != 1 else ''} had already left your bags)" if gone else "") + ".")
 
 
-def apply_reports(conn, reports, log=print, trove=False):
+def market_fees():
+    """(2026-12-09, app 2.0) The auction house fees as this kit runs them (launcher_core writes AH_LIST_LIMIT = 0: no limit)."""
+    import launcher_market as mk
+    return dict(mk.FEES, AH_LIST_LIMIT=0)
+
+
+def apply_reports(conn, reports, log=print, trove=False, news=None):
     """Take the phone's fishing reports into the database (the characters must be logged out). Returns the ids done.
-    trove (2026-12-08): XITrove is on, so bait and Craftzilla materials the bags no longer have come out of the trove."""
+    trove (2026-12-08): XITrove is on, so bait and Craftzilla materials the bags no longer have come out of the trove.
+    news (2026-12-09, app 2.0): a list that gets [time, character, line] for each auction house order, for the phone."""
     done = []
     cur = conn.cursor()
     try:
@@ -940,7 +1025,27 @@ def apply_reports(conn, reports, log=print, trove=False):
             fish = sum(int(c.get("count", 0) or 0) for c in rep.get("catches") or [] if int(c.get("item", 0) or 0) != GIL)
             if craft_note:
                 log(f"{name}: {craft_note}")
-            if craft_note and not fish and not gained and not tm and not delta:
+            # (2026-12-09, app 2.0) the auction house: buys and sells sent from the phone, with the game's rules
+            market_lines = []
+            if rep.get("market"):
+                import launcher_market as mk
+                hc = _one(cur, "SELECT value FROM char_vars WHERE charid = ? AND varname = '[HC]Mode'", (charid,))
+                names_here = {}
+
+                def _name(i):
+                    if i not in names_here:
+                        names_here.update(item_names(cur, [i]))
+                    return names_here.get(i, f"Item {i}")
+                market_lines = mk.apply(cur, charid, name, rep["market"],
+                                        lambda c, cid, n, stacks: deliver(c, cid, n, stacks, "Auction House"),
+                                        _name, market_fees(), int(hc[0]) if hc else 0)
+                for line in market_lines:
+                    log(f"{name}: {line}")
+                    if news is not None:
+                        news.append([int(time.time()), name, line])
+            if market_lines and not fish and not gained and not tm and not delta and not craft_note:
+                pass                                      # (auction house orders alone: their own lines say it all)
+            elif craft_note and not fish and not gained and not tm and not delta:
                 pass                                      # (a report of crafting alone: its own line says it all)
             elif tm and tm.get("pvp") and not fish and not gained and not tm.get("wins") and not upgraded and delta <= 0:
                 log(f"{name}: {pvp} online Tetra Master match{'es' if pvp != 1 else ''} counted.")
@@ -977,11 +1082,14 @@ def fish(cfg, kit=HERE, log=print):
     if reports:
         conn = connect(cfg)
         try:
-            done = apply_reports(conn, reports, log, _trove_on(kit))
+            news = []
+            done = apply_reports(conn, reports, log, _trove_on(kit), news)
         finally:
             conn.close()
         data = load(kit)
         data["applied"] = (data.get("applied", []) + done)[-500:]          # kept first: a lost answer can't apply it twice
+        if news:
+            data["market_news"] = (data.get("market_news", []) + news)[-60:]   # (app 2.0) shown on the phone
         save(data, kit)
     if done or already:
         call(data, "/armory/api/fish/done", {"ids": done + already})

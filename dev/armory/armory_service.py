@@ -12,7 +12,7 @@ too) and sends back what it caught with portable fishing; the launcher takes tha
   POST /armory/api/pair        (launcher key)  -> {"code", "expires"}
   POST /armory/api/unpair      (launcher key)  forgets every phone paired with this launcher
   POST /armory/api/claim       (phone key)     {"code"} -> {"ok", "names"}
-  GET  /armory/api/me          (phone key)     -> {"cards": [...full cards...], "pending": [...]}
+  GET  /armory/api/me          (phone key)     -> {"cards": [...full cards...], "pending": [...], "market": {...}|null}
   POST /armory/api/fish        (phone key)     {"id", "char", "catches": [{"item","count"}], "skill", "gil", "bait"} -> {"ok"}
                                (2026-12-03) Craftzilla sends its crafting the same way: {"craft": {"n", "made", "used", "skills", "gil"}}
   GET  /armory/api/fish        (launcher key)  -> {"reports": [...]}     the launcher applies them, then:
@@ -55,7 +55,8 @@ except Exception as _e:
 NAME_RE = re.compile(r"^[A-Za-z]{3,15}$")
 KEY_RE = re.compile(r"^[0-9a-f]{32,64}$")
 MAX_BODY = 512 * 1024
-MAX_CARD = 96 * 1024
+MAX_CARD = 224 * 1024       # (2026-12-09, app 2.0) was 96 KB: every bag is in the card now
+BAG_STACKS = 1500
 PAIR_SECONDS = 600
 PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_REPORTS = 200            # waiting fishing reports per launcher
@@ -147,6 +148,58 @@ def clean_craft(raw):
             "cap": num(raw.get("cap"), 0, 1100, 600), "spec": num(raw.get("spec"), 0, 8800, 400), "modern": bool(raw.get("modern")),
             "tags": [x for x in (raw.get("tags") or [])[:16] if isinstance(x, str) and re.fullmatch(r"[A-Z0-9_]{1,14}", x)],
             "ahRate": rate("ahRate", 0.1, 10.0, 1.0), "ah": bool(raw.get("ah"))}
+
+
+MARKET_LINES = 4000             # (2026-12-09, app 2.0) the auction house the launcher sends: most item lines kept
+MARKET_ORDERS = 24              # buys and sells in one phone report
+
+
+def clean_market(raw):
+    """(2026-12-09, app 2.0) A launcher's auction house snapshot for its phone (launcher: app_market.snapshot). Numbers
+    and short names only; None when it isn't one."""
+    if not isinstance(raw, dict):
+        return None
+
+    def rows(key, width, limit, texts=()):
+        out = []
+        for r in (raw.get(key) or [])[:limit]:
+            if isinstance(r, list) and len(r) == width:
+                out.append([clean_text(v, 20) if i in texts else num(v, 0, 10 ** 10) for i, v in enumerate(r)])
+        return out
+
+    fees = raw.get("fees") if isinstance(raw.get("fees"), dict) else {}
+    items = {}
+    for k, v in list((raw.get("items") or {}).items())[:MARKET_LINES * 2]:
+        if str(k).isdigit() and isinstance(v, list) and len(v) == 2:
+            items[str(int(k))] = [num(v[0], 1, 99, 1), 1 if v[1] else 0]
+    names = {str(int(k)): clean_text(v, 40) for k, v in list((raw.get("names") or {}).items())[:MARKET_LINES * 2] if str(k).isdigit()}
+    return {"at": num(raw.get("at"), 0, 10 ** 10), "on": rows("on", 4, MARKET_LINES), "sold": rows("sold", 4, MARKET_LINES),
+            "mine": rows("mine", 5, 400, (0,)), "sales": rows("sales", 5, 60, (0,)), "news": [[num(r[0], 0, 10 ** 10), clean_text(r[1], 20), clean_text(r[2], 160)] for r in (raw.get("news") or [])[:60]
+                     if isinstance(r, list) and len(r) == 3],
+            "fees": {k: float(fees[k]) for k in ("AH_BASE_FEE_SINGLE", "AH_BASE_FEE_STACKS", "AH_TAX_RATE_SINGLE",
+                                                   "AH_TAX_RATE_STACKS", "AH_MAX_FEE", "AH_LIST_LIMIT")
+                     if isinstance(fees.get(k), (int, float))},
+            "items": items, "names": names}
+
+
+def clean_market_orders(raw):
+    """(2026-12-09, app 2.0) The auction house orders in a phone report: {"buys": [...], "sells": [...]}, or None."""
+    if not isinstance(raw, dict):
+        return None
+    out = {"buys": [], "sells": []}
+    for kind in ("buys", "sells"):
+        for o in (raw.get(kind) or [])[:MARKET_ORDERS]:
+            if not isinstance(o, dict):
+                continue
+            item, price = num(o.get("item"), 0, 65535), num(o.get("price"), 0, 10 ** 10)
+            if not 0 < item < 65535 or not 0 < price <= 999999999:
+                continue
+            order = {"item": item, "stack": 1 if o.get("stack") in (1, True) else 0, "price": price,
+                     "count": num(o.get("count"), 1, 12, 1), "name": clean_text(o.get("name", ""), 40)}
+            if kind == "sells":
+                order["bag"] = clean_text(o.get("bag", "Inventory"), 24) or "Inventory"
+            out[kind].append(order)
+    return out if out["buys"] or out["sells"] else None
 
 
 def clean_craft_report(raw):
@@ -266,6 +319,24 @@ def clean_card(raw):
     tools = raw.get("tools")
     if isinstance(tools, list):
         card["tools"] = sorted({num(t, 1, 65535) for t in tools[:60] if isinstance(t, int) and 0 < t < 65536})
+    # (2026-12-09, app 2.0) Market > My bags: [{"bag": name, "items": [[item, count, name, worn], ...]}], owner only
+    bags = raw.get("bags")
+    if isinstance(bags, list):
+        out, total = [], 0
+        for b in bags[:20]:
+            if not isinstance(b, dict) or not isinstance(b.get("items"), list):
+                continue
+            items = []
+            for r in b["items"]:
+                if total + len(items) >= BAG_STACKS:
+                    break
+                if isinstance(r, list) and len(r) >= 2 and num(r[0], 0, 65535) and num(r[1], 0, 99999):
+                    items.append([num(r[0], 0, 65535), num(r[1], 0, 99999), clean_text(r[2] if len(r) > 2 else "", 40),
+                                  1 if len(r) > 3 and r[3] in (1, True) else 0])
+            total += len(items)
+            if items:
+                out.append({"bag": clean_text(b.get("bag", ""), 24) or "Bag", "items": items})
+        card["bags"] = out
     if len(json.dumps(card)) > MAX_CARD:
         raise ValueError("card too big")
     return card
@@ -276,6 +347,7 @@ def public_card(card):
     out = dict(card)
     out.pop("gil", None)
     out.pop("craft", None)                   # (Craftzilla) what is in the bags is the owner's business
+    out.pop("bags", None)                    # (app 2.0) every bag: the owner's business too
     out.pop("tools", None)
     f = dict(out.get("fishing") or {})
     f.pop("rods", None)
@@ -295,6 +367,8 @@ class Armory:
         self.ventures = ventures_hub.Ventures(folder, self.lock) if ventures_hub else None
         self.tetra = None
         os.makedirs(os.path.join(folder, "cards"), exist_ok=True)
+        os.makedirs(os.path.join(folder, "market"), exist_ok=True)
+        self.markets = {}               # (2026-12-09, app 2.0) owner -> the auction house their launcher last sent
         self.state = {"names": {}, "phones": {}, "pairs": {}, "queue": {}, "done": {}}
         path = os.path.join(folder, "state.json")
         if os.path.exists(path):
@@ -340,6 +414,14 @@ class Armory:
                     return True
         return False
 
+    def on_market(self, item_id):
+        key = str(item_id)
+        with self.lock:
+            if any(m and key in (m.get("items") or {}) for m in self.markets.values()):
+                return True
+            return any(any(r and r[0] == item_id for b in rec["card"].get("bags") or [] for r in b.get("items") or [])
+                       for rec in self.cards.values())
+
     def icon(self, item_id):
         """The item's 32x32 PNG, or None."""
         folder = os.path.join(self.folder, "icons")
@@ -347,7 +429,8 @@ class Armory:
         if os.path.exists(path):
             with open(path, "rb") as handle:
                 return handle.read()
-        if item_id not in self.craft_items and not self.worn(item_id):
+        # (2026-12-09, app 2.0) and items on a world's auction house or in a character's bags, for the app's Market
+        if item_id not in self.craft_items and not self.worn(item_id) and not self.on_market(item_id):
             return None
         try:
             req = urllib.request.Request(self.ICON_URL.format(item_id), headers={"User-Agent": "XIForeverOffline-Armory/1"})
@@ -365,6 +448,18 @@ class Armory:
 
     def save(self):
         self._write(os.path.join(self.folder, "state.json"), self.state)
+
+    def _market_path(self, owner):
+        return os.path.join(self.folder, "market", hashlib.sha256(str(owner).encode()).hexdigest()[:32] + ".json")
+
+    def market(self, owner):
+        if owner not in self.markets:
+            try:
+                with open(self._market_path(owner), encoding="utf-8") as handle:
+                    self.markets[owner] = json.load(handle)
+            except (OSError, ValueError):
+                self.markets[owner] = None
+        return self.markets[owner]
 
     def save_card(self, rec):
         self._write(os.path.join(self.folder, "cards", rec["card"]["name"].lower() + ".json"), rec)
@@ -434,6 +529,10 @@ class Armory:
                 self.cards[key] = rec
                 self.save_card(rec)
                 results[card["name"]] = "ok"
+            mk = clean_market(body.get("market"))
+            if mk:
+                self.markets[owner] = mk
+                self._write(self._market_path(owner), mk)
             for name in (body.get("remove") or [])[:40]:
                 key = str(name).lower()
                 if self.state["names"].get(key) == owner:
@@ -510,8 +609,8 @@ class Armory:
             # ("gil" is everything a report spends: bait and Craftzilla's shop, so each screen sees what the other spent)
             pending = [{"id": r["id"], "char": r["char"], "made": r["made"], "count": sum(c["count"] for c in r["catches"]),
                         "skill": r["skill"], "gil": r["gil"] + (r.get("craft") or {}).get("gil", 0), "tetra": r.get("tetra"),
-                        "craft": r.get("craft")} for r in self.state["queue"].get(owner, [])]
-            return {"cards": cards, "pending": pending}
+                        "craft": r.get("craft"), "market": r.get("market")} for r in self.state["queue"].get(owner, [])]
+            return {"cards": cards, "pending": pending, "market": self.market(owner)}
 
     def fish(self, owner, body):
         with self.lock:
@@ -558,6 +657,12 @@ class Armory:
             craft = clean_craft_report(body.get("craft"))
             if craft:
                 report["craft"] = craft
+            # (2026-12-09, app 2.0) auction house buys and sells, taken in by the launcher with the game's rules
+            market = clean_market_orders(body.get("market"))
+            if market:
+                if (rec["card"].get("hardcore") or {}).get("mode") in (1, 2, 3):
+                    return {"error": "A hardcore character has no auction house."}
+                report["market"] = market
             q.append(report)
             self.save()
             return {"ok": True}
