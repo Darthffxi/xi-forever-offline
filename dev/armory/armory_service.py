@@ -546,6 +546,15 @@ class Armory:
             for name in (body.get("remove") or [])[:40]:
                 key = str(name).lower()
                 if self.state["names"].get(key) == owner:
+                    # (2026-12-10, Hasuko: his fallen Silver character vanished from the site) a hardcore character that
+                    # fell is deleted from its world 7 days later; its page stays, on the Silver memorial, instead of
+                    # going with it. The launcher no longer lists it as one of yours (owner_names), so it isn't asked again.
+                    rec = self.cards.get(key)
+                    if rec and ((rec["card"].get("hardcore") or {}).get("dead")):
+                        rec["memorial"] = True
+                        self.save_card(rec)
+                        results[str(name)] = "kept on the memorial"
+                        continue
                     self.state["names"].pop(key, None)
                     self.drop_card(key)
                     results[str(name)] = "removed"
@@ -602,7 +611,7 @@ class Armory:
             return {"ok": True, "names": self.owner_names(p["owner"])}
 
     def owner_names(self, owner):
-        return sorted(rec["card"]["name"] for rec in self.cards.values() if rec["owner"] == owner)
+        return sorted(rec["card"]["name"] for rec in self.cards.values() if rec["owner"] == owner and not rec.get("memorial"))
 
     def owner_of_phone(self, phone):
         return (self.state["phones"].get(phone) or {}).get("owner")
@@ -611,7 +620,7 @@ class Armory:
         with self.lock:
             cards = []
             for rec in sorted(self.cards.values(), key=lambda r: r["card"]["name"]):
-                if rec["owner"] == owner:
+                if rec["owner"] == owner and not rec.get("memorial"):     # (a fallen, deleted character: the site only)
                     c = dict(rec["card"])
                     c["_vis"], c["_synced"] = rec["vis"], rec["synced"]
                     c["_link"] = "/c/" + quote(c["name"]) + ("?k=" + rec["token"] if rec["vis"] == "link" else "")

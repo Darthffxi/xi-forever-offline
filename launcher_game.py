@@ -893,6 +893,46 @@ def registry_text(kit, ashita_dir, ffxi, viewer):
     return ll.registry_file_text(ll.sandbox_registry_text(ashita_dir or ""), paths)
 
 
+# ----- Ashita's Sandbox on Windows (2026-12-10, Volkaru: a fresh install that downloaded the game from us closed six
+# seconds after it started; turning on Ashita's Sandbox, with the paths, made it start). The Sandbox answers the game's
+# registry and COM questions itself (the same template the .reg file above is made from), so a registration that did
+# not fully take no longer stops the game. Linux has done this since 2026-11-22 (launcher_linux.set_sandbox). -----
+WIN_SANDBOX_BEGIN = "; >>> XI: Forever Offline (Windows): Ashita's Sandbox finds the game"
+WIN_SANDBOX_END = "; <<< XI: Forever Offline (Windows)"
+
+
+def kit_game(kit, cfg):
+    """True when this install plays the copy the launcher downloaded into <kit>\\Game (the setup's own download)."""
+    ffxi = os.path.normcase(os.path.normpath(cfg.get("ffxi_client_dir") or ""))
+    root = os.path.normcase(os.path.normpath(os.path.join(kit, "Game")))
+    return bool(ffxi) and (ffxi == root or ffxi.startswith(root + os.sep))
+
+
+def windows_sandbox_wanted(kit, cfg):
+    """The launcher turns the Sandbox on for the copy it downloaded, and for anyone whose game gave up once
+    (config.json "windows_sandbox", set by the launcher). It never turns off a Sandbox the player turned on."""
+    return bool(cfg.get("windows_sandbox")) or kit_game(kit, cfg)
+
+
+def set_windows_sandbox(boot_ini, cfg):
+    """Turns Ashita's Sandbox plugin on in the boot file, with a [sandbox.paths] section for this game. A paths
+    section the player wrote himself is kept (ours is only added when the file has none)."""
+    import launcher_core as core
+    core.set_polplugin(boot_ini, "sandbox", True)
+    with open(boot_ini, encoding="utf-8-sig", errors="replace") as handle:
+        text = handle.read()
+    begin, end = text.find(WIN_SANDBOX_BEGIN), text.find(WIN_SANDBOX_END)
+    if begin >= 0 and end > begin:
+        text = text[:begin].rstrip("\n") + "\n" + text[end + len(WIN_SANDBOX_END):].lstrip("\n")
+    if "[sandbox.paths]" not in text:
+        ffxi = os.path.normpath(cfg["ffxi_client_dir"])
+        pol = cfg.get("pol_dir") or os.path.join(os.path.dirname(ffxi), "PlayOnlineViewer")
+        text = (text.rstrip("\n") + f"\n\n{WIN_SANDBOX_BEGIN}\n[sandbox.paths]\ncommon = C:\\Program Files (x86)\\Common Files\n"
+                f"pol    = {os.path.normpath(pol)}\nffxi   = {ffxi}\n{WIN_SANDBOX_END}\n")
+    with open(boot_ini, "w", encoding="utf-8", newline="\r\n") as handle:
+        handle.write(text)
+
+
 def write_registry_file(kit, ashita_dir, ffxi, viewer):
     path = os.path.join(kit, "downloads", REG_FILE)
     os.makedirs(os.path.dirname(path), exist_ok=True)

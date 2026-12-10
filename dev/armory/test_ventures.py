@@ -157,6 +157,29 @@ class Hub(unittest.TestCase):
         self.assertEqual(len(out["venture"]["mates"]), 2)
         self.assertEqual(len(self.v.launcher(OWNER)["away"]), 2)
 
+    def test_venture_level_counts_for_its_own_job(self):
+        """(2026-12-10, Hasuko) a mate back from a BLM venture and now on WHM 8 shows WHM 8, not the BLM level."""
+        import os, json
+        plan = {"start": 0, "end": 3600, "mates": [{"slot": 1, "name": "Alrescha", "job": 4, "start": 74, "exp0": 0}],
+                "party": []}
+        os.makedirs(os.path.join(self.v.folder, "plans"), exist_ok=True)
+        with open(os.path.join(self.v.folder, "plans", "vx.json"), "w") as f:
+            json.dump(plan, f)
+        self.v.state["list"]["o"] = [{"id": "vx", "char": "Hasuko", "slots": [1], "start": 0, "end": 3600}]
+        orig = H.V.end_state
+        H.V.end_state = lambda plan, until=None: {1: (75, 0)}
+        try:
+            roster = {"name": "Hasuko", "at": 0, "mates": [{"slot": 1, "name": "Alrescha", "job": 3, "level": 8, "exp": 0,
+                                                         "levels": {"3": 8, "4": 74}}]}
+            m = self.v._effective("o", roster, 7200)[0]
+            self.assertEqual((m["job"], m["level"]), (3, 8))
+            self.assertEqual(m["levels"], {"3": 8, "4": 75})
+            self.assertEqual(roster["mates"][0]["levels"], {"3": 8, "4": 74})     # the stored roster is not changed
+            roster["mates"][0]["job"], roster["mates"][0]["level"] = 4, 74
+            self.assertEqual(self.v._effective("o", roster, 7200)[0]["level"], 75)  # same job: moved on as before
+        finally:
+            H.V.end_state = orig
+
     def test_survives_restart(self):
         self.start()
         again = H.Ventures(os.path.dirname(self.v.folder), threading.RLock(), now=lambda: self.t[0])

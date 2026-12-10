@@ -85,9 +85,17 @@ class Ventures:
             plan = self.plan(v["id"])
             if not plan:
                 continue
+            # (2026-12-10, Hasuko: every mate showed 75) a finished venture counts for the job the mate was on during
+            # it: a mate that went out on BLM and is on WHM now keeps its WHM level (the BLM one goes in its levels)
+            went = {pm.get("slot"): int(pm.get("job") or 0) for pm in plan.get("mates", [])}
             for slot, (lv, xp) in V.end_state(plan, v["end"] - v["start"]).items():
                 m = by_slot.get(slot)
-                if m and (lv, xp) > (m["level"], m.get("exp", 0)):
+                if not m:
+                    continue
+                job = went.get(slot) or m.get("job")
+                if isinstance(m.get("levels"), dict) and job and lv > int(m["levels"].get(str(job)) or 0):
+                    m["levels"] = dict(m["levels"], **{str(job): lv})      # (a copy: the stored roster stays as sent)
+                if job == m.get("job") and (lv, xp) > (m["level"], m.get("exp", 0)):
                     m["level"], m["exp"] = lv, xp
         return mates
 

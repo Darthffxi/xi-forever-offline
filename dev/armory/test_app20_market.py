@@ -180,5 +180,21 @@ class NoLevel99(unittest.TestCase):
         self.assertEqual(len(arm.me("o")["cards"]), 3)
 
 
+class Memorial(unittest.TestCase):
+    """(2026-12-10, Hasuko) a fallen hardcore character deleted from its world stays on the site's Silver memorial."""
+    def test_kept(self):
+        arm = A.Armory(tempfile.mkdtemp())
+        card = lambda name, dead: {"name": name, "race": 1, "face": 1, "mjob": 1, "mlvl": 30, "jobs": {"WAR": 30},
+                                   "hardcore": {"mode": 3, "dead": dead, "deaths": 1, "resets": 0, "start": 1}}
+        arm.sync("o", {"cards": [card("Satsuki", True), card("Alive", False)]})
+        out = arm.sync("o", {"cards": [], "remove": ["Satsuki", "Alive"]})
+        self.assertEqual(out["results"], {"Satsuki": "kept on the memorial", "Alive": "removed"})
+        self.assertEqual(out["yours"], [])                                   # the launcher is not asked again
+        self.assertEqual([r["card"]["name"] for r in arm.public()], ["Satsuki"])   # still on the site
+        self.assertEqual(arm.me("o")["cards"], [])                           # not on the phone
+        again = A.Armory(arm.folder)                                         # kept on disk
+        self.assertTrue(again.cards["satsuki"].get("memorial"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -697,7 +697,8 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
         try:
             removed = call(data, "/armory/api/sync", {"cards": [], "remove": gone[:40]})
             for name, res in (removed.get("results") or {}).items():
-                log(f"{name}: taken off the armory (the character was deleted)")
+                log(f"{name}: " + ("kept on the Silver memorial (the character was deleted)" if res == "kept on the memorial"
+                                   else "taken off the armory (the character was deleted)"))
                 results[name] = res
                 data["links"].pop(name, None)
                 data["visibility"].pop(name, None)
