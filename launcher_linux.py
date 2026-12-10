@@ -287,6 +287,7 @@ def game_env(kit, cfg, base=None):
         "PROTONPATH": proton,
         "GAMEID": "umu-default",
         "STORE": "none",
+        "PROTON_NO_D8VK": "1",
         "UMU_FOLDERS_PATH": os.path.join(proton_root(kit), "runtime"),
         # the whole install folder (game copy, Ashita, prefix) must be visible inside the runtime's container, also
         # when it is on an SD card or a second drive
