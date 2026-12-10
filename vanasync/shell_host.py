@@ -85,6 +85,7 @@ class Api:
     def __init__(self, store):
         self._window = None
         self._store = store
+        self._clear = None
 
     def _screens(self):
         import webview
@@ -128,6 +129,8 @@ class Api:
             form.Invoke(Action(fit))
         except Exception:
             pass
+        if self._clear:
+            self._clear()
 
     def center(self):
         x, y, w, h = visible_spot({}, self._screens(), (self._window.width, self._window.height))
@@ -184,6 +187,33 @@ def main(argv):
 
     window.events.moved += on_moved
 
+    def clear_background():
+        """(2026-12-09, Hurami: the white strip stayed) Wherever the see-through page does not cover the window, Windows
+        Forms paints the window's own background, which is white. The window's whole inside is made "glass" (the DWM
+        frame stretched over it, margins -1) and its background black: on glass, black is see-through. The page itself
+        draws on its own layer above and is not affected."""
+        try:
+            import ctypes
+            from System import Action
+            from System.Drawing import Color
+
+            class MARGINS(ctypes.Structure):
+                _fields_ = [("left", ctypes.c_int), ("right", ctypes.c_int), ("top", ctypes.c_int), ("bottom", ctypes.c_int)]
+
+            form = window.native
+
+            def paint():
+                form.BackColor = Color.Black
+                ctypes.windll.dwmapi.DwmExtendFrameIntoClientArea(ctypes.c_void_p(form.Handle.ToInt64()),
+                                                                  ctypes.byref(MARGINS(-1, -1, -1, -1)))
+                form.Invalidate()
+
+            form.Invoke(Action(paint))
+        except Exception as error:
+            print(f"VanaSync themed window: background not cleared ({error})", file=sys.stderr)
+
+    api._clear = clear_background
+
     def on_shown():
         # a frameless Windows Forms window has no "minimize box" style, so after Minimize a click on its taskbar button
         # did not bring it back (pywebview issue 1357): the style is added (it draws nothing on a frameless window)
@@ -195,6 +225,7 @@ def main(argv):
             user32.SetWindowLongW(hwnd, -16, style | 0x00020000 | 0x00080000)   # WS_MINIMIZEBOX | WS_SYSMENU
         except Exception:
             pass
+        clear_background()
 
     window.events.shown += on_shown
     try:
