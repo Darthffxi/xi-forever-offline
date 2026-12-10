@@ -2,6 +2,33 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.19 (next)
+
+### New
+• XIFO app 2.0 (out with the next app update): five tabs (Home, Play, Market, Chat, Me), a "Since you were away" box with what changed for your characters, a Squad page, and every bag in one list under Market > My bags.
+• Buy and sell on the auction house from your phone (Market > Auction House): browse what's for sale, buy at your price, or put items from your bags up for sale. Orders go home at your next PLAY with the game's own rules and fees. Thanks Fishsticks.
+• Retail page EXP (RULES > Comforts, off by default): a finished Fields or Grounds of Valor page gives its full experience reward, as on retail, instead of about one monster's worth.
+• Every job can wear the Light Crossbow and the level-1 bolts (Bronze, Rusty and Crossbow Bolts), so anyone can shoot to pull.
+• A gift from Hurami: every character finds a Shell Scepter in the delivery box at the next log in.
+• Stinkshell 2.3: /cm sl turns on Stinkshell chat mode, so every line you type goes to the shell without /sl; /cm s (or any other mode) switches back. Thanks Frost.
+• VanaSync 0.11.0 by JØ: the themed window, a see-through Music Box on your desktop in the look you picked.
+• Squads and Gambits by wildcabbagepatch (Gambits 0.4.29): Cure to fit, Remove ailment, Erase for the effects you choose, preferred weapon skills, Skillchain with any target, and an Elemental Seal row in the Stock BLM set.
+• The armory on xiforever.com no longer lists characters above level 75.
+
+### Fixes
+• Squad mates wearing the Buccaneer's Knife can break Brigandish Blade's guard at 1%, just like your own hit. Thanks Albe.
+• Craftzilla works alongside XI:HQ (it heard none of the server's answers when XI:HQ drew the chat). Thanks Hasuko.
+• With the shorter AF and relic wait on, armor you turned in before switching it on also waits only until the next Vana'diel midnight. Thanks Phenomffxi.
+• Your level cap follows the Limit Break quests you've finished, at every log in. Thanks Khiyo.
+• The Forever weapons can go in Mog Wardrobe 8. Thanks Jaymz.
+• A squad mate that fell can't be called back until the fight is over (a Raise still brings it back). Thanks Tetsu.
+• Squads: avoid links counts only monsters that would really link, /p erase takes Attack Down too, spirit pacts are answered and kept, resting recovers as it should, and out-of-combat rules and skillchain timing were fixed. Gambits: a Save that says the set changed can be saved again. Thanks to everyone who reported these.
+• XITrove: a trove locked by a deleted character opens again, and squad bag starter gear is no longer stuck as worn. The Squads menu's gear list no longer shows items twice.
+• The launcher cleans up its old temporary folders in Windows' Temp. Thanks rilinyth.
+• Linux: GE-Proton 11-15 no longer crashes on zone changes (PROTON_NO_D8VK is on by default). Thanks Dexee, Aldroen, Asanda Nima and Red.
+• The launcher's music volume slider works with the WAV theme songs. Thanks Leith and Dexee.
+• Item icons show in the XIFO app again.
+
 ## v0.4.18 · 8 December 2026
 
 ### New
