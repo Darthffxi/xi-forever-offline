@@ -316,6 +316,8 @@ drawdistance.json
 /world-monitor/**/__pycache__/
 !/launcher_world_monitor.py
 !/launcher_market.py
+# (2026-12-10) the server's spells for ah_sim and char_import (spell_list table, or data/spells.yaml after LSB dropped it)
+!/server_spells.py
 
 # (2026-11-29) a copy of a Square Enix game file, used only to make the Forever crab texture
 /art-src/forever-crab/*.DAT.original

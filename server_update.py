@@ -28,6 +28,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(HERE, "update-state.json")
 BACKUPS = os.path.join(HERE, "backups")
+# (2026-12-10) merges Claude worked out ahead of time: server-merge-prep\<Phoenix commit>\manifest.json + files\<path>
+PREP = os.path.join(HERE, "server-merge-prep")
 IDENT = ["-c", "user.name=XI: Forever Offline", "-c", "user.email=xiforever@localhost"]
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
@@ -56,6 +58,65 @@ class Git:
 
     def lines(self, *args):
         return [line for line in self.out(*args).splitlines() if line.strip()]
+
+
+# ---------- a merge prepared ahead of time (2026-12-10) ----------
+def _blob(g, rev, rel):
+    p = subprocess.run(["git", "-C", g.root, "show", f"{rev}:{rel}"], capture_output=True, creationflags=NO_WINDOW)
+    return p.stdout if p.returncode == 0 else None
+
+
+def _fingerprint(data):
+    import hashlib
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def prepared_merge(g, upstream, prep_root=None):
+    """The merge worked out for exactly this Phoenix commit, when every file it replaces is still as it was when it was made
+    (our side, fingerprinted). None when there is none, or when one of our files changed since: then the update behaves as
+    always (a clash cancels it)."""
+    sha = g.out("rev-parse", upstream)
+    folder = os.path.join(prep_root or PREP, sha) if sha else ""
+    manifest = os.path.join(folder, "manifest.json")
+    if not sha or not os.path.exists(manifest):
+        return None
+    try:
+        with open(manifest, "r", encoding="utf-8") as f:
+            man = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if man.get("upstream") != sha or not man.get("files"):
+        return None
+    changed = []
+    for rel, info in man["files"].items():
+        ours = _blob(g, "HEAD", rel)
+        if ours is None or _fingerprint(ours) != info.get("ours_sha256") or not os.path.exists(os.path.join(folder, "files", rel)):
+            changed.append(rel)
+    if changed:
+        say("A merge was prepared for this version, but these files changed since, so it is not used: " + ", ".join(changed[:5]))
+        return None
+    return {"folder": folder, "files": man["files"]}
+
+
+def apply_prepared(g, prep):
+    """Put the prepared files in place during the merge and mark them done. True when nothing is left clashing."""
+    for rel in prep["files"]:
+        with open(os.path.join(prep["folder"], "files", rel), "rb") as f:
+            data = f.read()
+        dst = os.path.join(g.root, rel)
+        try:
+            with open(dst, "rb") as f:
+                crlf = b"\r\n" in f.read()
+        except OSError:
+            crlf = False
+        if crlf and b"\r\n" not in data:
+            data = data.replace(b"\n", b"\r\n")
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(data)
+        if g.run("add", "--", rel)[0] != 0:
+            return False
+    return not g.lines("diff", "--name-only", "--diff-filter=U")
 
 
 # ---------- what the update needs, worked out from the files that changed ----------
@@ -384,7 +445,21 @@ def update(cfg, hooks=None, force_running=False):
 
     # 3. merge the new version in
     say("Merging the new version...")
-    rc, _, err = g.run("merge", "--no-edit", upstream, ident=True)
+    prep = prepared_merge(g, upstream)
+    if prep:
+        rc, _, err = g.run("merge", "--no-edit", "--no-commit", "--no-ff", upstream, ident=True)
+        if g.run("rev-parse", "-q", "--verify", "MERGE_HEAD")[0] == 0:
+            unknown = [f for f in g.lines("diff", "--name-only", "--diff-filter=U") if f not in prep["files"]]
+            if unknown:
+                rc, err = 1, "clashes the prepared merge does not cover: " + ", ".join(unknown)
+            elif apply_prepared(g, prep):
+                say(f"Used the merge prepared for this version ({len(prep['files'])} files).")
+                rc, _, err = g.run("commit", "--no-edit", ident=True)
+                state["prepared"] = True
+            else:
+                rc, err = 1, "the prepared merge could not be put in place"
+    else:
+        rc, _, err = g.run("merge", "--no-edit", upstream, ident=True)
     if rc != 0:
         conflicts = g.lines("diff", "--name-only", "--diff-filter=U")
         put_back(g, before, ours_commit)

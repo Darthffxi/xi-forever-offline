@@ -271,6 +271,17 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
             dst = os.path.join(snap, *rel.split("/"))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
+    # (2026-12-10, lilibun: Remove said "Changed since installation") every file Clarity's receipt lists, as installed:
+    # its tools also rewrite FFXI-Clarity.ini and more at run time, and Restore wants each one back as it was
+    try:
+        receipt = read_receipt(m.group(1).strip())
+        for full, rel, _after in receipt_files(receipt, bootloader):
+            if os.path.isfile(full):
+                dst = os.path.join(snap, *rel.split("/"))
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(full, dst)
+    except (OSError, ValueError) as problem:
+        log("DLSS 5: the installed files could not all be kept aside (%s); Remove may need Clarity's own files." % problem)
     state = {"version": VERSION, "bootloader": bootloader, "package": package,
              "backup": m.group(1).strip(), "card": card, "depth": int(depth), "enabled": True}
     save_state(kit, state)
@@ -309,8 +320,55 @@ def set_enabled(kit, on):
     return True
 
 
+def read_receipt(backup):
+    """Clarity's receipt.json in its backup folder (PowerShell writes it with a BOM)."""
+    with open(os.path.join(backup, "receipt.json"), encoding="utf-8-sig") as f:
+        return json.load(f)
+
+
+def receipt_files(receipt, bootloader):
+    """[(full path, path as kept in the snapshot, hash right after install)] of every file Clarity installed or changed:
+    the bootloader folder's ("Files") and the game folder's ("Game": kept under game/ in the snapshot)."""
+    out = []
+    for e in receipt.get("Files") or []:
+        rel = str(e.get("Path", "")).replace("\\", "/")
+        if rel and not os.path.isabs(rel) and ".." not in rel.split("/"):
+            out.append((os.path.join(bootloader, *rel.split("/")), rel, str(e.get("After") or "").upper()))
+    game = receipt.get("Game") or {}
+    for e in game.get("Files") or []:
+        name = str(e.get("Path", ""))
+        if name and not any(c in name for c in "\\/:"):
+            out.append((os.path.join(str(game.get("Dir", "")), name), "game/" + name, str(e.get("After") or "").upper()))
+    return out
+
+
+def repair_for_restore(state, log=print):
+    """(2026-12-10, lilibun) Clarity's Restore stops ("Changed since installation") when any file it installed is not
+    byte for byte as it left it. Each such file is put back from a copy with the right hash: our snapshot first, then the
+    unpacked package's payload (lilibun's own fix by hand). Returns (put back, [files no copy matches], [files missing])."""
+    boot = state["bootloader"]
+    snap = os.path.join(boot, SNAP_DIR)
+    payload = os.path.join(state.get("package") or "", "payload")
+    fixed, bad, missing = 0, [], []
+    for full, rel, after in receipt_files(read_receipt(state["backup"]), boot):
+        if os.path.isfile(full) and sha256(full) == after:
+            continue
+        name = rel[len("game/"):] if rel.startswith("game/") else rel
+        for cand in (os.path.join(snap, *rel.split("/")), os.path.join(payload, *name.split("/"))):
+            if os.path.isfile(cand) and sha256(cand) == after:
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                shutil.copy2(cand, full)
+                fixed += 1
+                break
+        else:
+            (bad if os.path.isfile(full) else missing).append(rel)
+    if fixed:
+        log("DLSS 5: put back %d file(s) that had changed since installation." % fixed)
+    return fixed, bad, missing
+
+
 def remove(kit, log=print):
-    """Put the snapshotted files back, then run Clarity's Restore with its backup."""
+    """Put the changed files back as installed, then run Clarity's Restore with its backup."""
     state = load_state(kit)
     if not state:
         return False
@@ -320,6 +378,21 @@ def remove(kit, log=print):
         src = os.path.join(snap, *rel.split("/"))
         if os.path.isfile(src):
             shutil.copy2(src, os.path.join(boot, *rel.split("/")))
+    try:
+        _fixed, bad, missing = repair_for_restore(state, log)
+    except (OSError, ValueError) as problem:
+        bad, missing = [], []
+        log("DLSS 5: Clarity's receipt could not be read (%s)." % problem)
+    if missing and not bad:
+        # (lilibun deleted the files by hand: the launcher still counted DLSS 5 as installed) nothing left to restore
+        # with Clarity; the launcher lets go of it, and the originals stay in Clarity's backup folder
+        os.remove(os.path.join(kit, STATE_FILE))
+        log("DLSS 5: some of its files were already deleted, so the launcher no longer counts it as installed. Your "
+            "original files are in %s if you need any of them back." % state["backup"])
+        return True
+    if bad:
+        raise RuntimeError("These DLSS 5 files were changed and can't be put back as installed, so Clarity won't remove "
+                           "it: " + ", ".join(bad[:8]))
     code, out = _run_setup(state["package"], "Restore", boot,
                            ["-Backup", "'%s'" % state["backup"].replace("'", "''")])
     for line in out.splitlines():
@@ -356,10 +429,13 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         return next((k for k, label in CARD_CHOICES if label == card.get()), "none")
 
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
+    # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
     tk.Label(page, text="NVIDIA's DLSS anti-aliasing plus DLSS 5's AI relighting, through FFXI-DLSS5-Clarity by OpMoonRise2. "
                         "NVIDIA RTX cards only. It is heavy (about 27-29 fps on an RTX 4060 at 1440p) and it opens a second "
                         "\"DLSS 5 Feed host\" window beside the game. It brings its own dgVoodoo and ReShade, so while it is "
-                        "installed the Shaders page stays hands-off.",
+                        "installed the Shaders page stays hands-off. An RTX 30 series card or newer is "
+                        "recommended; close the squad chat AI (Ollama) while you use it, and if you use TrueFPS, cap it at 30 "
+                        "fps (uncapped causes hitching).",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
     tk.Label(page, textvariable=status, bg=BG, fg=ACCENT, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(8, 2))
 

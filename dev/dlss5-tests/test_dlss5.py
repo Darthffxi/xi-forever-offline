@@ -56,4 +56,57 @@ class G(unittest.TestCase):
         self.assertIsNone(d.graphics_problem(ok))
         self.assertIn("square", d.graphics_problem(dict(ok, bg_h=2304)))
         self.assertIn("same size", d.graphics_problem({"bg_w": 1920, "bg_h": 1920, "screen_w": 1920, "screen_h": 1920}))
+
+
+class Remove(unittest.TestCase):
+    """(2026-12-10, lilibun: "Changed since installation, restore stopped without writes") files rewritten at run time
+    are put back as installed before Clarity's Restore; files already deleted by hand let the launcher forget DLSS 5."""
+    def setUp(self):
+        self.t = tempfile.mkdtemp()
+        self.boot, self.game, self.pkg, self.bak = (os.path.join(self.t, n) for n in ("boot", "game", "pkg", "bak"))
+        for p in (self.boot, os.path.join(self.boot, "host64"), self.game, os.path.join(self.pkg, "payload"), self.bak):
+            os.makedirs(p, exist_ok=True)
+        files = {"FFXI-Clarity.ini": b"[clarity]\nmode=1\n", "host64/OptiScaler.ini": b"[os]\nx=1\n", "dlss5-feed.cfg": b"enabled=1\n"}
+        recs = []
+        for rel, data in files.items():
+            open(os.path.join(self.boot, *rel.split("/")), "wb").write(data)
+            recs.append({"Path": rel.replace("/", "\\"), "Before": None, "After": d.sha256(os.path.join(self.boot, *rel.split("/")))})
+        open(os.path.join(self.game, "d3d8.dll"), "wb").write(b"wrapper")
+        game_rec = {"Dir": self.game, "Files": [{"Path": "d3d8.dll", "Before": None, "After": d.sha256(os.path.join(self.game, "d3d8.dll"))}]}
+        with open(os.path.join(self.bak, "receipt.json"), "w", encoding="utf-8-sig") as f:
+            json.dump({"Target": self.boot, "Files": recs, "Game": game_rec}, f)
+        # the package keeps the shipped originals (payload\...); the config file is made at install, not shipped
+        open(os.path.join(self.pkg, "payload", "FFXI-Clarity.ini"), "wb").write(files["FFXI-Clarity.ini"])
+        open(os.path.join(self.pkg, "payload", "d3d8.dll"), "wb").write(b"wrapper")
+        self.state = {"bootloader": self.boot, "package": self.pkg, "backup": self.bak}
+
+    def test_snapshot_and_payload(self):
+        snap = os.path.join(self.boot, d.SNAP_DIR)
+        os.makedirs(os.path.join(snap, "host64"), exist_ok=True)
+        open(os.path.join(snap, "host64", "OptiScaler.ini"), "wb").write(b"[os]\nx=1\n")    # as installed
+        open(os.path.join(self.boot, "FFXI-Clarity.ini"), "wb").write(b"[clarity]\nmode=7\n")  # rewritten in play
+        open(os.path.join(self.boot, "host64", "OptiScaler.ini"), "wb").write(b"[os]\nx=9\n")
+        open(os.path.join(self.game, "d3d8.dll"), "wb").write(b"changed")
+        fixed, bad, missing = d.repair_for_restore(self.state, log=lambda *_: None)
+        self.assertEqual((fixed, bad, missing), (3, [], []))
+        self.assertEqual(open(os.path.join(self.boot, "FFXI-Clarity.ini"), "rb").read(), b"[clarity]\nmode=1\n")
+        self.assertEqual(open(os.path.join(self.game, "d3d8.dll"), "rb").read(), b"wrapper")
+        self.assertEqual(d.repair_for_restore(self.state, log=lambda *_: None), (0, [], []))   # all as installed now
+
+    def test_no_copy_and_deleted(self):
+        open(os.path.join(self.boot, "dlss5-feed.cfg"), "wb").write(b"enabled=0\n")             # no copy matches
+        os.remove(os.path.join(self.boot, "host64", "OptiScaler.ini"))                           # deleted by hand
+        fixed, bad, missing = d.repair_for_restore(self.state, log=lambda *_: None)
+        self.assertEqual((bad, missing), (["dlss5-feed.cfg"], ["host64/OptiScaler.ini"]))
+
+    def test_forget_when_deleted_by_hand(self):
+        kit = os.path.join(self.t, "kit"); os.makedirs(kit)
+        d.save_state(kit, dict(self.state, version=1, card="rtx50", depth=4096, enabled=True))
+        for rel in ("FFXI-Clarity.ini", "host64/OptiScaler.ini", "dlss5-feed.cfg"):
+            os.remove(os.path.join(self.boot, *rel.split("/")))
+        d._run_setup = lambda *a, **k: (_ for _ in ()).throw(AssertionError("Restore must not run"))
+        self.assertTrue(d.remove(kit, log=lambda *_: None))
+        self.assertIsNone(d.load_state(kit))
+
+
 unittest.main()

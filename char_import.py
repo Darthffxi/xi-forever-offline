@@ -239,7 +239,10 @@ def plan(conn, snap, charid, max_level=75):
     report["kept"].append(f"{len(skills)} skills")
 
     spell_ids = [int(s) for s in snap.get("spells") or []]
-    spells = sorted(_known(cur, "SELECT spellid FROM spell_list WHERE spellid IN ({})", spell_ids))
+    # (2026-12-10) the spell_list table, or data/spells.yaml once LandSandBoat dropped the table
+    import server_spells
+    known_spells = {sid for sid, _n, _j, _t in server_spells.spells(conn)}
+    spells = sorted(s for s in set(spell_ids) if s in known_spells)
     if len(spells) < len(set(spell_ids)):
         report["left_out"].append(f"{len(set(spell_ids)) - len(spells)} spells this server doesn't have")
     report["kept"].append(f"{len(spells)} spells")

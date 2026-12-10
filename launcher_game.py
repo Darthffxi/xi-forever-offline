@@ -902,10 +902,12 @@ WIN_SANDBOX_END = "; <<< XI: Forever Offline (Windows)"
 
 
 def kit_game(kit, cfg):
-    """True when this install plays the copy the launcher downloaded into <kit>\\Game (the setup's own download)."""
-    ffxi = os.path.normcase(os.path.normpath(cfg.get("ffxi_client_dir") or ""))
-    root = os.path.normcase(os.path.normpath(os.path.join(kit, "Game")))
-    return bool(ffxi) and (ffxi == root or ffxi.startswith(root + os.sep))
+    """True when this install plays the game the launcher downloaded itself (the setup's own download, config.json
+    "game_own_install"). (2026-12-10, Dexee's controller thread) Not "inside <kit>\\Game": the setup's "Make a separate
+    copy of my FINAL FANTASY XI" puts the player's own game there too, and that one never needed the Sandbox: turning it
+    on made the game read Ashita's registry copy instead of Windows', so the FFXI config tool's controller settings
+    were no longer used."""
+    return bool(cfg.get("game_own_install"))
 
 
 def windows_sandbox_wanted(kit, cfg):
@@ -931,6 +933,26 @@ def set_windows_sandbox(boot_ini, cfg):
                 f"pol    = {os.path.normpath(pol)}\nffxi   = {ffxi}\n{WIN_SANDBOX_END}\n")
     with open(boot_ini, "w", encoding="utf-8", newline="\r\n") as handle:
         handle.write(text)
+
+
+def undo_windows_sandbox(boot_ini):
+    """(2026-12-10) Takes back a Sandbox that v0.4.20 turned on where it wasn't wanted: only when the boot file still
+    has our own [sandbox.paths] block (between WIN_SANDBOX_BEGIN and WIN_SANDBOX_END), so a Sandbox the player set up
+    himself is never touched. The block goes and the Sandbox plugin is switched off. Returns True when it did."""
+    import launcher_core as core
+    try:
+        with open(boot_ini, encoding="utf-8-sig", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return False
+    begin, end = text.find(WIN_SANDBOX_BEGIN), text.find(WIN_SANDBOX_END)
+    if begin < 0 or end <= begin:
+        return False
+    text = text[:begin].rstrip("\n") + "\n" + text[end + len(WIN_SANDBOX_END):].lstrip("\n")
+    with open(boot_ini, "w", encoding="utf-8", newline="\r\n") as handle:
+        handle.write(text)
+    core.set_polplugin(boot_ini, "sandbox", False)
+    return True
 
 
 def write_registry_file(kit, ashita_dir, ffxi, viewer):

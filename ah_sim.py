@@ -284,7 +284,8 @@ def out_of_era_scrolls(conn, era):
     """{itemid: aH} for every spell scroll whose spell is not from the era (newer expansion, only above level 75, or only for newer jobs).
     Scrolls without a spell (instant warp, instant reraise...) are not spell scrolls and are left to the other rules."""
     spells_by_id, spells_by_name = {}, {}
-    for spellid, name, jobs, tag in query(conn, "SELECT spellid, name, jobs, content_tag FROM spell_list"):
+    import server_spells                          # (2026-12-10) the spell_list table, or data/spells.yaml once LSB dropped it
+    for spellid, name, jobs, tag in server_spells.spells(conn):
         spells_by_id[int(spellid)] = (str(name), jobs, tag)
         spells_by_name[str(name)] = (str(name), jobs, tag)
     out = {}

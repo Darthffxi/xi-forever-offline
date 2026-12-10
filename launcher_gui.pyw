@@ -2294,6 +2294,15 @@ class ControllerTab(tk.Frame):
 
     def refresh(self):
         """The choices only show while the launcher sets the controller up (off: the game's own settings apply)."""
+        # (2026-12-10, Harley: "if i exit and load the launcher again its not checked anymore") the choice was only
+        # saved at PLAY; ticking or unticking the box is now kept at once (the rest of the page still at PLAY)
+        try:
+            saved = gp.load(HERE)
+            if saved.get("managed") != bool(self.managed.get()):
+                saved["managed"] = bool(self.managed.get())
+                gp.save(HERE, saved)
+        except Exception:
+            pass
         if self.managed.get():
             if not self.body.winfo_ismapped():
                 self.body.pack(fill="both", expand=True)
@@ -5306,6 +5315,10 @@ class App(tk.Tk):
                 if os.path.exists(boot) and lg.windows_sandbox_wanted(HERE, cfg) and not core.polplugin_on(boot, "sandbox"):
                     lg.set_windows_sandbox(boot, cfg)
                     self.say("Turned on Ashita's Sandbox, so the game finds its own files and settings.")
+                elif os.path.exists(boot) and not lg.windows_sandbox_wanted(HERE, cfg) and lg.undo_windows_sandbox(boot):
+                    # (2026-12-10, Dexee's controller thread) v0.4.20 turned it on for "copy" installs by mistake
+                    self.say("Turned Ashita's Sandbox back off: this game doesn't need it, and the game's own controller "
+                             "settings (FFXI config) work again.")
             except Exception as e:
                 self.say(f"Could not check Ashita's Sandbox ({e}).")
 
