@@ -824,7 +824,7 @@ function M.ecount_parse(arg)
     return cmp, tonumber(n), tonumber(hp or '0'), tonumber(radius or '10')
 end
 
-function M.count_problem(kind, arg)
+function M.count_problem(kind, arg, cond)
     if kind == 'y' then
         return string.match(tostring(arg or ''), '^[A-Z][A-Z0-9_]*$') == nil and 'needs a monster family' or nil
     elseif kind == 'o' then
@@ -832,9 +832,13 @@ function M.count_problem(kind, arg)
     elseif kind == 'i' then
         return M.IMMUNITY_LABEL[tostring(arg or '')] == nil and 'needs an immunity' or nil -- (2026-12-03)
     elseif kind == 'k' then
+        -- (0.4.30) a damage type, or for UNDER_TWO_HOUR one 2-hour (none = any)
+        if cond == 'UNDER_TWO_HOUR' and (arg == nil or arg == '') then
+            return nil
+        end
         local ok = false
-        for _, n in ipairs(M.DMG_TYPES) do ok = ok or n == arg end
-        return not ok and 'needs a damage type' or nil -- (0.4.30)
+        for _, n in ipairs(M.k_names(cond)) do ok = ok or n == arg end
+        return not ok and (cond == 'UNDER_TWO_HOUR' and 'needs a 2-hour (or Any)' or 'needs a damage type') or nil
     elseif kind == 'p' then
         local cmp, n, status = M.pcount_parse(arg)
         local hp = status and tonumber(string.match(status, '^' .. M.PCOUNT_HP .. '(%d+)$'))
@@ -1085,7 +1089,7 @@ function M.check_draft(d, cat)
                     return string.format('rule %d: %s %s', i, M.cond_label(pair[1]), why)
                 end
             elseif c and (c.kind == 'y' or c.kind == 'p' or c.kind == 'q' or c.kind == 'o' or c.kind == 'i' or c.kind == 'k') then
-                local why = M.count_problem(c.kind, pair[2]) -- (F1/F2, server version 11; 2026-12-03 i; 0.4.30 k)
+                local why = M.count_problem(c.kind, pair[2], pair[1]) -- (F1/F2, server version 11; 2026-12-03 i; 0.4.30 k)
                 if why then
                     return string.format('rule %d: %s %s', i, M.cond_label(pair[1]), why)
                 end
@@ -4456,7 +4460,7 @@ M.SUBJECTS = {
     -- (0.4.30, 2026-12-10, Discord arioch / Phenomffxi; server capability sugg1) a monster's weakness to a damage type (its
     -- family's data), and the effect of a 2-hour ability: "Its enemy: is under a 2-hour -> Stun"
     { key = 'WEAKNESS', label = 'Weakness', ops = { { 'is weak to', 'WEAK_TO' }, { 'resists', 'RESISTS_TO' } }, default = 'SLASHING' },
-    { key = 'TWOHOUR', label = '2-hour ability', ops = { { 'is under one (Chainspell, Mighty Strikes ...)', 'UNDER_TWO_HOUR' } } },
+    { key = 'TWOHOUR', label = '2-hour ability', ops = { { 'is under', 'UNDER_TWO_HOUR' } }, default = 'ANY' }, -- (0.4.30: then Any or one 2-hour)
     -- (job expansion) the advanced conditions: offered only with "More conditions" ticked (a saved rule with one is
     -- always shown)
     -- (0.4.21, Gambits-only plan, server capability pet1) the mate's own pet: out or not, on the mate's enemy or not. Its HP
@@ -4563,14 +4567,30 @@ M.SUBJECT_HELP = {
         .. 'then both are false. Use it with "Its enemy": "Its enemy: is weak to Blunt -> Brainshaker".',
     TWOHOUR    = 'Whether the one the condition is about has the effect of a 2-hour ability on: Chainspell, Mighty Strikes, '
         .. 'Hundred Fists, Manafont, Perfect Dodge, Invincible, Blood Weapon, Soul Voice, Eagle Eye Shot, Meikyo Shisui, '
-        .. 'Astral Flow, Spirit Surge, Azure Lore, Overdrive or Trance. "Its enemy: is under a 2-hour -> Stun" stuns a '
-        .. 'chainspelling monster each time Stun is ready. For one 2-hour only, use Status: has Chainspell.',
+        .. 'Astral Flow, Spirit Surge, Azure Lore, Overdrive or Trance. Choose Any, or one of them in the next box: '
+        .. '"Its enemy: is under Chainspell -> Stun" stuns a chainspelling monster each time Stun is ready.',
 }
 
 -- (0.4.30) the damage types of Weakness (server R.WEAKNESS_TYPES), as the picker shows them
 M.DMG_TYPES = { 'SLASHING', 'PIERCING', 'BLUNT', 'HAND_TO_HAND', 'MAGIC', 'FIRE', 'ICE', 'WIND', 'EARTH', 'THUNDER', 'WATER',
                 'LIGHT', 'DARK' }
 M.DMG_TYPE_LABEL = { HAND_TO_HAND = 'Hand-to-hand' }
+
+-- (0.4.30, the owner 2026-12-10) the 2-hours of UNDER_TWO_HOUR (server R.TWO_HOUR_TYPES); ANY = any of them
+M.TWO_HOURS = { 'ANY', 'CHAINSPELL', 'MIGHTY_STRIKES', 'HUNDRED_FISTS', 'MANAFONT', 'PERFECT_DODGE', 'INVINCIBLE',
+                'BLOOD_WEAPON', 'SOUL_VOICE', 'EAGLE_EYE_SHOT', 'MEIKYO_SHISUI', 'ASTRAL_FLOW', 'SPIRIT_SURGE', 'AZURE_LORE',
+                'OVERDRIVE', 'TRANCE' }
+M.TWO_HOUR_LABEL = { ANY = 'Any 2-hour', EAGLE_EYE_SHOT = 'Eagle Eye Shot' }
+
+-- the names a kind-k condition takes: the 2-hours for UNDER_TWO_HOUR, else the damage types
+function M.k_names(cond)
+    return cond == 'UNDER_TWO_HOUR' and M.TWO_HOURS or M.DMG_TYPES
+end
+
+function M.two_hour_label(v)
+    v = (v == nil or v == '') and 'ANY' or v
+    return M.TWO_HOUR_LABEL[v] or M.pretty(v)
+end
 
 -- (0.4.13) the immunities a monster can have (xi.immunity), as the picker shows them
 M.IMMUNITIES = { 'SLOW', 'PARALYZE', 'BLIND', 'SILENCE', 'POISON', 'GRAVITY', 'BIND', 'STUN', 'LIGHT_SLEEP', 'DARK_SLEEP',
@@ -4665,7 +4685,7 @@ M.COND_LABELS = {
     MAGIC_TAKES        = { 'Takes magic damage' },
     WEAK_TO            = { 'Weak to', 'dmgtype' },             -- (0.4.30)
     RESISTS_TO         = { 'Resists', 'dmgtype' },
-    UNDER_TWO_HOUR          = { 'Under a 2-hour ability' },
+    UNDER_TWO_HOUR     = { 'Under', 'twohour' },               -- (0.4.30) "Under Chainspell", "Under Any 2-hour"
 }
 
 function M.dmg_type_label(v)
@@ -4711,7 +4731,7 @@ function M.cond_unit(id, cat)
     local c = cat and cat.conds and cat.conds[id or '']
     return c and (c.kind == 'e' and 'effect' or c.kind == 'j' and 'ja' or c.kind == 'm' and 'mod' or c.kind == 'r' and ''
         or c.kind == 'y' and 'family' or c.kind == 'p' and 'pcount' or c.kind == 'q' and 'ecount' or c.kind == 'o' and 'ecosys'
-        or c.kind == 'i' and 'immunity' or c.kind == 'k' and 'dmgtype' or nil) or nil
+        or c.kind == 'i' and 'immunity' or c.kind == 'k' and (id == 'UNDER_TWO_HOUR' and 'twohour' or 'dmgtype') or nil) or nil
 end
 
 -- "UTSUSEMI.2" -> "Utsusemi shadows below 2"
@@ -4742,6 +4762,8 @@ function M.cond_text(id, arg, cat)
         return label .. ' ' .. (M.IMMUNITY_LABEL[tostring(arg or '')] or (arg and M.pretty(arg)) or '?') -- (0.4.13)
     elseif unit == 'dmgtype' then
         return label .. ' ' .. M.dmg_type_label(arg) -- (0.4.30) "Weak to Blunt"
+    elseif unit == 'twohour' then
+        return label .. ' ' .. M.two_hour_label(arg) -- (0.4.30) "Under Chainspell"
     elseif unit == nil then
         return label
     elseif unit == 'effect' and M.tier_song(arg) then
@@ -5612,7 +5634,8 @@ function M.set_condition(r, slot, cond, cat)
         r[ak] = (sn and sn.subj.default) or 'UTSUSEMI.2' -- (job expansion) MOD_LT: "MODIFIER.number"
     elseif spec and (spec.kind == 'y' or spec.kind == 'p' or spec.kind == 'q' or spec.kind == 'o' or spec.kind == 'i' or spec.kind == 'k') then
         -- (F1/F2) "GOBLIN", "AT_LEAST.2.ASLEEP", "AT_LEAST.3.0.10"; (0.4.13) "SLOW"; (0.4.30) "SLASHING"
-        r[ak] = (sn and sn.subj.default) or ({ y = 'GOBLIN', p = 'AT_LEAST.2', q = 'AT_LEAST.3.0.10', o = 'UNDEAD', i = 'SLOW', k = 'SLASHING' })[spec.kind]
+        r[ak] = (sn and sn.subj.default) or (spec.kind == 'k' and cond == 'UNDER_TWO_HOUR' and 'ANY')
+            or ({ y = 'GOBLIN', p = 'AT_LEAST.2', q = 'AT_LEAST.3.0.10', o = 'UNDEAD', i = 'SLOW', k = 'SLASHING' })[spec.kind]
     else
         r[ak] = nil
     end
@@ -6212,6 +6235,16 @@ local function condition_editor(r, slot, cat, labelW)
         r[ak] = combo('##gsq-imm' .. slot, r[ak], names, function(v) return v and (M.IMMUNITY_LABEL[v] or M.pretty(v)) or '(choose)' end) or r[ak]
         tooltip('The effect the monster is (or is not) immune to. Use the subject Its enemy: "Its enemy: is not immune to '
             .. 'Slow -> Slow".')
+    elseif spec and spec.kind == 'k' and cond == 'UNDER_TWO_HOUR' then
+        -- (0.4.30, the owner 2026-12-10) UNDER_TWO_HOUR: Any, or one 2-hour
+        local names = {}
+        for _, n in ipairs(M.TWO_HOURS) do names[#names + 1] = n end
+        local twoW = math.max(s(150), text_w('Eagle Eye Shot') + s(34))
+        same_if_fits(twoW, labelW)
+        width(twoW)
+        if r[ak] == nil or r[ak] == '' then r[ak] = 'ANY' end
+        r[ak] = combo('##gsq-2hr' .. slot, r[ak], names, function(v) return M.two_hour_label(v) end) or r[ak]
+        tooltip('Which 2-hour: Any (each of them), or one, like Chainspell. "Its enemy: is under Chainspell -> Stun".')
     elseif spec and spec.kind == 'k' then
         -- (0.4.30, 2026-12-10, Discord arioch) WEAK_TO / RESISTS_TO: one damage type
         local names = {}

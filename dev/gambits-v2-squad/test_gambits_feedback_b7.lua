@@ -301,6 +301,20 @@ do
     local catK, whyK = catalogFor('jmfsoh')
     check(catK ~= nil and catK.conds.WEAK_TO ~= nil and catK.conds.RESISTS_TO ~= nil and catK.conds.UNDER_TWO_HOUR ~= nil,
         'the catalog with WEAK_TO:k / RESISTS_TO:k / UNDER_TWO_HOUR parses: ' .. tostring(whyK))
+    -- (0.4.30, the owner 2026-12-10) "2-hour ability: is under" + a second box: Any, or one 2-hour
+    check(catK ~= nil and catK.conds.UNDER_TWO_HOUR ~= nil and catK.conds.UNDER_TWO_HOUR.kind == 'k', 'UNDER_TWO_HOUR comes with kind k (a 2-hour name)')
+    check(M.count_problem('k', 'CHAINSPELL', 'UNDER_TWO_HOUR') == nil and M.count_problem('k', 'ANY', 'UNDER_TWO_HOUR') == nil
+        and M.count_problem('k', nil, 'UNDER_TWO_HOUR') == nil, 'UNDER_TWO_HOUR takes Chainspell, Any, or nothing (= any)')
+    check(M.count_problem('k', 'SLASHING', 'UNDER_TWO_HOUR') ~= nil and M.count_problem('k', 'CHAINSPELL', 'WEAK_TO') ~= nil,
+        'a damage type is no 2-hour, and a 2-hour no damage type')
+    check(M.cond_text('UNDER_TWO_HOUR', 'CHAINSPELL', catK) == 'Under Chainspell' and M.cond_text('UNDER_TWO_HOUR', 'ANY', catK) == 'Under Any 2-hour',
+        'the rule reads "Under Chainspell" / "Under Any 2-hour": ' .. tostring(M.cond_text('UNDER_TWO_HOUR', 'CHAINSPELL', catK)))
+    local r2 = { on = true, target = 'TARGET' }
+    M.set_condition(r2, 1, 'UNDER_TWO_HOUR', catK)
+    check(r2.arg == 'ANY', 'choosing "2-hour ability" starts with Any: ' .. tostring(r2.arg))
+    local wire2 = M.encode_rule({ on = true, target = 'TARGET', cond = 'UNDER_TWO_HOUR', arg = 'CHAINSPELL', kind = 'family', name = 'STUN' })
+    local srv2 = G.decodeRule(wire2, 1)
+    check(srv2 and problems(srv2) == '', 'the server reads "Its enemy: under Chainspell -> Stun" and finds it valid: ' .. tostring(wire2))
     SquadHealerEngine, SquadSuggest1210Engine = nil, nil
 
     local row = { on = true, target = 'TARGET', cond = 'MB_AVAILABLE', cond2 = 'MPP_GTE', arg2 = '30', of2 = 'SELF',
