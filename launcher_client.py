@@ -338,6 +338,16 @@ def dyna_currency(kit, game, log=print):
     return "Dynamis currency: %s the auction house in the game file." % ("can go on" if on else "kept off")
 
 
+# ----- 4c. The level-1 crossbow and bolts for every job (2026-12-09, Hurami) -----
+def all_jobs_crossbow(kit, game, log=print):
+    """The game's item file lists the jobs that may wear each item; the Light Crossbow and the level-1 bolts get every
+    job, as the server gives them (modules/custom/sql/all_jobs_crossbow.sql). See all_jobs_crossbow.py."""
+    changed, _right, _skipped = _kit_module(kit, "all_jobs_crossbow").apply_dat(game, os.path.join(kit, "backups", "crossbow-dat"))
+    if not changed:
+        return None
+    return "Crossbow: the Light Crossbow and the level-1 bolts can be worn by every job."
+
+
 # ----- 5. Forever Beta Shirt -----
 def forever_beta_shirt(kit, game, log=print):
     """Its own look and item entry. Checks first; rebuilds only what an update or the era pack replaced."""
@@ -866,6 +876,7 @@ def apply_all(kit, game, server, log=print, ashita=None):
              ("Forever weapons", lambda: forever_weapons(kit, game, log)),
              ("Item stacks", lambda: item_stacks(kit, game, server, log)),
              ("Dynamis currency", lambda: dyna_currency(kit, game, log)),
+             ("Crossbow for every job", lambda: all_jobs_crossbow(kit, game, log)),
              *beta_gear_steps(kit, game, log),
              ("Spells on squad mates", lambda: spell_targets(kit, game, log)),
              ("Mode titles", lambda: mode_titles(kit, game, log)),

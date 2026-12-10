@@ -90,6 +90,7 @@
 # (2026-11-21) used by the launcher but never shipped before: item stacks (Egon's report), character transfer, patch notes page
 !/stack_mode.py
 !/dyna_ah.py
+!/all_jobs_crossbow.py
 !/char_import.py
 !/PATCH-NOTES.md
 # (2026-11-21) Forever Beta Shirt: builds its look and item entry from the player's own game files (launcher_client step 5)
