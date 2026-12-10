@@ -21,6 +21,9 @@ in its own pearl colour, and the 1999 chat-room window is now a small shell pane
   /stink talk         the same, for your own key or macro
   /stink key <key>    the quick talk key in Ashita's /bind form: !l = Alt+L (default), ^k = Ctrl+K, +l = Shift+L;
                       /stink key off for none
+  /cm sl              (2.3, Frost) Stinkshell chat mode, like /cm l for a linkshell: every line you type without a
+                      slash goes to the Stinkshell until you pick another mode (/cm s, /cm p, /cm l ...) or /cm sl
+                      again. /stink mode on|off does the same. Your /commands still work as normal.
 Moderators: /sl /mute Name [minutes], /sl /unmute, /sl /kick, /sl /ban, /sl /unban; /sl /login CODE once.
 
 It talks to the launcher through three files in config/addons/stinkshell: out.txt (what you say), in.txt (what the shell
@@ -30,7 +33,7 @@ command.
 
 addon.name    = 'stinkshell';
 addon.author  = 'XI: Forever Offline';
-addon.version = '2.2';
+addon.version = '2.3';
 addon.desc    = 'One linkshell for every XI: Forever Offline world, in your chat log. Needs the internet.';
 addon.link    = 'https://xiforever.com';
 
@@ -57,6 +60,7 @@ local PEARLS = {
 };
 
 local S = {
+    mode = false,           -- (2.3) Stinkshell chat mode: lines without a slash go to the shell
     open = { false },
     input = { '' },
     lines = {},             -- { kind, screen, text }
@@ -589,10 +593,45 @@ local function onOff(word)
     return nil;
 end
 
+-- (2.3, Frost: "/sl into /cm so one wouldn't have to type the slash command before every single line")
+local function setMode(on)
+    S.mode = on and true or false;
+    tell(S.mode and 'Chat mode: Stinkshell. Lines you type go to the shell; /cm s (or any other /cm) switches back.'
+                 or 'Chat mode: back to the game\'s own.');
+end
+
+-- a line typed in Stinkshell chat mode: anything that is not a /command goes to the shell
+local function modeLine(text)
+    if not S.mode or type(text) ~= 'string' then return false; end
+    local line = text:gsub('^%s+', '');
+    if line == '' or line:sub(1, 1) == '/' then return false; end
+    say(line);
+    return true;
+end
+
+ashita.events.register('text_out', 'stinkshell_text_out', function (e)
+    if e.blocked or e.injected then return; end
+    if modeLine(e.message_modified or e.message) then e.blocked = true; end
+end);
+
 ashita.events.register('command', 'stinkshell_command', function (e)
+    if not e.blocked and not e.injected and modeLine(e.command) then
+        e.blocked = true;
+        return;
+    end
     local args = e.command:args();
     if #args == 0 then return; end
     local cmd = args[1]:lower();
+    if cmd == '/cm' or cmd == '/chatmode' then
+        local want = (args[2] or ''):lower();
+        if want == 'sl' or want == 'stink' or want == 'stinkshell' then
+            e.blocked = true;
+            setMode(not S.mode);
+        elseif S.mode then
+            S.mode = false;     -- another chat mode: the game takes it from here
+        end
+        return;
+    end
     if cmd == '/sl' then
         e.blocked = true;
         local text = e.command:match('^%S+%s+(.+)$');
@@ -602,6 +641,10 @@ ashita.events.register('command', 'stinkshell_command', function (e)
         local sub = (args[2] or ''):lower();
         if sub == 'who' then
             say('/who');
+        elseif sub == 'mode' then
+            local v = onOff(args[3]);
+            if v == nil then v = not S.mode; end
+            setMode(v);
         elseif sub == 'talk' then
             quickTalk();
         elseif sub == 'key' then
