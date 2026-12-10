@@ -545,6 +545,7 @@ class Player:
 
     def __init__(self):
         self.proc, self.open = None, False
+        self.wave = False                              # the song open in MCI is a .wav (waveaudio): its own volume setting
         self.why = ""                                  # why the last play() did not start, for logs\theme-music.log
 
     def _mci(self, command):
@@ -587,7 +588,8 @@ class Player:
                     self.why = "Windows could not open the song (" + first + ")"
                     return False
                 self.open = True
-                self._mci(f"setaudio {self.ALIAS} volume to {int(max(0.0, min(1.0, volume)) * 1000)}")
+                self.wave = kind == "waveaudio"
+                self._set_level(volume)
                 code = self._mci(f"play {self.ALIAS}")[0]
                 if code:
                     self.why = "Windows could not play the song (" + self._mci_error(code) + ")"
@@ -596,7 +598,8 @@ class Player:
                 return True
             percent = str(int(max(0.0, min(1.0, volume)) * 100))
             for command in (["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", percent], ["mpv", "--no-video", "--really-quiet", "--volume=" + percent],
-                            ["mpg123", "-q"], ["cvlc", "--play-and-exit", "--quiet"]):
+                            ["mpg123", "-q", "-f", str(int(32768 * max(0.0, min(1.0, volume))))],
+                            ["cvlc", "--play-and-exit", "--quiet", "--gain=%.2f" % max(0.0, min(1.0, volume))]):
                 if shutil.which(command[0]):
                     self.proc = subprocess.Popen(command + [path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                     return True
@@ -645,6 +648,19 @@ class Player:
             self.why = f"Windows Media Foundation: {type(e).__name__}: {e}"
         return False
 
+    def _set_level(self, level):
+        """(2026-12-09, Leith Valkyrian, Dexee: the slider did nothing) MCI's "setaudio ... volume" works only for the MP3
+        player (mpegvideo). Since v0.4.18 the songs play as .wav files (waveaudio), which ignores it, so for those the
+        launcher's own sound level is set instead (waveOutSetVolume: on Windows Vista and later that is this program's
+        volume in the Windows mixer, and the launcher plays no other sound)."""
+        level = max(0.0, min(1.0, level))
+        if getattr(self, "wave", False):
+            v = int(level * 0xFFFF)
+            ctypes.windll.winmm.waveOutSetVolume(0, v | (v << 16))
+        else:
+            ctypes.windll.winmm.waveOutSetVolume(0, 0xFFFFFFFF)     # a .wav song before may have turned it down
+            self._mci(f"setaudio {self.ALIAS} volume to {int(level * 1000)}")
+
     def _write_volume(self, level):
         """The level for the Media Foundation player, which reads this file while it plays."""
         try:
@@ -658,7 +674,7 @@ class Player:
         """Louder or quieter while it plays (Windows: either player; elsewhere the new level counts from the next time)."""
         try:
             if os.name == "nt" and self.open:
-                self._mci(f"setaudio {self.ALIAS} volume to {int(max(0.0, min(1.0, level)) * 1000)}")
+                self._set_level(level)
             elif os.name == "nt" and self.proc is not None:
                 self._write_volume(level)          # (2026-11-25, Hexblood) the Media Foundation player follows the slider too
         except Exception:

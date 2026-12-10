@@ -299,6 +299,10 @@ def game_env(kit, cfg, base=None):
     # (2026-12-02, Alis: crackling, stuttering sound on the Steam Deck) a larger PulseAudio/PipeWire buffer for Wine's
     # sound, the usual cure; an own value (the environment, or proton_env below) wins
     env.setdefault("PULSE_LATENCY_MSEC", "60")
+    # (2026-12-09, Dexee, Aldroen, Asanda Nima, Red) GE-Proton 11-15 runs the game through D8VK (DirectX 8 on Vulkan) by
+    # default, and that crashes on zone changes with nothing in any log. Its own wined3d neither crashes nor leaks
+    # memory, so that is the default now; "proton_env": {"PROTON_NO_D8VK": "0"} in config.json brings D8VK back.
+    env.setdefault("PROTON_NO_D8VK", "1")
     if cfg.get("proton_log"):
         env["PROTON_LOG"] = "1"
         env["PROTON_LOG_DIR"] = os.path.join(kit, "logs")

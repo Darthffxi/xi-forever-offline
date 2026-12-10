@@ -156,6 +156,65 @@ def kill_stray_helpers():
     _run(["powershell", "-NoProfile", "-Command", script])
 
 
+def clean_stale_unpack_folders(temp_dir=None, min_age=600, now=None):
+    """(2026-12-09, rilinyth) The packaged launcher is a one-file exe: every copy of it (the launcher and each helper it
+    runs with --run) unpacks itself into a _MEI folder in Temp, and the starter process deletes that folder when it
+    ends. kill_tree / kill_stray_helpers force-stop the helpers, starter included, so their folders stayed behind:
+    177 of them (about 40 MB each) in a week. Removed here at launcher start and at PLAY: our own folders only (they
+    hold the mariadb package), older than min_age, and only when no program still uses them (Windows: the folder can
+    be renamed only when nothing inside is open; Linux: no process maps a file from it). Returns how many went."""
+    if not FROZEN and temp_dir is None:
+        return 0
+    import tempfile, time as _time
+    temp_dir = temp_dir or tempfile.gettempdir()
+    now = _time.time() if now is None else now
+    mine = os.path.normcase(os.path.abspath(getattr(sys, "_MEIPASS", "") or "")) if getattr(sys, "_MEIPASS", None) else ""
+    try:
+        names = os.listdir(temp_dir)
+    except OSError:
+        return 0
+    in_use = set()
+    if not IS_WINDOWS and os.path.isdir("/proc"):
+        for pid in os.listdir("/proc"):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(os.path.join("/proc", pid, "maps"), "r", errors="replace") as f:
+                    for line in f:
+                        i = line.find(os.sep + "_MEI")
+                        if i >= 0:
+                            in_use.add(line[i + 1:].split(os.sep, 1)[0].strip())
+            except OSError:
+                continue
+    removed = 0
+    for name in names:
+        if re.fullmatch(r"_MEI\d+\.xifo-old", name):        # one an earlier clean-up could not finish
+            shutil.rmtree(os.path.join(temp_dir, name), ignore_errors=True)
+            continue
+        if not re.fullmatch(r"_MEI\d+", name):
+            continue
+        path = os.path.join(temp_dir, name)
+        if mine and os.path.normcase(os.path.abspath(path)) == mine:
+            continue
+        try:
+            if not os.path.isdir(os.path.join(path, "mariadb")):      # another program's folder: not ours to touch
+                continue
+            if now - os.path.getmtime(path) < min_age:
+                continue
+        except OSError:
+            continue
+        if name in in_use:
+            continue
+        gone = path + ".xifo-old"
+        try:
+            os.rename(path, gone)              # fails on Windows while a running program has a file in it open
+        except OSError:
+            continue
+        shutil.rmtree(gone, ignore_errors=True)
+        removed += 1
+    return removed
+
+
 def kill_squad_chat():
     """Stop a squad-chat sidecar left over from an earlier run (two of them would both answer every line)."""
     if not IS_WINDOWS:

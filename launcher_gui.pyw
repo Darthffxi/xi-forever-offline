@@ -5122,6 +5122,10 @@ class App(tk.Tk):
             core.kill(n)
         core.kill_squad_chat()
         core.kill_stray_helpers()              # helpers an earlier launcher left running
+        try:                                   # (rilinyth) the one-file exe's unpack folders those helpers left in Temp
+            core.clean_stale_unpack_folders()
+        except Exception:
+            pass
         time.sleep(2)
         self.check()
         if linux is None:                      # (2026-11-22) the Visual C++ runtimes: an old or missing one stops the game
@@ -6706,6 +6710,10 @@ def main():
     try:                                          # the launcher copy the last update moved aside (it has closed now)
         import launcher_update
         launcher_update.cleanup_old_exes(HERE)
+    except Exception:
+        pass
+    try:                                          # (rilinyth) _MEI folders in Temp that helpers stopped by force left
+        core.clean_stale_unpack_folders()
     except Exception:
         pass
     try:
