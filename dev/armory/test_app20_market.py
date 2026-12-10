@@ -215,5 +215,19 @@ class Memorial(unittest.TestCase):
         self.assertEqual(arm.cards["satsuki"]["owner"], "o")
 
 
+class FishingBoard(unittest.TestCase):
+    """(2026-12-10, Hurami: "fishers above 100 are showing") the Master anglers board stops at the era's cap of 100."""
+    def test_cap(self):
+        arm = A.Armory(tempfile.mkdtemp())
+        card = lambda name, skill: {"name": name, "race": 1, "face": 1, "mjob": 1, "mlvl": 30, "jobs": {"WAR": 30},
+                                    "fishing": {"skill": skill, "rank": 9}}
+        arm.sync("o", {"cards": [card("Angler", 99.5), card("Toohigh", 105.0), card("Capped", 100.0)]})
+        page = A.fame_page(arm)
+        board = page.split("Master anglers", 1)[1].split("</ol>", 1)[0]
+        self.assertIn("Angler", board)
+        self.assertIn("Capped", board)
+        self.assertNotIn("Toohigh", board)
+
+
 if __name__ == "__main__":
     unittest.main()

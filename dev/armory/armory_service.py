@@ -362,6 +362,9 @@ def public_card(card):
 ERA_CAP = 75
 
 
+FISHING_CAP = 100                    # (2026-12-10) the era's fishing skill cap: the Master anglers board stops there
+
+
 def over_cap(card):
     """(2026-12-09, Hurami: "remove the level 99s from the armory") A character above the era's level cap (a level 99
     GM or test character) is never shown on the site: not in the list, search, Hall of Fame or its own page. Its
@@ -949,7 +952,9 @@ def fame_page(arm):
                                    cond=lambda r: any(v >= 75 for v in r["card"]["jobs"].values())),
                                lambda r: (lambda n: f'{n} job{"s" if n != 1 else ""}')(sum(1 for j in ERA_JOBS if r["card"]["jobs"].get(j, 0) >= 75))), "buddy_game.png"),
         ("Master anglers", ol(top(lambda r: -(r["card"].get("fishing") or {}).get("skill", 0),
-                                  cond=lambda r: (r["card"].get("fishing") or {}).get("skill", 0) > 0),
+                                  # (2026-12-10, Hurami: "fishers above 100 are showing") the era's fishing cap is 100:
+                                  # anyone above it (a GM or test character) is left off the board
+                                  cond=lambda r: 0 < (r["card"].get("fishing") or {}).get("skill", 0) <= FISHING_CAP),
                               lambda r: f'fishing {(r["card"].get("fishing") or {}).get("skill", 0):.1f}'), "buddy_phone.png"),
         ("Longest adventures", ol(top(lambda r: -r["card"].get("playtime", 0)), lambda r: fmt_time(r["card"].get("playtime"))), "buddy_web.png"),
     ]
