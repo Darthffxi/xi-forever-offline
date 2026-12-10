@@ -359,6 +359,16 @@ def public_card(card):
     return out
 
 
+ERA_CAP = 75
+
+
+def over_cap(card):
+    """(2026-12-09, Hurami: "remove the level 99s from the armory") A character above the era's level cap (a level 99
+    GM or test character) is never shown on the site: not in the list, search, Hall of Fame or its own page. Its
+    owner's phone still has it (/armory/api/me)."""
+    return int(card.get("mlvl", 0) or 0) > ERA_CAP or any(int(v or 0) > ERA_CAP for v in (card.get("jobs") or {}).values())
+
+
 # ---------------------------------------------------------------------------------------------------- storage
 class Armory:
     def __init__(self, folder):
@@ -670,14 +680,14 @@ class Armory:
     # ------------------------------------------------------------ the site
     def visible(self, name, token=None):
         rec = self.cards.get(str(name).lower())
-        if not rec or rec["vis"] == "hidden":
+        if not rec or rec["vis"] == "hidden" or over_cap(rec["card"]):
             return None
         if rec["vis"] == "link" and token != rec["token"]:
             return None
         return rec
 
     def public(self):
-        return [rec for rec in self.cards.values() if rec["vis"] == "public"]
+        return [rec for rec in self.cards.values() if rec["vis"] == "public" and not over_cap(rec["card"])]
 
 
 # ---------------------------------------------------------------------------------------------------- pages (2004)

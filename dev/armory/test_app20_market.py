@@ -167,5 +167,18 @@ class Armory(unittest.TestCase):
         self.assertEqual(again.me("owner-1")["market"]["at"], 7)
 
 
+class NoLevel99(unittest.TestCase):
+    """(2026-12-09, Hurami) characters above 75 stay off the site; the phone still has them."""
+    def test_hidden(self):
+        arm = A.Armory(tempfile.mkdtemp())
+        mk = lambda name, lvl, jobs: {"card": {"name": name, "mlvl": lvl, "jobs": jobs}, "owner": "o", "vis": "public", "token": "t", "synced": 1}
+        arm.cards = {"gm": mk("Gm", 99, {"WAR": 99}), "sneaky": mk("Sneaky", 75, {"WAR": 75, "BLM": 99}), "ok": mk("Ok", 75, {"WAR": 75})}
+        self.assertEqual([r["card"]["name"] for r in arm.public()], ["Ok"])
+        self.assertIsNone(arm.visible("Gm"))
+        self.assertIsNone(arm.visible("Sneaky"))
+        self.assertIsNotNone(arm.visible("Ok"))
+        self.assertEqual(len(arm.me("o")["cards"]), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
