@@ -295,6 +295,13 @@ do
     local cat = catalogFor('jmfs')
     check(cat ~= nil and cat.conds.ERASABLE ~= nil, 'the v12 catalog parses (ERASABLE)')
     check(M.f22_ready(), 'the editor sees the server can run the long form')
+    -- (0.4.30, 2026-12-10, DEV r96: "an entry of the list was cut or changed (RESISTS_TO:k)") the damage-type conditions
+    -- (kind k) come in the catalog of a 2026-12-10 map server, and the editor reads them
+    SquadHealerEngine, SquadSuggest1210Engine = function() return 1 end, function() return 1 end
+    local catK, whyK = catalogFor('jmfsoh')
+    check(catK ~= nil and catK.conds.WEAK_TO ~= nil and catK.conds.RESISTS_TO ~= nil and catK.conds.UNDER_TWO_HOUR ~= nil,
+        'the catalog with WEAK_TO:k / RESISTS_TO:k / UNDER_TWO_HOUR parses: ' .. tostring(whyK))
+    SquadHealerEngine, SquadSuggest1210Engine = nil, nil
 
     local row = { on = true, target = 'TARGET', cond = 'MB_AVAILABLE', cond2 = 'MPP_GTE', arg2 = '30', of2 = 'SELF',
                   cond3 = 'HPP_LT', arg3 = '80', of3 = 'ENEMY', kind = 'burstcap', name = '5', wake = true }
@@ -762,7 +769,7 @@ do
     local gs = readAll(LUA_DIR .. '/gambits_squad.lua')
     check(gs:find("text[i] = string.format('%d:%s', wsId, P.name(wsId))", 1, true) ~= nil, 'the wp answer carries id:NAME')
     local gl = readAll(ADDON_DIR .. '/Gambits.lua')
-    check(gl:find("addon.version = '0.4.29'", 1, true) ~= nil, 'Gambits 0.4.29')
+    check(gl:find("addon.version = '0.4.30'", 1, true) ~= nil, 'Gambits 0.4.30')
 end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -831,6 +831,10 @@ function M.count_problem(kind, arg)
         return string.match(tostring(arg or ''), '^[A-Z][A-Z0-9_]*$') == nil and 'needs an ecosystem' or nil
     elseif kind == 'i' then
         return M.IMMUNITY_LABEL[tostring(arg or '')] == nil and 'needs an immunity' or nil -- (2026-12-03)
+    elseif kind == 'k' then
+        local ok = false
+        for _, n in ipairs(M.DMG_TYPES) do ok = ok or n == arg end
+        return not ok and 'needs a damage type' or nil -- (0.4.30)
     elseif kind == 'p' then
         local cmp, n, status = M.pcount_parse(arg)
         local hp = status and tonumber(string.match(status, '^' .. M.PCOUNT_HP .. '(%d+)$'))
@@ -1080,8 +1084,8 @@ function M.check_draft(d, cat)
                 if why then
                     return string.format('rule %d: %s %s', i, M.cond_label(pair[1]), why)
                 end
-            elseif c and (c.kind == 'y' or c.kind == 'p' or c.kind == 'q' or c.kind == 'o' or c.kind == 'i') then
-                local why = M.count_problem(c.kind, pair[2]) -- (F1/F2, server version 11; 2026-12-03 i)
+            elseif c and (c.kind == 'y' or c.kind == 'p' or c.kind == 'q' or c.kind == 'o' or c.kind == 'i' or c.kind == 'k') then
+                local why = M.count_problem(c.kind, pair[2]) -- (F1/F2, server version 11; 2026-12-03 i; 0.4.30 k)
                 if why then
                     return string.format('rule %d: %s %s', i, M.cond_label(pair[1]), why)
                 end
@@ -1564,7 +1568,7 @@ M.CAT_KINDS  = { 't', 'c', 'f', 'j', 's' }
 M.CATM_KINDS = { 't', 'c', 'f', 'j', 's', 'u' } -- (version 4, one mate's catalog: u = allowed by job and level, not confirmed)
 local CAT_ENTRY = {
     t = '^[A-Z][A-Z_]*$',
-    c = '^[A-Z][A-Z0-9_]*:[nrejmypqoi][:%d]*$', -- (o: an ecosystem, catm "jmfso", 2026-11-29; i: an immunity, catm "jmfsoh", 2026-12-03;
+    c = '^[A-Z][A-Z0-9_]*:[nrejmypqoik][:%d]*$', -- (k: a damage type, WEAK_TO / RESISTS_TO, cap sugg1, 2026-12-10; o: an ecosystem, catm "jmfso", 2026-11-29; i: an immunity, catm "jmfsoh", 2026-12-03;
                                            --  j: a job ability argument, server version 5 when asked for with catm "j";
                                            --  m: a modifier and a number, MOD_LT, server version 6 with catm "jm";
                                            --  y / p / q: an enemy family, a party count, an enemy count, server version 11
@@ -4449,6 +4453,10 @@ M.SUBJECTS = {
                                                      { 'takes no magic damage (immune)', 'MAGIC_IMMUNE' },
                                                      { 'takes physical damage', 'PHYSICAL_TAKES', late = true },
                                                      { 'takes magic damage', 'MAGIC_TAKES', late = true } } },
+    -- (0.4.30, 2026-12-10, Discord arioch / Phenomffxi; server capability sugg1) a monster's weakness to a damage type (its
+    -- family's data), and the effect of a 2-hour ability: "Its enemy: is under a 2-hour -> Stun"
+    { key = 'WEAKNESS', label = 'Weakness', ops = { { 'is weak to', 'WEAK_TO' }, { 'resists', 'RESISTS_TO' } }, default = 'SLASHING' },
+    { key = 'TWOHOUR', label = '2-hour ability', ops = { { 'is under one (Chainspell, Mighty Strikes ...)', 'UNDER_TWO_HOUR' } } },
     -- (job expansion) the advanced conditions: offered only with "More conditions" ticked (a saved rule with one is
     -- always shown)
     -- (0.4.21, Gambits-only plan, server capability pet1) the mate's own pet: out or not, on the mate's enemy or not. Its HP
@@ -4550,7 +4558,19 @@ M.SUBJECT_HELP = {
         .. 'is never immune here.',
     DMGIMMUNE  = 'Whether a monster takes no physical (or no magic) damage at all, e.g. a Ghost against weapons. Pair it with '
         .. '"Its enemy" to switch to magic, or to stop nuking a monster that shrugs off spells.',
+    WEAKNESS   = 'Whether a monster takes more (weak to) or less (resists) of a damage type than normal: slashing, piercing, '
+        .. 'blunt, hand-to-hand, magic, or an element. From its family\'s data in the game: many plain families have none, '
+        .. 'then both are false. Use it with "Its enemy": "Its enemy: is weak to Blunt -> Brainshaker".',
+    TWOHOUR    = 'Whether the one the condition is about has the effect of a 2-hour ability on: Chainspell, Mighty Strikes, '
+        .. 'Hundred Fists, Manafont, Perfect Dodge, Invincible, Blood Weapon, Soul Voice, Eagle Eye Shot, Meikyo Shisui, '
+        .. 'Astral Flow, Spirit Surge, Azure Lore, Overdrive or Trance. "Its enemy: is under a 2-hour -> Stun" stuns a '
+        .. 'chainspelling monster each time Stun is ready. For one 2-hour only, use Status: has Chainspell.',
 }
+
+-- (0.4.30) the damage types of Weakness (server R.WEAKNESS_TYPES), as the picker shows them
+M.DMG_TYPES = { 'SLASHING', 'PIERCING', 'BLUNT', 'HAND_TO_HAND', 'MAGIC', 'FIRE', 'ICE', 'WIND', 'EARTH', 'THUNDER', 'WATER',
+                'LIGHT', 'DARK' }
+M.DMG_TYPE_LABEL = { HAND_TO_HAND = 'Hand-to-hand' }
 
 -- (0.4.13) the immunities a monster can have (xi.immunity), as the picker shows them
 M.IMMUNITIES = { 'SLOW', 'PARALYZE', 'BLIND', 'SILENCE', 'POISON', 'GRAVITY', 'BIND', 'STUN', 'LIGHT_SLEEP', 'DARK_SLEEP',
@@ -4643,7 +4663,14 @@ M.COND_LABELS = {
     NOT_IN_MELEE_REACH = { 'The enemy is out of my melee reach' },  -- (0.4.22)
     IN_MELEE_REACH     = { 'The enemy is within my melee reach' },
     MAGIC_TAKES        = { 'Takes magic damage' },
+    WEAK_TO            = { 'Weak to', 'dmgtype' },             -- (0.4.30)
+    RESISTS_TO         = { 'Resists', 'dmgtype' },
+    UNDER_TWO_HOUR          = { 'Under a 2-hour ability' },
 }
+
+function M.dmg_type_label(v)
+    return v and v ~= '' and (M.DMG_TYPE_LABEL[v] or M.pretty(v)) or '?'
+end
 
 local ROMAN = { I = true, II = true, III = true, IV = true, V = true, VI = true }
 
@@ -4684,7 +4711,7 @@ function M.cond_unit(id, cat)
     local c = cat and cat.conds and cat.conds[id or '']
     return c and (c.kind == 'e' and 'effect' or c.kind == 'j' and 'ja' or c.kind == 'm' and 'mod' or c.kind == 'r' and ''
         or c.kind == 'y' and 'family' or c.kind == 'p' and 'pcount' or c.kind == 'q' and 'ecount' or c.kind == 'o' and 'ecosys'
-        or c.kind == 'i' and 'immunity' or nil) or nil
+        or c.kind == 'i' and 'immunity' or c.kind == 'k' and 'dmgtype' or nil) or nil
 end
 
 -- "UTSUSEMI.2" -> "Utsusemi shadows below 2"
@@ -4713,6 +4740,8 @@ function M.cond_text(id, arg, cat)
         return M.count_text(id, arg) -- (F1/F2; 2026-11-29 ecosystem)
     elseif unit == 'immunity' then
         return label .. ' ' .. (M.IMMUNITY_LABEL[tostring(arg or '')] or (arg and M.pretty(arg)) or '?') -- (0.4.13)
+    elseif unit == 'dmgtype' then
+        return label .. ' ' .. M.dmg_type_label(arg) -- (0.4.30) "Weak to Blunt"
     elseif unit == nil then
         return label
     elseif unit == 'effect' and M.tier_song(arg) then
@@ -5581,9 +5610,9 @@ function M.set_condition(r, slot, cond, cat)
         r[ak] = string.format('%d', math.max(spec.lo, math.min(spec.hi, v)))
     elseif spec and spec.kind == 'm' then
         r[ak] = (sn and sn.subj.default) or 'UTSUSEMI.2' -- (job expansion) MOD_LT: "MODIFIER.number"
-    elseif spec and (spec.kind == 'y' or spec.kind == 'p' or spec.kind == 'q' or spec.kind == 'o' or spec.kind == 'i') then
-        -- (F1/F2) "GOBLIN", "AT_LEAST.2.ASLEEP", "AT_LEAST.3.0.10"; (0.4.13) "SLOW"
-        r[ak] = (sn and sn.subj.default) or ({ y = 'GOBLIN', p = 'AT_LEAST.2', q = 'AT_LEAST.3.0.10', o = 'UNDEAD', i = 'SLOW' })[spec.kind]
+    elseif spec and (spec.kind == 'y' or spec.kind == 'p' or spec.kind == 'q' or spec.kind == 'o' or spec.kind == 'i' or spec.kind == 'k') then
+        -- (F1/F2) "GOBLIN", "AT_LEAST.2.ASLEEP", "AT_LEAST.3.0.10"; (0.4.13) "SLOW"; (0.4.30) "SLASHING"
+        r[ak] = (sn and sn.subj.default) or ({ y = 'GOBLIN', p = 'AT_LEAST.2', q = 'AT_LEAST.3.0.10', o = 'UNDEAD', i = 'SLOW', k = 'SLASHING' })[spec.kind]
     else
         r[ak] = nil
     end
@@ -6183,6 +6212,17 @@ local function condition_editor(r, slot, cat, labelW)
         r[ak] = combo('##gsq-imm' .. slot, r[ak], names, function(v) return v and (M.IMMUNITY_LABEL[v] or M.pretty(v)) or '(choose)' end) or r[ak]
         tooltip('The effect the monster is (or is not) immune to. Use the subject Its enemy: "Its enemy: is not immune to '
             .. 'Slow -> Slow".')
+    elseif spec and spec.kind == 'k' then
+        -- (0.4.30, 2026-12-10, Discord arioch) WEAK_TO / RESISTS_TO: one damage type
+        local names = {}
+        for _, n in ipairs(M.DMG_TYPES) do names[#names + 1] = n end
+        local dmgW = math.max(s(130), text_w('Hand-to-hand') + s(34))
+        same_if_fits(dmgW, labelW)
+        width(dmgW)
+        r[ak] = combo('##gsq-dmg' .. slot, r[ak], names, function(v) return v and M.dmg_type_label(v) or '(choose)' end) or r[ak]
+        tooltip('The damage type: slashing (swords, axes ...), piercing (daggers, polearms, arrows), blunt (clubs, staves), '
+            .. 'hand-to-hand, magic, or an element. From the monster family\'s data; with none, both "weak to" and "resists" '
+            .. 'are false.')
     elseif spec and (spec.kind == 'p' or spec.kind == 'q') then
         -- (F2, server version 11) PARTY_COUNT / ENEMY_COUNT: comparison, number, and the filter
         local cmp, n, a, b
