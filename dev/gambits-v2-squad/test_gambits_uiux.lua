@@ -1574,5 +1574,144 @@ do
           'without noteco1: no Healer column, the rest as before: ' .. tostring(err2))
 end
 
+-- ================================================================= 0.4.28: the new blocks are really drawn
+section('0.4.28: Remove ailment tick boxes, Cure to fit, and the preferred weapon skills block draw and act')
+do
+    local function draw(caps, d, g)
+        g = g or fakeGui({ hover = true })
+        local m = setup(g, 1, d)
+        S.server.version, S.server.caps = 12, caps
+        return g, m
+    end
+    local caps = { live = true, smart1 = true, wspref1 = true, wsonly1 = true, wsset = true, ws1 = true, stock1 = true }
+    local d = { num = 3, job = 'RDM', name = 'Mage 28', flags = 'o', rules = {
+        rule('PARTY', 'ALWAYS', nil, nil, nil, 'cleanse', '31'), rule('PARTY', 'HPP_LT', '75', nil, nil, 'curefit', nil) } }
+
+    -- Remove ailment: the tick boxes and the quick choices
+    local g = draw(caps, d)
+    local ok, err = pcall(M.draw)
+    check(ok and balanced(g), 'a Remove ailment rule draws, balanced: ' .. tostring(err))
+    check(hasLabel(g, 'All##gsq-ail-all') and hasLabel(g, 'Dangerous##gsq-ail-danger') and hasLabel(g, 'Petrification##gsq-ail-1')
+        and hasLabel(g, 'Disease##gsq-ail-128') and not hasLabel(g, 'Other (Erase)##gsq-ail-256'),
+        'the quick choices and the eight tick boxes (0.4.29: Erase has its own action)')
+    check(d.rules[1].name == '31', 'drawing changes nothing: still the dangerous ones')
+    g.clicks['Poison##gsq-ail-64'] = true
+    ok, err = pcall(M.draw)
+    check(ok and d.rules[1].name == '95', 'ticking Poison adds its bit: ' .. tostring(d.rules[1].name) .. ' ' .. tostring(err))
+    g.clicks['Petrification##gsq-ail-1'] = true
+    ok = pcall(M.draw)
+    check(ok and d.rules[1].name == '94', 'unticking Petrification takes its bit away: ' .. tostring(d.rules[1].name))
+    g.clicks['All##gsq-ail-all'] = true
+    ok = pcall(M.draw)
+    check(ok and d.rules[1].name == '255', 'All ticks the eight: ' .. tostring(d.rules[1].name))
+    -- (0.4.29) a rule saved with "Other (Erase)" keeps its box, so it can be unticked
+    d.rules[1].name = '511'
+    g.labels, g.log = {}, {}
+    ok = pcall(M.draw)
+    check(ok and hasLabel(g, 'Other (Erase)##gsq-ail-256') and d.rules[1].name == '511', 'a saved "Other (Erase)" is still shown and kept')
+    -- (0.4.29) the Erase action: its own ticks, Dangerous to start with
+    local keep = d.rules[1]
+    d.rules[1] = rule('PARTY', 'ALWAYS', nil, nil, nil, 'cleanse', '31')
+    M.set_action(d.rules[1], 'erase')
+    check(d.rules[1].kind == 'erase' and d.rules[1].name == '63', 'a new Erase rule starts with the dangerous effects: ' .. tostring(d.rules[1].name))
+    S.server.caps = S.server.caps or {}
+    g.labels, g.log = {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g) and hasLabel(g, 'Slow##gsq-ail-1') and hasLabel(g, 'Anything else##gsq-ail-16384')
+        and not hasLabel(g, 'Petrification##gsq-ail-1'), 'an Erase rule draws its own tick boxes: ' .. tostring(err))
+    g.clicks['All##gsq-ail-all'] = true
+    ok = pcall(M.draw)
+    check(ok and d.rules[1].name == '32767', 'All ticks every erasable group: ' .. tostring(d.rules[1].name))
+    check(M.check_draft(d, S.cat) == nil, 'the Erase rule passes the editor\'s check: ' .. tostring(M.check_draft(d, S.cat)))
+    d.rules[1].name = '0'
+    check(tostring(M.check_draft(d, S.cat)):find('tick at least one effect for Erase', 1, true) ~= nil, 'no effect ticked is refused')
+    d.rules[1] = keep
+    g.clicks['Dangerous##gsq-ail-danger'] = true
+    ok = pcall(M.draw)
+    check(ok and d.rules[1].name == '31', 'Dangerous goes back to the five')
+    check(M.check_draft(d, S.cat) == nil, 'the set with both new actions passes the editor\'s own check: ' .. tostring(M.check_draft(d, S.cat)))
+    d.rules[1].name = '0'
+    check(tostring(M.check_draft(d, S.cat)):find('tick at least one ailment', 1, true) ~= nil, 'nothing ticked is refused before saving')
+    d.rules[1].name = '31'
+
+    -- Cure to fit: the second rule selected
+    S.sel = 2
+    g.labels, g.log = {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g) and not hasLabel(g, '##gsq-ail-'), 'a Cure to fit rule draws, with no name picker: ' .. tostring(err))
+    check(hasText(g, 'Cure to fit') or logHas(g, 'Cure to fit'), 'and is named in the rule list')
+
+    -- without the cap the two kinds are not offered for a new rule
+    local offered = {}
+    for _, kind in ipairs(M.NEW_KINDS) do
+        if M.CAP_KINDS[kind] == nil or M.cap(M.CAP_KINDS[kind]) then offered[kind] = true end
+    end
+    check(offered.curefit and offered.cleanse, 'with smart1 both are offered')
+    S.server.caps = { live = true }
+    check(not M.cap('smart1'), 'a server without smart1 does not offer them')
+    S.server.caps = caps
+
+    -- preferred weapon skills: the block in the open weapon skill section
+    local g2, mate = draw(caps, d)
+    S.wsOpen = true
+    S.ws = { slot = mate.slot, loading = false, list = { { id = 149, name = 'Tachi_Gekko', label = 'Tachi Gekko' },
+                                                         { id = 148, name = 'Tachi_Yukikaze', label = 'Tachi Yukikaze' },
+                                                         { id = 144, name = 'Tachi_Enpi', label = 'Tachi Enpi' } } }
+    S.wsNames = { [149] = 'Tachi Gekko', [148] = 'Tachi Yukikaze', [144] = 'Tachi Enpi' }
+    S.wp = { slot = mate.slot, data = { slot = mate.slot, job = mate.job, ids = { 149, 777 }, names = { [149] = 'TACHI_GEKKO', [777] = 'OLD_SKILL' },
+                                        out = true, engine = true, used = 1 } }
+    S.wx = { slot = mate.slot, data = { slot = mate.slot, job = mate.job, count = 0, out = true, engine = true, active = false, pieces = {} } }
+    sent = {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g2), 'the weapon skill section with the preferred list draws, balanced: ' .. tostring(err))
+    check(logHas(g2, 'header Weapon skills (preferred list, gear set): '), 'the section\'s title names both parts')
+    check(hasText(g2, 'Tachi Gekko') and hasText(g2, 'Old Skill  (cannot use it now)'), 'the listed ones, the unusable one marked')
+    check(hasLabel(g2, 'Down##gsq-wp-down1') and hasLabel(g2, 'Up##gsq-wp-up2') and hasLabel(g2, 'Remove##gsq-wp-del1')
+        and hasLabel(g2, 'Clear list##gsq-wp-clear') and not hasLabel(g2, 'Up##gsq-wp-up1'), 'Up / Down / Remove per row, Clear list')
+    check(logHas(g2, 'combo ##gsq-wp-add'), 'the Add list is offered (2 of 6 listed)')
+    check(hasText(g2, 'It can use 1 of them now.'), 'the status line: 1 of 2 usable')
+    local wps = 0
+    for _, line in ipairs(sent) do if line:find('wps', 1, true) then wps = wps + 1 end end
+    check(wps == 0, 'drawing sends no save')
+    g2.clicks['Up##gsq-wp-up2'] = true
+    sent = {}
+    ok, err = pcall(M.draw)
+    for _ = 1, 3 do clock = clock + 1.5; M.tick() end -- (a request goes out on the editor's next ticks)
+    local savedLine = nil
+    for _, line in ipairs(sent) do if line:find(' wps ', 1, true) then savedLine = line end end
+    check(ok and savedLine ~= nil and savedLine:find(' 777.149', 1, true) ~= nil, 'Up on row 2 saves the new order (777 first): ' .. tostring(savedLine) .. ' ' .. tostring(err))
+
+    -- the server's side of the list, through its request handler: an empty list, a refused one, then a stored one
+    local function lines(req) local out = {} for _, l in ipairs(run(req)) do out[#out + 1] = tostring(l) end return table.concat(out, ' / ') end
+    package.preload['modules/custom/lua/squad_ws_pref'] = function() return dofile(LUA_DIR .. '/squad_ws_pref.lua') end
+    local stored, oldGet, oldSet = {}, srv.getCharVar, srv.setCharVar -- (the stand-in player keeps nothing by itself)
+    srv.getCharVar = function(_, name) return stored[name] or 0 end
+    srv.setCharVar = function(_, name, value) stored[name] = value end
+    local got = lines('wpg 901 1')
+    check(got:find('GSQ|901|wp|1|', 1, true) ~= nil and got:find('|-|', 1, true) ~= nil and got:find('GSQ|901|end|1', 1, true) ~= nil,
+        'wpg answers one wp line and end|1 for a mate with no list: ' .. got)
+    check(lines('wps 902 1 abc'):find('GSQ|902|err|badreq', 1, true) ~= nil, 'wps refuses a list that is not ids joined by dots')
+    check(lines('wps 903 9 149'):find('GSQ|903|err|missing', 1, true) ~= nil, 'wps for an empty slot: no squad mate there')
+    xi.weaponskill = xi.weaponskill or {}
+    local hadGekko, hadYuki = xi.weaponskill.TACHI_GEKKO, xi.weaponskill.TACHI_YUKIKAZE
+    xi.weaponskill.TACHI_GEKKO, xi.weaponskill.TACHI_YUKIKAZE = xi.weaponskill.TACHI_GEKKO or 149, xi.weaponskill.TACHI_YUKIKAZE or 148
+    package.loaded['modules/custom/lua/squad_ws_pref'] = nil -- (its table of known weapon skills is read once)
+    local gekko, yuki = xi.weaponskill.TACHI_GEKKO, xi.weaponskill.TACHI_YUKIKAZE
+    got = lines(string.format('wps 904 1 %d.%d', gekko, yuki))
+    check(got:find(string.format('|%d:TACHI_GEKKO,%d:TACHI_YUKIKAZE|', gekko, yuki), 1, true) ~= nil and got:find('GSQ|904|end|1', 1, true) ~= nil,
+        'wps stores two and answers with them, in order, with their names: ' .. got)
+    got = lines('wps 905 1 -')
+    check(got:find('GSQ|905|wp|1|', 1, true) ~= nil and got:find('TACHI', 1, true) == nil, 'wps - clears the list: ' .. got)
+    xi.weaponskill.TACHI_GEKKO, xi.weaponskill.TACHI_YUKIKAZE = hadGekko, hadYuki
+    srv.getCharVar, srv.setCharVar = oldGet, oldSet
+
+    -- not for you or a bot, and not without the cap
+    S.server.caps = { live = true, wsonly1 = true, wsset = true }
+    local g3 = draw(S.server.caps, d)
+    S.wsOpen = true
+    ok, err = pcall(M.draw)
+    check(ok and logHas(g3, 'header Weapon skill gear set: ') and not hasText(g3, 'Preferred weapon skills'), 'without wspref1: the section is the gear set only, as before: ' .. tostring(err))
+    S.wsOpen = false
+end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

@@ -827,7 +827,8 @@ do
     local kinds = table.concat(M.NEW_KINDS, ',')
     -- (0.4.3) pact: Blood Pacts, only with the server's pact1 and for a Summoner mate
     -- (0.4.21, Gambits-only plan) ws (server cap ws1) and pet (cap pet1; Beastmaster, Dragoon, Puppetmaster)
-    check(kinds == 'family,spell,ja,ws,ranged,nuke,gaweak,enweak,burst,burstcap,pact,pet,item' and M.CAP_KINDS.ws == 'ws1' and M.CAP_KINDS.pet == 'pet1'
+    -- (0.4.28) curefit and cleanse (server cap smart1) come right after the spell kinds
+    check(kinds == 'family,spell,curefit,cleanse,erase,ja,ws,ranged,nuke,gaweak,enweak,burst,burstcap,pact,pet,item' and M.CAP_KINDS.ws == 'ws1' and M.CAP_KINDS.pet == 'pet1'
           and M.kind_job_ok('pet', 'BST') and M.kind_job_ok('pet', 'PUP') and not M.kind_job_ok('pet', 'WAR') and M.kind_job_ok('pact', 'SMN')
           and not M.kind_job_ok('pact', 'WHM') and M.KIND_HELP.ws and M.KIND_HELP.pet and M.CAP_KINDS.item == 'item1' and M.KIND_HELP.item and M.CAP_KINDS.gaweak == 'gaweak' and M.CAP_KINDS.enweak == 'healer1' and M.KIND_HELP.enweak and M.KIND_HELP.gaweak and M.LATE_KINDS.burstcap and M.KIND_HELP.burstcap and M.KIND_HELP.burst and M.KIND_HELP.nuke and M.KIND_HELP.ranged
           and M.CAP_KINDS.pact == 'pact1' and M.JOB_KINDS.pact == 'SMN' and M.KIND_HELP.pact,

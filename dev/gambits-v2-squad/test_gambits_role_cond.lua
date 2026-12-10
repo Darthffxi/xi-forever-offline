@@ -232,6 +232,8 @@ do
     check(subjKeys('TARGET', 'ENEMY_TARGET').ROLE, 'Party role is offered for "Its enemy\'s target"')
     check(subjKeys('TARGET', 'ENEMY_TARGET').STATUS, 'Status is offered for "Its enemy\'s target" (Jaymz: Copy Image)')
     check(not subjKeys('TARGET', 'ENEMY_TARGET').ENEMY, 'enemy-only subjects (readying a WS ...) are not')
+    -- (0.4.29, Discord TinyRhino) with no subject of its own an enemy-only subject is offered for any target
+    check(subjKeys('SELF', nil).ENEMY == (M.f22_ready() == true) and subjKeys('TARGET', nil).ENEMY, 'enemy-only subjects for Self: only when the server reads subjects')
     check(not subjKeys('TARGET', 'ENEMY_TARGET').PCOUNT, 'counts (subjectless) are not')
     check(subjKeys('SELF', nil, 'COR').ROLL, 'a Corsair Rule Set still offers Phantom Roll')
 
