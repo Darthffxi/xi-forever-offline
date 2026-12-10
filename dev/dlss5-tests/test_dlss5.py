@@ -1,0 +1,59 @@
+import os, sys, json, tempfile, unittest, zipfile, struct
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+import launcher_dlss5 as d
+
+def fake_dll(path, machine=0x8664):
+    b = bytearray(512); b[:2] = b"MZ"; b[0x3C:0x40] = struct.pack("<I", 0x80)
+    b[0x80:0x84] = b"PE\0\0"; b[0x84:0x86] = struct.pack("<H", machine)
+    open(path, "wb").write(bytes(b))
+
+class T(unittest.TestCase):
+    def test_cards(self):
+        self.assertEqual(d.card_class("NVIDIA GeForce RTX 5070 Ti"), "rtx50")
+        self.assertEqual(d.card_class("NVIDIA GeForce RTX 4060 Laptop GPU"), "rtx2040")
+        self.assertEqual(d.card_class("NVIDIA GeForce RTX 2080 SUPER"), "rtx2040")
+        self.assertEqual(d.card_class("NVIDIA RTX A4000"), "other_rtx")
+        self.assertEqual(d.card_class("NVIDIA GeForce GTX 1080"), "none")
+        self.assertEqual(d.card_class("AMD Radeon RX 7900 XTX"), "none")
+        self.assertEqual(d.best_class(["Intel(R) UHD Graphics", "NVIDIA GeForce RTX 3060 Laptop GPU"]), "rtx2040")
+        self.assertEqual(d.best_class([]), "none")
+        self.assertTrue(d.needs_modified("rtx2040")); self.assertFalse(d.needs_modified("rtx50"))
+    def test_dlls(self):
+        t = tempfile.mkdtemp()
+        a, b = os.path.join(t, "nvngx_dlss.dll"), os.path.join(t, "nvngx_dlssnr.dll")
+        fake_dll(a); fake_dll(b)
+        self.assertTrue(d.is_x64_dll(a))
+        p, n = d.check_dlls("none", a, b); self.assertTrue(p)
+        p, n = d.check_dlls("rtx2040", a, None); self.assertIn("Pick your nvngx_dlssnr.dll.", p)
+        p, n = d.check_dlls("rtx2040", b, a); self.assertTrue(any("not nvngx" in x for x in p))
+        fake_dll(b, 0x14C); p, n = d.check_dlls("rtx50", a, b); self.assertTrue(any("64-bit" in x for x in p))
+        fake_dll(b)
+        d.DLSSNR_ORIGINAL.add(d.sha256(b)); p, n = d.check_dlls("rtx2040", a, b)
+        self.assertTrue(any("NVIDIA's original" in x for x in p))
+        p, n = d.check_dlls("rtx50", a, b); self.assertFalse(p)
+        d.DLSSNR_ORIGINAL.discard(d.sha256(b)); d.DLSSNR_MODIFIED.add(d.sha256(b))
+        p, n = d.check_dlls("rtx2040", a, b); self.assertFalse(p); self.assertIn("right for your card", n[0])
+    def test_switch(self):
+        kit, boot = tempfile.mkdtemp(), tempfile.mkdtemp()
+        open(os.path.join(boot, "dlss5-feed.cfg"), "w").write("enabled=1\nmode=2\n")
+        d.save_state(kit, {"bootloader": boot, "enabled": True})
+        d.set_enabled(kit, False)
+        self.assertEqual(open(os.path.join(boot, "dlss5-feed.cfg")).read(), "enabled=0\nmode=2\n")
+        self.assertFalse(d.load_state(kit)["enabled"])
+        d.set_enabled(kit, True)
+        self.assertTrue(open(os.path.join(boot, "dlss5-feed.cfg")).read().startswith("enabled=1"))
+        self.assertFalse(d.set_enabled(tempfile.mkdtemp(), True))
+    def test_unpack(self):
+        t = tempfile.mkdtemp(); z = os.path.join(t, "x.zip")
+        with zipfile.ZipFile(z, "w") as f: f.writestr("evil/../x.txt", "x")
+        self.assertRaises(ValueError, d.unpack, z, t)
+        with zipfile.ZipFile(z, "w") as f:
+            for rel in d.KNOWN_GOOD: f.writestr("FFXI-DLSS5-Clarity-%s/%s" % (d.VERSION, rel), "not it")
+        self.assertRaises(ValueError, d.unpack, z, t)
+class G(unittest.TestCase):
+    def test_graphics(self):
+        ok = {"bg_w": 4096, "bg_h": 4096, "screen_w": 2560, "screen_h": 1440}
+        self.assertIsNone(d.graphics_problem(ok))
+        self.assertIn("square", d.graphics_problem(dict(ok, bg_h=2304)))
+        self.assertIn("same size", d.graphics_problem({"bg_w": 1920, "bg_h": 1920, "screen_w": 1920, "screen_h": 1920}))
+unittest.main()

@@ -72,7 +72,7 @@ LIST_HINT_SECOND = "Tick what you want loaded in the second window (dualbox). Ch
 # The page buttons along the bottom: (picture in assets\\ui, name, the pages it opens). A button for several pages opens the one you were last on
 # in it. A page that is in none of them gets a MORE button, so nothing is ever unreachable.
 NAV_BUTTONS = (("home", "HOME", ("Play",)), ("squad", "SQUADS", ("Squad",)), ("coop", "CO-OP", ("Co-op",)),
-               ("config", "CONFIG", ("Rates", "Graphics", "Shaders", "Controller")),
+               ("config", "CONFIG", ("Rates", "Graphics", "Shaders", "DLSS 5", "Controller")),
                ("addons", "ADDONS", ("Addons", "Plugins", "Other")), ("settings", "SETTINGS", ("Settings",)))
 PRESS_ANCHOR = 0.38      # press pictures are wider than the frame is tall: keep the part 38% of the way down (sky and skyline are above, people below)
 PRESS_NOTE = ""
@@ -2539,8 +2539,22 @@ class GfxModTab(tk.Frame):
         self.log.insert("end", "\n".join(lines))
         self.log.configure(state="disabled")
 
-    def run(self, action):
+    def dlss5_owns(self):
+        """(2026-12-10) While DLSS 5 (launcher_dlss5.py) is installed it owns dgVoodoo and ReShade: this page must not swap them."""
+        try:
+            import launcher_dlss5
+            owned = bool(launcher_dlss5.load_state(self.here))
+        except Exception:
+            owned = False
+        if owned:
+            messagebox.showinfo("DLSS 5 is installed", "DLSS 5 brought its own dgVoodoo and ReShade, so this page leaves them alone. "
+                                "To use your own again, press Remove on the DLSS 5 page first.")
+        return owned
+
+    def run(self, action, changes=True):
         self.read_fields()
+        if changes and self.dlss5_owns():
+            return
         try:
             notes = action()
         except PermissionError:
@@ -2583,7 +2597,7 @@ class GfxModTab(tk.Frame):
     def add_shaders(self):
         chosen = filedialog.askdirectory(title="Choose a folder of shaders (a reshade-shaders folder, or any folder with .fx files)", initialdir=os.path.expanduser("~"))
         if chosen:
-            self.run(lambda: core.gfx_add_shaders(self.state, os.path.normpath(chosen)) + ["Press 'Check shaders' to see if ReShade can find everything now."])
+            self.run(lambda: core.gfx_add_shaders(self.state, os.path.normpath(chosen)) + ["Press 'Check shaders' to see if ReShade can find everything now."], changes=False)
 
     def check_shaders(self):
         target = self.target_var.get().strip()
@@ -2616,7 +2630,7 @@ class GfxModTab(tk.Frame):
             if not added:
                 return ["ReShade already searches every shader folder that exists."]
             return ["Added to ReShade.ini: " + ", ".join(added), "Start the game (or press Reload in ReShade) to see the new effects."]
-        self.run(action)
+        self.run(action, changes=False)
 
     def open_cpl(self):
         cpl = os.path.join(self.target_var.get().strip(), "dgVoodooCpl.exe")
@@ -3966,6 +3980,18 @@ class App(tk.Tk):
         if IS_WINDOWS:
             self.gfx_tab = GfxModTab(tabs, HERE, self.cfg)
             tabs.add(self.gfx_tab, text="  Shaders  ")
+            # (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity: the player picks the card and the two NVIDIA files (launcher_dlss5.py)
+            try:
+                import launcher_dlss5
+                self.dlss5_tab = launcher_dlss5.build_tab(
+                    tabs, HERE,
+                    lambda: core.gfx_find_target(self.cfg.get("gfxmod_target", ""), self.cfg.get("ashita_dir", "")),
+                    lambda: self.graphics_tab.collect() if self.graphics_tab is not None else self.graphics,
+                    {"bg": BG, "panel": PANEL, "panel2": PANEL2, "fg": FG, "dim": DIM, "accent": ACCENT, "bad": RED},
+                    (UI_FONT, MONO_FONT))
+                tabs.add(self.dlss5_tab, text="  DLSS 5  ")
+            except Exception as e:      # never let it stop the launcher
+                print("DLSS 5 page not shown:", e)
 
         # Updates tab: new Phoenix versions
         self.updates_tab = UpdatesTab(tabs, self)
@@ -5273,6 +5299,15 @@ class App(tk.Tk):
             except Exception as e:
                 self.say(f"Could not check the Ashita script for Linux ({e}).")
             self.check()
+        elif self.ashita:                     # (2026-12-10, Volkaru) Windows: Ashita's Sandbox for the game we downloaded
+            try:
+                import launcher_game as lg
+                boot = os.path.join(self.ashita, "config", "boot", cfg.get("ashita_boot", core.DEFAULT_BOOT))
+                if os.path.exists(boot) and lg.windows_sandbox_wanted(HERE, cfg) and not core.polplugin_on(boot, "sandbox"):
+                    lg.set_windows_sandbox(boot, cfg)
+                    self.say("Turned on Ashita's Sandbox, so the game finds its own files and settings.")
+            except Exception as e:
+                self.say(f"Could not check Ashita's Sandbox ({e}).")
 
         visit, self.pending_visit = getattr(self, "pending_visit", None), None
         if visit is not None:                 # co-op: play in a friend's world; none of our own servers start
@@ -5578,6 +5613,12 @@ class App(tk.Tk):
                 save_config_value("linux_sandbox", True)
                 self.say("Linux: this game version needs Ashita's Sandbox to pass its own version check. It is "
                          "switched on now: press PLAY again.")
+            # (2026-12-10, Volkaru: Windows 11, the game closed six seconds in until he turned the Sandbox on by hand)
+            elif linux is None and core.game_gave_up(text) and not self.cfg.get("windows_sandbox"):
+                self.cfg["windows_sandbox"] = True
+                save_config_value("windows_sandbox", True)
+                self.say("The game stopped right after it loaded. That's usually Windows not finding the game's own "
+                         "settings, so Ashita's Sandbox is switched on now to answer for it: press PLAY again.")
         except Exception as e:
             self.say(f"Could not read the game loader's log ({e}).")
 

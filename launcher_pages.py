@@ -21,7 +21,7 @@ from launcher_widgets import LINE as LINE_COLOUR
 # the page buttons along the bottom: (picture in assets\ui, name, the pages it opens)
 NAV_BUTTONS = (("home", "HOME", ("Play",)), ("world", "WORLD", ("World",)), ("rules", "RULES", ("Rules",)),
                ("squad", "SQUADS", ("Squad",)),
-               ("options", "OPTIONS", ("Graphics", "Shaders", "Controller", "Addons", "Plugins", "Other", "Theme")),
+               ("options", "OPTIONS", ("Graphics", "Shaders", "DLSS 5", "Controller", "Addons", "Plugins", "Other", "Theme")),
                ("coop", "CO-OP", ("Co-op",)), ("system", "SYSTEM", ("Settings", "Patch notes", "Characters", "Era", "Logs", "About")))
 WINDOW = (1100, 810)            # one size for every page
 COOP_WINDOW = (1240, 900)       # ...but the CO-OP page

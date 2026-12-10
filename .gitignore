@@ -43,6 +43,8 @@
 !/launcher_gamepad.py
 !/launcher_theme.py
 !/launcher_hood.py
+# (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity (dlss5.json stays yours)
+!/launcher_dlss5.py
 !/launcher_hd.py
 !/launcher_hd_gui.py
 # Stinkshell, the online chat room (off by default; its relay is dev/stinkshell/stinkshell_relay.py)
