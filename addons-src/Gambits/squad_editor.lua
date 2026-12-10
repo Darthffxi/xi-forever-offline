@@ -9080,14 +9080,23 @@ local function ws_section(mate)
     if M.cap('wsonly1') then
         -- (0.4.28, server capability wspref1) the section also holds the mate's preferred weapon skills
         local hasPref = M.cap('wspref1')
-        if not (M.cap('wsset') or hasPref) or M.not_mate(mate) then
+        -- (0.4.30, Discord blitz: "Preferred List is not available for player gambits"; server capability wspref2) you and
+        -- the bots have the preferred list too; the gear set stays a squad mate's (they wear their own gear)
+        local notMate = M.not_mate(mate)
+        if notMate then
+            hasPref = hasPref and M.cap('wspref2')
+            if not hasPref then
+                return
+            end
+        elseif not (M.cap('wsset') or hasPref) then
             return
         end
 
         local gg = imgui()
         gg.Separator()
         local openSet = S.wsOpen == true
-        local title = (hasPref and 'Weapon skills (preferred list, gear set): ' or 'Weapon skill gear set: ') .. mate.name .. ' (' .. mate.job .. ')##gsq-ws-section'
+        local title = (notMate and 'Weapon skills (preferred list): ' or (hasPref and 'Weapon skills (preferred list, gear set): ' or 'Weapon skill gear set: '))
+            .. mate.name .. ' (' .. mate.job .. ')##gsq-ws-section'
         if gg.CollapsingHeader then
             if gg.SetNextItemOpen then
                 gg.SetNextItemOpen(openSet)
@@ -9098,7 +9107,8 @@ local function ws_section(mate)
             openSet = not openSet
         end
 
-        tooltip('The gear ' .. mate.name .. ' puts on right before a weapon skill, as ' .. mate.job .. '. When and which weapon skill '
+        tooltip((notMate and ('The weapon skills ' .. mate.name .. ' prefers as ' .. mate.job .. '. ')
+            or ('The gear ' .. mate.name .. ' puts on right before a weapon skill, as ' .. mate.job .. '. ')) .. 'When and which weapon skill '
             .. 'are rules of its Rule Set ("Weapon skill"). Click to ' .. (openSet and 'close' or 'open') .. ' this section.')
         if openSet ~= (S.wsOpen == true) then
             S.wsOpen = openSet
@@ -9110,6 +9120,8 @@ local function ws_section(mate)
         if openSet then
             M.wp_block(mate)
             M.wx_block(mate)
+        elseif notMate then
+            wrapped(M.theme.secondary, 'Open to choose which weapon skills ' .. mate.name .. ' prefers.')
         elseif hasPref then
             wrapped(M.theme.secondary, 'Open to choose which weapon skills ' .. mate.name .. ' prefers, and the gear it wears for a weapon skill.')
         else
@@ -9270,7 +9282,8 @@ function M.wp_summary(d)
 end
 
 function M.wp_block(mate)
-    if not M.cap('wspref1') or M.not_mate(mate) then
+    -- (0.4.30) you and the bots too, when the server narrows a character's list (capability wspref2)
+    if not M.cap('wspref1') or (M.not_mate(mate) and not M.cap('wspref2')) then
         return
     end
 
@@ -9339,7 +9352,21 @@ function M.wp_block(mate)
 
     if #d.ids < M.WP_MAX then
         if usable == nil then
-            note(d.out and 'Loading what it can use now...' or ('Call ' .. mate.name .. ' to add weapon skills: the list shows what it can use with the weapon it holds.'))
+            -- (0.4.30) you: your gambits must be on (!gambits on); a bot: its engine must run here
+            local how = (M.kind_of(mate) == 'me' and 'Turn your own gambits on (!gambits on) to add weapon skills')
+                or (M.kind_of(mate) == 'bot' and (mate.name .. ' must be here with its gambits on to add weapon skills'))
+                or ('Call ' .. mate.name .. ' to add weapon skills')
+            note(d.out and 'Loading what it can use now...' or (how .. ': the list shows what it can use with the weapon it holds.'))
+            -- (0.4.30, the owner: "I don't even know how to get this going") what the window knows is from when it last
+            -- asked: after !gambits on (or calling the mate) it has to ask again. A button right here, instead of the
+            -- Refresh at the top that nobody connects with this line.
+            if not d.out and not M.busy() then
+                if button('Check again##gsq-wp-check') then
+                    S.ws, S.wp = nil, nil
+                    M.load_mates()
+                end
+                tooltip('Asks the server again: use it after ' .. (M.kind_of(mate) == 'me' and 'turning your gambits on' or ('calling ' .. mate.name)) .. '.')
+            end
         else
             local listed, choices, labels = {}, { 0 }, { [0] = 'Add a weapon skill...' }
             for _, id in ipairs(d.ids) do listed[id] = true end

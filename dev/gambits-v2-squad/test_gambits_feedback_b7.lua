@@ -762,8 +762,8 @@ do
     check(d.ids[1] == 149 and #copy == 2, 'wp_copy gives a list of its own')
     local edsrc = readAll(ADDON_DIR .. '/squad_editor.lua')
     check(edsrc:find("{ 'wps', tostring(slot), #parts > 0 and table.concat(parts, '.') or '-' }", 1, true) ~= nil
-        and edsrc:find("if not M.cap('wspref1') or M.not_mate(mate) then", 1, true) ~= nil,
-        'the editor saves with wps and shows the block only with the wspref1 cap, for squad mates')
+        and edsrc:find("if not M.cap('wspref1') or (M.not_mate(mate) and not M.cap('wspref2')) then", 1, true) ~= nil,
+        'the editor saves with wps and shows the block with the wspref1 cap; for you and bots only with wspref2 (0.4.30)')
 
     -- the server side of the list: the request handlers
     local gs = readAll(LUA_DIR .. '/gambits_squad.lua')
