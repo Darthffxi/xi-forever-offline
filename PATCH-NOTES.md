@@ -2,11 +2,11 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.19 (next)
+## v0.4.19 · 9 December 2026
 
 ### New
 • XIFO app 2.0 (out with the next app update): five tabs (Home, Play, Market, Chat, Me), a "Since you were away" box with what changed for your characters, a Squad page, and every bag in one list under Market > My bags.
-• Buy and sell on the auction house from your phone (Market > Auction House): browse what's for sale, buy at your price, or put items from your bags up for sale. Orders go home at your next PLAY with the game's own rules and fees. Thanks Fishsticks.
+• Buy and sell on the auction house from your phone with app 2.0 (Market > Auction House): browse what's for sale, buy at your price, or put items from your bags up for sale. Orders go home at your next PLAY with the game's own rules and fees. Thanks Fishsticks.
 • Retail page EXP (RULES > Comforts, off by default): a finished Fields or Grounds of Valor page gives its full experience reward, as on retail, instead of about one monster's worth.
 • Every job can wear the Light Crossbow and the level-1 bolts (Bronze, Rusty and Crossbow Bolts), so anyone can shoot to pull.
 • A gift from Hurami: every character finds a Shell Scepter in the delivery box at the next log in.
