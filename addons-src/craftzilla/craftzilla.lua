@@ -26,7 +26,7 @@ assets\*.png come from the XIFO app's art/make_pixel_craft.py --addon.
 
 addon.name    = 'craftzilla';
 addon.author  = 'XI: Forever Offline';
-addon.version = '1.0';
+addon.version = '1.0.1';
 addon.desc    = 'Craftzilla: Biscuit crafts for you with the materials in your bags. Auto-craft, auto-rebuy, the real crafting odds.';
 addon.link    = 'https://xiforever.com';
 
@@ -1060,7 +1060,9 @@ ashita.events.register('packet_in', 'craftzilla_packet_in', function(e)
 end);
 
 ashita.events.register('text_in', 'craftzilla_text_in', function(e)
-    if e.blocked then return; end
+    -- (2026-12-09, Hasuko: "The game server has not answered" with XI:HQ) a chat add-on that draws its own chat window
+    -- blocks every line from the game's log before Craftzilla sees it, and Craftzilla skipped blocked lines, so it never
+    -- heard the server. A blocked line is read too now (blocking it again changes nothing).
     if onText(e.message or e.message_modified) then e.blocked = true; end     -- (the original line: other add-ons change the shown one)
 end);
 
