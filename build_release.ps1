@@ -15,10 +15,13 @@ if (-not (Test-Path (Join-Path $venv "Scripts\python.exe"))) {
 $py = Join-Path $venv "Scripts\python.exe"
 # Pinned to the versions the last release was built with (datadecay, 2026-11-18: a new upload of any of these can't
 # change a build without us choosing to). Raise a pin on purpose, test, then release.
+# (2026-12-09) pywebview .. typing_extensions: VanaSync 0.11.0's themed window (vanasync/shell_host.py, Edge WebView2)
 & $py -m pip install --disable-pip-version-check `
     "pyinstaller==6.22.3" "pyinstaller-hooks-contrib==2026.10" "altgraph==0.17.5" "pefile==2024.8.26" `
     "pywin32-ctypes==0.2.3" "packaging==26.3" "setuptools==84.2.1" `
-    "mariadb==1.1.15" "bcrypt==5.0.0" "pillow==13.0.0" "certifi==2026.10.23"
+    "mariadb==1.1.15" "bcrypt==5.0.0" "pillow==13.0.0" "certifi==2026.10.23" `
+    "pywebview==6.2.1" "pythonnet==3.0.5" "clr_loader==0.2.7.post0" "cffi==2.1.1" "pycparser==3.12" `
+    "bottle==0.13.5" "proxy_tools==0.1.0" "typing_extensions==4.16.0"
 if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
 
 # The kit's scripts run inside the exe but are not part of it, so PyInstaller cannot see what they import:
@@ -35,7 +38,8 @@ $hidden = @($std -split "`r?`n" | Where-Object { $_ }) + @("bcrypt", "certifi", 
 $opts = @("--noconfirm", "--onefile", "--windowed", "--name", "XI Forever Offline",
           "--icon", (Join-Path $PSScriptRoot "assets\ui\icon.ico"),
           "--distpath", $PSScriptRoot, "--workpath", (Join-Path $PSScriptRoot "build\pyinstaller"),
-          "--specpath", (Join-Path $PSScriptRoot "build\pyinstaller"), "--collect-all", "mariadb", "--collect-data", "certifi")
+          "--specpath", (Join-Path $PSScriptRoot "build\pyinstaller"), "--collect-all", "mariadb", "--collect-data", "certifi",
+          "--collect-all", "webview", "--collect-all", "pythonnet", "--collect-all", "clr_loader")
 foreach ($m in $hidden) { $opts += @("--hidden-import", $m) }
 # (2026-12-01) publisher, product and version in the exe's Properties > Details (antivirus programs trust anonymous exes less)
 . (Join-Path $PSScriptRoot "build_versioninfo.ps1")

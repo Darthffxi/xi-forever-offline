@@ -42,6 +42,17 @@ const zoneChoice = value => value === "native" || validId(value) ? value : "";
 const number = (value, fallback, min, max) => typeof value === "number" && Number.isFinite(value)
   ? Math.max(min, Math.min(max, value)) : fallback;
 
+function windowSizesOf(raw) {
+  const out = {};
+  if (raw && typeof raw === "object")
+    for (const look of ["musicbox", "crystal", "nox", "vsr"]) {
+      const v = raw[look];
+      if (Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && n > 0 && n < 20000))
+        out[look] = [Math.round(v[0]), Math.round(v[1])];
+    }
+  return out;
+}
+
 export function settings(raw = {}) {
   raw = raw && typeof raw === "object" ? raw : {};
   const album = Array.isArray(raw.album) ? raw.album.filter(validId).slice(0, 200) : [];
@@ -98,6 +109,8 @@ export function settings(raw = {}) {
     keys,
     // (0.4.0) the window follows what the player shows
     fitWindow: raw.fitWindow !== false,
+    // (0.11.0) the themed window's size, per look: { musicbox: [w, h], ... } (shell.js checks it again before use)
+    windowSizes: windowSizesOf(raw.windowSizes),
     // (0.6.0, J's Crystal Resonance handoff) the look: Music Box for fresh installs and for the old default blue
     // (Classic), once; a look chosen on purpose stays. skinVersion makes the migration run once and never again.
     theme: skinOf(raw), skinVersion: SKIN_MIGRATION,

@@ -6,6 +6,7 @@ import { SLOTS, KEYS, LISTEN, MOG_HOUSES, settings, CombatState, select, nextAlb
   releaseNoticeText } from "/core.js";
 import { Mixer } from "/audio.js";
 import { Leveller } from "/loudness.js";
+import { Shell } from "/shell.js";
 
 const VERSION = "0.9.0";
 const $ = id => document.getElementById(id);
@@ -134,8 +135,19 @@ try {
   if (before && !before.includes('"skinVersion"') && localStorage.getItem(storageKey + ".before-0.6.0") === null)
     localStorage.setItem(storageKey + ".before-0.6.0", before);
 } catch { /* nothing to keep */ }
+// (0.11.0) the Themed and the Standard window each keep their own browser storage: the host keeps a copy of the
+// settings too (prefs.json), and the newer of the two is used, so switching windows keeps everything
+const shell = new Shell();
+let sharedPrefs = null;
 try {
-  const stored = JSON.parse(localStorage.getItem(storageKey));
+  const response = await fetch("/api/prefs");
+  const copy = response.ok ? await response.json() : null;
+  let localAt = 0;
+  try { localAt = Number(localStorage.getItem(storageKey + ".savedAt")) || 0; } catch { /* none */ }
+  if (copy?.prefs && typeof copy.prefs === "object" && (copy.savedAt || 0) > localAt) sharedPrefs = copy.prefs;
+} catch { /* an older host: this window's own storage only */ }
+try {
+  const stored = sharedPrefs || JSON.parse(localStorage.getItem(storageKey));
   prefs = settings({ ...(liveLaunch && !stored ? { mode: "Resonance" } : {}),
     ...stored, slots: { ...defaults, ...stored?.slots } });
   // a slot added after the player was first used (fishing, venture, moghouse in 0.2.0): its bundled default
@@ -173,7 +185,19 @@ function notice(message, action = null) {
 }
 
 let saveFailed = false;
+var shareTimer = 0;   // var: save() can run before this line (a hoisted call at start)
+function share() {
+  // (0.11.0) the host's copy of the settings, a moment after the last change
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => {
+    const savedAt = Date.now();
+    try { localStorage.setItem(storageKey + ".savedAt", String(savedAt)); } catch { /* storage blocked */ }
+    fetch("/api/prefs", { method: "POST", headers: { "X-VanaSync": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ savedAt, prefs }) }).catch(() => {});
+  }, 600);
+}
 function save() {
+  share();
   try {
     localStorage.setItem(storageKey, JSON.stringify(prefs));
     saveFailed = false;
@@ -1351,6 +1375,12 @@ function place() {
     player.style.opacity = prefs.transparency;
     return [prefs.x, prefs.y];
   }
+  if (shell.themed) {
+    // (0.11.0) inside the music box: the object is the window, so the player just fills it (no moving, no scaling)
+    player.style.transform = "";
+    player.style.opacity = prefs.transparency;
+    return [0, 0];
+  }
   const available = Math.max(280, document.documentElement.clientWidth - 16);
   const scale = Math.min(prefs.scale, available / player.offsetWidth);
   const centered = (document.documentElement.clientWidth - player.offsetWidth) / 2;
@@ -1398,6 +1428,8 @@ function renderSettings() {
   renderSaved();
   // (0.4.0) look, window and the in-game icon
   document.documentElement.dataset.theme = prefs.theme;
+  shell.apply(prefs.theme, prefs.windowSizes);       // (0.11.0) the themed window only
+  renderWindowShape();
   document.documentElement.dataset.open = String(!prefs.collapsed);
   for (const button of document.querySelectorAll("[data-skin]")) {
     const on = button.dataset.skin === prefs.theme;
@@ -1643,6 +1675,7 @@ function renderMountPick() {
 const fit = { supported: null, at: -1e9, ours: null, userSized: false, frame: 0 };
 
 function fitting() {
+  if (shell.themed) return false;      // (0.11.0) the themed window has its own size per look
   return prefs.fitWindow && fit.supported !== false;
 }
 
@@ -2153,6 +2186,7 @@ for (const [id, key, low, high] of [["promo-songs", "promoSongs", 3, 20], ["prom
 }
 
 $("drag").onpointerdown = event => {
+  if (shell.themed) return;                          // (0.11.0) the themed window is moved by its lid and header
   if (prefs.locked || event.button !== 0 || event.target.closest("button")) return;
   if (fitting()) {
     // (0.4.0) the window follows the player, so dragging the header moves the window itself
@@ -2193,6 +2227,13 @@ $("drag").onpointerup = finishDrag;
 $("drag").onpointercancel = finishDrag;
 $("drag").onlostpointercapture = finishDrag;
 $("reset-position").onclick = () => {
+  if (shell.themed) {
+    // (0.11.0) the look's usual size, in the middle of the screen; its remembered size is forgotten
+    delete prefs.windowSizes[prefs.theme];
+    save();
+    shell.reset(prefs.theme);
+    return;
+  }
   prefs.x = prefs.y = 0;
   apply();
 };
@@ -2293,3 +2334,58 @@ refreshCatalog();
 claim();
 pollGame();
 reconcile();
+
+// ---------- (0.11.0, JØ's Theme-Shaped Window handoff) Window: Standard / Themed ----------
+var windowInfo;       // var: apply() renders this before the line runs
+function renderWindowShape() {
+  const box = $("window-shape");
+  if (!box) return;
+  const current = shell.themed ? "themed" : "standard";
+  $("reset-position").textContent = shell.themed ? "Reset size and position" : "Reset position";
+  for (const button of box.querySelectorAll("[data-shape]")) {
+    const on = button.dataset.shape === current;
+    button.setAttribute("aria-checked", String(on));
+    button.tabIndex = on ? 0 : -1;
+    button.disabled = button.dataset.shape === "themed" && !windowInfo?.themedAvailable && !shell.themed;
+  }
+  $("window-shape-note").textContent = shell.themed
+    ? "The player is a desktop object: drag it by its lid, resize it with the corner grip (or the arrow keys on it)."
+    : windowInfo?.themedAvailable ? "Themed opens the player shaped like its look (the Music Box first)."
+      : "Themed needs the XI: Forever Offline launcher on Windows with Microsoft Edge WebView2.";
+}
+async function switchWindow(shape) {
+  if ((shape === "themed") === shell.themed) return;
+  save();
+  clearTimeout(shareTimer);
+  const savedAt = Date.now();
+  try { localStorage.setItem(storageKey + ".savedAt", String(savedAt)); } catch { /* storage blocked */ }
+  await post("/api/prefs", { savedAt, prefs });
+  if (await post("/api/window", { shape, reopen: true }))
+    notice(shape === "themed" ? "Opening the themed window…" : "Opening the standard window…");
+  else
+    notice("The window could not be switched (the player's host did not answer).");
+}
+shell.onStandard = () => switchWindow("standard");
+shell.onSized = (look, size) => {
+  prefs.windowSizes = { ...prefs.windowSizes, [look]: size };
+  save();
+};
+for (const button of document.querySelectorAll("#window-shape [data-shape]")) {
+  button.onclick = () => switchWindow(button.dataset.shape);
+  button.onkeydown = event => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const order = [...document.querySelectorAll("#window-shape [data-shape]")].filter(b => !b.disabled);
+    const next = order[(order.indexOf(button) + step + order.length) % order.length];
+    next?.focus();
+  };
+}
+fetch("/api/window").then(r => r.ok ? r.json() : null).then(info => {
+  if (info) windowInfo = info;
+  renderWindowShape();
+}).catch(() => renderWindowShape());
+if (shell.themed) {
+  for (const id of ["drag"]) $(id).classList.add("pywebview-drag-region");
+  shell.ready.then(() => shell.apply(prefs.theme, prefs.windowSizes));
+}

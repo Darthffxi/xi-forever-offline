@@ -209,6 +209,13 @@
           <summary>Window and look</summary>
           <div class="panel grid">
             <p class="hint wide">The look: the four squares in the title bar. <button type="button" class="help" data-help="theme" aria-label="About the looks">?</button></p>
+            <!-- (0.11.0) the window itself: the usual one, or the see-through one shaped like the look -->
+            <div class="wide window-shape-row"><span id="window-shape-label">Window</span>
+              <div class="segments" id="window-shape" role="radiogroup" aria-labelledby="window-shape-label">
+                <button type="button" role="radio" data-shape="standard">Standard</button>
+                <button type="button" role="radio" data-shape="themed">Themed</button>
+              </div></div>
+            <p class="hint wide" id="window-shape-note"></p>
             <label class="check vsr-only"><input type="checkbox" id="vsr-labels"> VSR street labels (The Crates, On Air …)</label>
             <label class="check vsr-only"><input type="checkbox" id="vsr-splash"> VSR splash when Radio starts</label>
             <label class="check wide"><input type="checkbox" id="fit-window"> Window follows the player <button type="button" class="help" data-help="fitWindow" aria-label="About the window following the player">?</button></label>
@@ -267,7 +274,7 @@
           <button id="report" type="button">Export diagnostics</button>
         </div>
       </details>
-      <footer>VanaSync · 0.10.1 <span>Melodies of Forever · J-NULL &amp; NOX</span></footer>
+      <footer>VanaSync · 0.11.0 <span>Melodies of Forever · J-NULL &amp; NOX</span></footer>
     </div>
   </main>
   <div id="quick" hidden aria-label="Quick settings">

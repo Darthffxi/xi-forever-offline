@@ -19,6 +19,13 @@ Closing the window yourself never brings it back. The player's "Open the player 
 watch off. Only the window the launcher opened is ever closed. The plain-browser fallback (no Edge or Chrome) is not
 watched: a web page cannot be opened again by itself.
 
+(0.11.0, JØ's Theme-Shaped Window handoff) Settings > Window and look > Window: "Standard" (the usual app window, the
+default) or "Themed": a see-through, frameless window (vanasync/shell_host.py, pywebview on Microsoft Edge WebView2,
+packaged in the launcher) in which the page draws the player as an object (the Music Box first). The choice is
+<data>/window.json; switching asks the launcher to close one window and open the other (take_window "reopen"). When
+the themed window cannot start (WebView2 or pywebview missing, exit code 3, or it ends before its page loads), the
+standard window is opened instead for the rest of the session.
+
 Nothing goes online. Imported tracks and settings live in %LOCALAPPDATA%\\VanaSync (JØ's default).
 No tkinter here. Tests: dev/launcher-tests/test_vanasync.py.
 """
@@ -33,6 +40,22 @@ FOLDER = "vanasync"          # in the kit: JØ's VanaSync (server.py, app/, batt
 ADDON = "vanasync"           # the Ashita add-on (addons-src/vanasync)
 PORT, GAME_PORT = 8765, 8766
 URL = f"http://127.0.0.1:{PORT}/?live=1"
+
+
+def themed_host_available():
+    """(0.11.0) The themed window can be offered: Windows, and pywebview is in this launcher (or this Python)."""
+    if os.name != "nt":
+        return False
+    try:
+        return importlib.util.find_spec("webview") is not None
+    except Exception:
+        return False
+
+
+def themed_command(kit, data_dir, url):
+    """(0.11.0) The themed window: shell_host.py through the launcher exe (or this Python when run from source)."""
+    import launcher_core as core
+    return core.py_cmd(os.path.join(kit, FOLDER, "shell_host.py"), url, str(data_dir))
 
 
 def addon_on(ashita, boot_name):
@@ -105,7 +128,9 @@ def find_player_windows(user32=None):
         user32.GetWindowTextW(hwnd, title, length + 1)
         klass = ctypes.create_unicode_buffer(64)
         user32.GetClassNameW(hwnd, klass, 64)
-        if "VanaSync" in title.value and klass.value.startswith("Chrome_WidgetWin"):
+        # (0.11.0) the themed window is a WebView2 window inside a Windows Forms window, titled exactly "VanaSync"
+        if ("VanaSync" in title.value and klass.value.startswith("Chrome_WidgetWin")) or \
+                (title.value == "VanaSync" and klass.value.startswith("WindowsForms10.Window")):
             found.append(hwnd)
         return True
 
@@ -114,6 +139,19 @@ def find_player_windows(user32=None):
 
 
 SW_MINIMIZE, SW_RESTORE = 6, 9
+WM_CLOSE = 0x0010
+
+
+def close_player_windows(user32=None):
+    """(0.11.0) Asks every player window to close (as its own close button does). Used only when the player itself asked
+    to switch between the Themed and the Standard window. Returns how many were asked."""
+    user32 = user32 or _user32()
+    if user32 is None:
+        return 0
+    windows = find_player_windows(user32)
+    for hwnd in windows:
+        user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+    return len(windows)
 
 
 def show_or_hide(kind, user32=None):
@@ -157,8 +195,13 @@ class Player:
         self.last_watch = None
         self.grace_until = 0.0
         mod = load_server(kit)
+        self.kit = kit
         self.data = mod.DEFAULT_DATA
         self.server = mod.Server(PORT, self.data, bundled=True, game_port=GAME_PORT)
+        self.themed_failed = False   # (0.11.0) the themed window could not start: the standard one for this session
+        self.themed = False          # the window we opened is the themed one
+        if hasattr(self.server, "window"):
+            self.server.window.themed_available = themed_host_available()
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         if open_window:
@@ -178,6 +221,20 @@ class Player:
                 self.next_try, self.recovering = None, False
                 self.log("VanaSync: a player window is already open; it is used (no second one).")
                 return
+        if self.want_themed():
+            try:
+                os.makedirs(self.data, exist_ok=True)
+                url = URL + "&shell=themed" + ("&recover=1" if recover else "")
+                self.window = subprocess.Popen(themed_command(self.kit, self.data, url),
+                                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                self.launched_at = time.monotonic()
+                self.themed = True
+                self.log("VanaSync: the player opened in its themed window.")
+                return
+            except Exception as e:
+                self.themed_failed = True
+                self.log(f"VanaSync: the themed window could not start ({e}); opening the standard window.")
+        self.themed = False
         browser = find_edge()
         if browser:
             os.makedirs(self.data, exist_ok=True)
@@ -189,11 +246,21 @@ class Player:
             webbrowser.open(URL)
             self.log("VanaSync: player opened in your browser; click Enable audio once.")
 
+    def want_themed(self):
+        window = getattr(self.server, "window", None)
+        return (window is not None and not self.themed_failed and window.themed_available
+                and window.shape() == "themed")
+
     PAGE_FRESH = 75   # seconds: a browser tab that asked for the game's state this recently counts as still open
 
     def show(self, kind="open"):
         """(0.4.0) The in-game icon and /vanasync open: show or hide the window that is there (minimise / bring back in
         front: the music never stops), or open one when there is none. Never two players at once."""
+        if kind == "reopen":
+            # (0.11.0) Themed / Standard was switched in the player: close this window, open the other kind
+            self.themed_failed = False
+            self.reopen(switch=True)
+            return "shown"
         try:
             result = show_or_hide(kind)
         except Exception as e:
@@ -208,7 +275,7 @@ class Player:
         self.reopen()
         return "shown"
 
-    def reopen(self):
+    def reopen(self, switch=False):
         """/vanasync open in game (2026-11-26, Hexblood: "I could not find a way to open it back up while in game if I
         accidently closed the window"). Ends with one player window, in front: our own app window is closed first when
         it is still there (behind the game, minimised), so two players never play at once. In the plain-browser
@@ -218,16 +285,23 @@ class Player:
         self.gave_up = self.closed_by_user = self.quiet_off = False
         if self.window is not None:
             if self.window.poll() is None:
-                try:
-                    self.window.terminate()
-                    self.window.wait(timeout=3)
-                except Exception:
-                    pass
+                self.stop_process()
                 lease = getattr(self.server, "lease", None)
                 if lease is not None:
                     lease.reset()       # (0.7.0) its page had no time to let go: the new window may play at once
             self.window = None
             self.open_window(check=False)   # ours was just closed: it may still be listed for a moment
+            return
+        elif switch:
+            # (0.11.0) the window that plays is not one we started (a browser that was already open runs it): asked by
+            # the player itself to switch, so it is asked to close (WM_CLOSE, as its own close button would)
+            closed = close_player_windows()
+            if closed:
+                time.sleep(1.5)
+            lease = getattr(self.server, "lease", None)
+            if lease is not None:
+                lease.reset()
+            self.open_window(check=False)
             return
         elif find_edge() is None:
             age = self.server.game.page_age()
@@ -259,6 +333,15 @@ class Player:
             game.notify("recovered")
             self.log("VanaSync: the player window is back.")
         code = self.window.poll()
+        if code is not None and self.themed and (
+                code == 3 or (self.launched_at is not None and not game.page_since(self.launched_at))):
+            # (0.11.0) the themed window could not start (no WebView2 / pywebview, or it ended before its page loaded):
+            # the standard window instead, for this session; the player's setting stays as chosen
+            self.themed_failed = True
+            self.window = None
+            self.log(f"VanaSync: the themed window could not start (code {code}); opening the standard window.")
+            self.open_window(check=False)
+            return
         if code is not None:
             if game.closed_on_purpose():
                 self.closed_by_user = True
@@ -313,16 +396,30 @@ class Player:
         self.next_try = now + self.BACKOFF[min(len(self.fails), len(self.BACKOFF)) - 1]
         self.recovering = True
 
-    def end_window(self):
-        if self.window is not None and self.window.poll() is None:
+    def stop_process(self):
+        """Ends our window. (0.11.0) The themed window runs through the one-file launcher exe, which is two processes
+        (a starter and the real one): the whole tree is ended, as the launcher does for its other helpers."""
+        if self.window is None or self.window.poll() is not None:
+            return
+        if self.themed:
             try:
-                self.window.terminate()
+                import launcher_core as core
+                core.kill_tree(self.window)
                 self.window.wait(timeout=3)
+                return
             except Exception:
-                try:
-                    self.window.kill()
-                except Exception:
-                    pass
+                pass
+        try:
+            self.window.terminate()
+            self.window.wait(timeout=3)
+        except Exception:
+            try:
+                self.window.kill()
+            except Exception:
+                pass
+
+    def end_window(self):
+        self.stop_process()
         self.window = None
 
     def close(self):
@@ -333,10 +430,13 @@ class Player:
         except Exception:
             pass
         if self.window is not None and self.window.poll() is None:
-            try:
-                self.window.terminate()
-            except Exception:
-                pass
+            if self.themed:
+                self.stop_process()
+            else:
+                try:
+                    self.window.terminate()
+                except Exception:
+                    pass
         self.window = None
 
 

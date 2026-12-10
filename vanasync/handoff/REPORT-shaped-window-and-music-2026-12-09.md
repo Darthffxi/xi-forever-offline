@@ -40,29 +40,59 @@ no volume at all.
 
 Undo: copy `launcher_theme.py.before-wavvolume` back over `launcher_theme.py`.
 
-## 2. Theme-shaped player window: feasibility (nothing built yet)
+## 2. Theme-shaped player window: VanaSync 0.11.0 (built, Music Box first)
 
-**What the player is today:** VanaSync's window is an Edge/Chrome `--app=` window (`launcher_vanasync.window_command`,
-440x720). The browser draws its own title bar and frame, the page cannot be transparent to the desktop, and
-`-webkit-app-region: drag` (frameless dragging) is not available to a plain `--app` window. So **a real music-box /
-crystal / sketchbook / DJ-deck silhouette with click-through around it is not possible in the current framework by
-CSS alone.**
+**Feasibility (from the code):** the player was an Edge/Chrome `--app` window: always an opaque rectangle with the
+browser's own frame, so no silhouette is possible there. Hurami chose a real see-through window. Hurami's PC test
+(`dev/vanasync-shell-test/see_through_test.py`, pywebview 6.2.1 on WebView2): the round box floated on the desktop and
+drag, clicks and Close worked ("seems to be working great"). Whether clicks in the transparent corners reach the
+desktop was not answered separately: NOT TESTED.
 
-**Options:**
-1. **Clip the existing window (smallest real shape).** The launcher already finds the player window by its handle
-   (`find_player_windows`, user32). Windows can clip any top-level window to a shape with `SetWindowRgn`; clicks outside
-   the shape then go to what is behind it. The page would draw the object and tell the launcher its outline (a
-   polygon) through the local host; the launcher applies the region and re-applies it after a resize. Limits: Windows
-   only; region edges are hard (no soft alpha edges); the browser's own resize border and title bar are clipped away,
-   so dragging, resizing, minimize and close must be our own controls calling the host, which moves the window with
-   `SetWindowPos`. The Standard setting simply removes the region. No rewrite, no new dependency; the player and
-   audio stay untouched, so playback can't be interrupted by a shape change.
-2. **A real transparent window** (soft edges, per-pixel alpha): needs a different host (WebView2 in a small
-   native/pywebview window, or Electron). That is a framework change and a bigger download; JØ's handoff says to
-   report this before doing it.
-3. **Themed frame inside the normal window** (no rewrite, all platforms): the object drawn edge to edge inside the
-   ordinary window, with the existing title bar. Cheapest, but not the "desktop object" JØ is after.
+**What was built (no rewrite: the same page, the same audio):**
+- `vanasync/shell_host.py`: a frameless, transparent pywebview window (Edge WebView2) titled "VanaSync" that loads the
+  player with `?shell=themed`. Gives the page `minimize`, `close`, `resize`, `center`, `keep_on_screen`, `geometry`.
+  Remembers where it was (`<data>/shell-window.json`), checked against the screens now present. Same autoplay and
+  background switches as the standard window. Exit code 3 when pywebview / WebView2 is missing.
+- `app/shell.js`: builds the object around `#player` (the element is moved, never copied): the Music Box (open lid =
+  drag area, brass plate, Minimize / Standard window / Close, walnut box with brass corners, crank, feet) and a
+  rounded panel for Crystal, NOX and VSR until each gets its own silhouette. Resize grip (drag, or arrow keys). Size per
+  look with minimums (Music Box 440 x 600, VSR 440 x 560, others 380 x 560) clamped to the screen.
+- Settings > Window and look > **Window: Standard / Themed** (radio buttons, keyboard), separate from the look. Themed is
+  greyed out where the launcher has no WebView2 host. Standard is the default.
+- **Settings shared between the windows:** each window kind has its own browser storage, so the host keeps
+  `prefs.json` (newer `savedAt` wins). Switching keeps look, mode, playlists and playlist position.
+- Launcher (`launcher_vanasync.py`): opens the themed host when the setting is Themed, ends it as a process tree (one-file
+  exe), finds it for the in-game icon (WindowsForms class, title "VanaSync"), switches on the page's request
+  (`take_window` "reopen"; a window started by an already-open browser is asked to close with WM_CLOSE), and falls back
+  to the standard window for the session when the themed one can't start.
+- `build_release.ps1`: pywebview 6.2.1, pythonnet 3.0.5, clr_loader 0.2.7.post0 (+ deps) pinned and collected into the
+  launcher exe. Linux and macOS: Themed is not offered.
+- No animation added (not needed for the shape), so no animation toggle.
 
-**Recommendation:** option 1, starting with the Music Box as the handoff asks: a Themed / Standard setting (Standard
-by default), size remembered per theme, a reset-size button, keyboard-reachable controls. Linux and macOS keep the
-Standard window. Waiting for Hurami's (and JØ's) go-ahead before building.
+**Playback continuity:** the audio lives in the page, so Themed <-> Standard opens a new page. Look, mode, playlists and
+the playlist position carry over (shared settings); Game Sync picks the game's music again from the game's state.
+Radio starts paused after a switch, as it does after any restart. Changing the look inside the themed window never
+reloads anything (only the shape and size change).
+
+| Check | Result |
+|---|---|
+| Page in a transparent viewport (headless Chrome): only the object is drawn | PASS |
+| Minimum / typical / large sizes: controls reachable, inside scrolls, no clipping | PASS (440x600 min, 460x740, 620x900) |
+| Look switch to VSR: panel silhouette, its own size asked for | PASS |
+| Tab order: Minimize, Standard window, Close, looks, the player | PASS |
+| Accessible names on every window control and the grip | PASS |
+| Grip by keyboard calls resize; sizes clamped to the minimum and the screen | PASS |
+| Standard window button: settings saved to the host, switch asked once | PASS |
+| Size checks, shared settings, switch endpoint, where the window opens, fallback (unit tests) | PASS (node 4, python 10) |
+| Existing tests | PASS (node 84, python 80; launcher test file: the same 2 old add-on snapshot failures as before) |
+| Real WebView2 window: drag, resize, minimize/restore, close, reopen | NOT TESTED |
+| Clicks through the transparent corners | NOT TESTED |
+| Display scaling 125-200 % | NOT TESTED |
+| Screen reader | NOT TESTED |
+| Unplugged monitor / off-screen recovery | NOT TESTED (logic unit-tested) |
+| Switching while playing, OBS capture, resource use vs the standard window | NOT TESTED |
+
+**Undo:** set Window back to Standard (or delete `%LOCALAPPDATA%\VanaSync\window.json`). Code: every changed file has a
+`.before-vanasync0110` copy (server.py, app/app.js, app/core.js, app/index.html, app/style.css, package.json,
+CHANGELOG.md, launcher_vanasync.py, build_release.ps1); new files: app/shell.js, shell_host.py, tests/shell0110.test.js,
+tests/test_shell0110.py.

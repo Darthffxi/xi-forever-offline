@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.11.0 · The themed window: the Music Box on your desktop (2026-12-09)
+
+JØ's Theme-Shaped Window handoff.
+
+- **Settings > Window and look > Window: Standard or Themed.** Standard is the usual window (the default). Themed opens
+  the player in a see-through, frameless window (Microsoft Edge WebView2, packaged in the launcher, Windows only) where
+  the player is drawn as an object: the Music Box, with its lid open, brass corners, a crank and feet, and nothing
+  around it but your desktop. The other three looks use a rounded panel in their own colours for now.
+- **Its own window controls.** Drag it by the lid or the player's header; Minimize, Standard window and Close sit on the
+  lid; the brass grip in the bottom-right corner resizes it (or focus the grip and use the arrow keys). Every one of
+  them is a real button with a name, reachable with Tab.
+- **Size per look,** remembered and checked against a minimum (the controls stay usable) and the screen. "Reset size and
+  position" puts the look's usual size back in the middle of the screen. Where the window was is kept too, and a
+  window whose monitor is gone comes back to the main screen.
+- **Settings shared between the two windows.** Each kind of window keeps its own browser storage, so the host now keeps
+  a copy of the settings and playlists (prefs.json in the VanaSync data folder); the newer copy wins. Switching
+  windows keeps your look, mode, playlists and playlist position.
+- **When the themed window can't start** (no WebView2, or the launcher was built without it), the standard window opens
+  instead for that session; the setting stays as you chose it.
+- Not changed: playback, Game Sync, Radio, the battle sets, the add-on (0.7.1). No animations were added.
+
 ## 0.10.1 · Game Sync holds and the launcher's WAV songs (2026-12-08)
 
 J's Post-Patch Diagnostics and Game Sync Verification handoffs.

@@ -39,7 +39,8 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/core.js": ("core.js", "text/javascript; charset=utf-8"),
           "/audio.js": ("audio.js", "text/javascript; charset=utf-8"),
           "/loudness.js": ("loudness.js", "text/javascript; charset=utf-8"),   # (0.6.0) loudness levelling
-          "/style.css": ("style.css", "text/css; charset=utf-8")}
+          "/style.css": ("style.css", "text/css; charset=utf-8"),
+          "/shell.js": ("shell.js", "text/javascript; charset=utf-8")}   # (0.11.0) the themed window
 ID = re.compile(r"[a-f0-9]{32}")
 MAX_IMPORT = 128 * 1024 * 1024
 META = "meta.json"          # (2026-11-27) beside an imported track: its tags and the player's corrections
@@ -939,6 +940,12 @@ class GameBridge:
         elif len(self.commands) < 16:
             self.commands.append(name)
 
+    def ask_window(self, kind):
+        """(0.11.0) The page asks whoever hosts the window: "reopen" = close this window and open the other kind
+        (Themed / Standard was switched). Not quietened like the icon's clicks: it is asked once, on purpose."""
+        with self.lock:
+            self.window_asked = kind
+
     def take_window(self):
         """(0.4.0) "toggle" or "open" once after the icon asked for the player window; None otherwise."""
         with self.lock:
@@ -1042,12 +1049,62 @@ class GameBridge:
             self.sock.close()
 
 
+class WindowPrefs:
+    """(0.11.0, JØ's Theme-Shaped Window handoff) Two things every player window shares, whichever program draws it:
+    - window.json: {"shape": "standard" | "themed"}. The launcher reads it when it opens the window: "themed" opens the
+      see-through window shaped like the look (music box...), "standard" the usual app window (the default).
+    - prefs.json: a copy of the player's settings and playlists. Each kind of window keeps its own browser storage, so
+      without this a switch between them would start with empty settings. The newer copy wins (savedAt)."""
+    SHAPES = ("standard", "themed")
+    PREFS_LIMIT = 2 * 1024 * 1024
+
+    def __init__(self, data):
+        self.data = Path(data)
+        self.lock = threading.Lock()
+        self.themed_available = False      # set by the launcher when it has a see-through window to offer
+
+    def _read(self, name):
+        try:
+            value = json.loads((self.data / name).read_text(encoding="utf-8"))
+            return value if isinstance(value, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def shape(self):
+        shape = self._read("window.json").get("shape")
+        return shape if shape in self.SHAPES else "standard"
+
+    def set_shape(self, shape):
+        if shape not in self.SHAPES:
+            raise ValueError("bad shape")
+        with self.lock:
+            self.data.mkdir(parents=True, exist_ok=True)
+            write_atomic(self.data / "window.json", json.dumps({"shape": shape}) + "\n")
+
+    def prefs(self):
+        return self._read("prefs.json")
+
+    def set_prefs(self, raw):
+        if not isinstance(raw, dict) or not isinstance(raw.get("prefs"), dict):
+            raise ValueError("bad prefs")
+        saved = raw.get("savedAt")
+        if not isinstance(saved, (int, float)) or isinstance(saved, bool):
+            raise ValueError("bad savedAt")
+        with self.lock:
+            if (self.prefs().get("savedAt") or 0) > saved:
+                return False                    # an older copy (a window that was closing) does not win
+            self.data.mkdir(parents=True, exist_ok=True)
+            write_atomic(self.data / "prefs.json", json.dumps({"savedAt": saved, "prefs": raw["prefs"]}))
+            return True
+
+
 class Server(ThreadingHTTPServer):
     def __init__(self, port, data, bundled=True, game_port=0):
         self.catalog = Catalog(data)
         self.releases = Releases(data)      # (0.8.0) when each album song first became playable here
         self.game = GameBridge(game_port)
         self.lease = Lease()                      # (0.7.0) one player page makes sound at a time
+        self.window = WindowPrefs(data)           # (0.11.0) Themed / Standard window, settings shared between them
         self.now_playing = Path(data) / NOW_PLAYING
         super().__init__(("127.0.0.1", port), Handler)
         self.origin = f"http://127.0.0.1:{self.server_port}"
@@ -1133,6 +1190,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, self.server.catalog.list())
         if path == "/api/launcher":
             return self.reply(200, self.server.launcher.status())
+        if path == "/api/window":
+            return self.reply(200, {"shape": self.server.window.shape(),
+                                    "themedAvailable": self.server.window.themed_available})
+        if path == "/api/prefs":
+            return self.reply(200, self.server.window.prefs())
         if path == "/api/game":
             self.server.game.seen_page()
             # (0.7.0) the in-game icon's requests go to the page that plays, never to a silent one
@@ -1228,6 +1290,21 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, {"ok": False, "mine": False})   # a silent page has no say
                 self.server.game.set_owner(body.get("own") is True, body.get("battle") is True)
                 return self.reply(200, {"ok": True})
+            if self.path in ("/api/window", "/api/prefs"):
+                # (0.11.0) the window's shape (and asking the launcher to open the other kind), the shared settings
+                size = int(self.headers.get("Content-Length", "") or 0)
+                if size > (WindowPrefs.PREFS_LIMIT if self.path == "/api/prefs" else 1024):
+                    return self.reply(413, {"error": "Too large"})
+                body = json.loads(self.rfile.read(size) or b"{}")
+                if not isinstance(body, dict):
+                    raise ValueError("bad body")
+                if self.path == "/api/prefs":
+                    return self.reply(200, {"ok": self.server.window.set_prefs(body)})
+                if "shape" in body:
+                    self.server.window.set_shape(body.get("shape"))
+                if body.get("reopen") is True:
+                    self.server.game.ask_window("reopen")
+                return self.reply(200, {"ok": True, "shape": self.server.window.shape()})
             if self.path == "/api/launcher/refresh":
                 # (0.5.0) the manual "Check the launcher's songs" in the Music library
                 return self.reply(200, {**self.server.launcher.sync(force=True), **self.server.launcher.status()})

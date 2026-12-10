@@ -512,3 +512,88 @@ header { position: relative; }
 .album-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .album-bar .album-progress { flex-basis: 100%; }   /* (0.10.0) progress on its own line, Play and Shuffle together */
 ol.upcoming li { opacity: .6; }
+
+/* ---------- (0.11.0, JØ's Theme-Shaped Window handoff) the themed window: the player as an object on the desktop ----------
+   Only with ?shell=themed (the see-through window the launcher opens when Window is "Themed"). Everything outside the
+   drawn object is transparent, so the desktop shows through. The Music Box: an open lid (drag area and the window's own
+   buttons), the walnut box with brass corners holding the player, a crank and two feet. The other looks: a rounded
+   panel in their own colours, until each gets its own silhouette. */
+html.shell-themed, html.shell-themed body { background: transparent !important; }
+html.shell-themed body { padding: 0; height: 100vh; overflow: hidden; }
+#shell {
+  position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);   /* the box never grows past the window: its inside scrolls instead */
+  padding: 6px 30px 0 8px;            /* room on the right for the crank */
+}
+#shell .shell-lid {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  height: 58px; margin: 0 14px -2px; padding: 0 26px 0 34px; cursor: move; user-select: none;
+  background:
+    repeating-linear-gradient(94deg, #0000 0 8px, #ffffff08 8px 10px, #0000 10px 21px),
+    linear-gradient(180deg, #7a4d2b, #4f2f19);
+  border: 2px solid var(--brass, #c79a4b); border-bottom-width: 1px;
+  clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);   /* the lid stands open, a little narrower at the top */
+  border-radius: 6px 6px 0 0;
+}
+#shell .shell-plate {
+  padding: 4px 16px; border-radius: 4px; font: 600 15px Georgia, serif; letter-spacing: .08em;
+  color: #2c1c0e; background: linear-gradient(180deg, #f0d48e, #c79a4b); box-shadow: inset 0 0 0 1px #7a5622;
+}
+#shell .shell-buttons { display: flex; gap: 6px; flex: none; }
+#shell .shell-buttons button {
+  width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; font: 18px/1 system-ui, sans-serif;
+  color: #2c1c0e; background: radial-gradient(circle at 35% 30%, #f6dc9c, #b8863c); border: 1px solid #7a5622;
+}
+#shell .shell-buttons button:hover { filter: brightness(1.12); }
+#shell button:focus-visible { outline: 3px solid #8fd3f4; outline-offset: 2px; }
+#shell .shell-body {
+  position: relative; min-height: 0; padding: 14px;
+  background:
+    repeating-linear-gradient(97deg, #0000 0 7px, #ffffff07 7px 9px, #0000 9px 19px),
+    linear-gradient(180deg, #5a3820, #3b2314 38%, #2a180c);
+  border: 2px solid var(--brass, #c79a4b); border-radius: 12px;
+  box-shadow: 0 0 0 4px #1a0f07, 0 0 0 5px #7a5622, 0 14px 30px #000a, inset 0 1px 0 #ffffff22;
+}
+#shell .shell-inner {
+  height: 100%; overflow-y: auto; overflow-x: hidden; border-radius: 10px;
+  scrollbar-width: thin; scrollbar-color: #c79a4b #2a180c;
+}
+#shell .shell-inner #player { width: 100%; margin: 0; transform: none !important; box-shadow: none; }
+#shell .shell-corner { position: absolute; width: 22px; height: 22px; pointer-events: none;
+  background: linear-gradient(135deg, #f0d48e, #b8863c 60%, #0000 61%); }
+#shell .shell-corner.tl { left: -3px; top: -3px; border-top-left-radius: 10px; }
+#shell .shell-corner.tr { right: -3px; top: -3px; transform: scaleX(-1); border-top-left-radius: 10px; }
+#shell .shell-corner.bl { left: -3px; bottom: -3px; transform: scaleY(-1); border-top-left-radius: 10px; }
+#shell .shell-corner.br { right: -3px; bottom: -3px; transform: scale(-1); border-top-left-radius: 10px; }
+#shell .shell-crank { position: absolute; right: 4px; top: 46%; width: 26px; height: 60px; pointer-events: none; }
+#shell .shell-crank::before { content: ""; position: absolute; left: 0; top: 26px; width: 18px; height: 8px;
+  background: linear-gradient(180deg, #f0d48e, #8a6428); border-radius: 0 4px 4px 0; }
+#shell .shell-crank i { position: absolute; left: 12px; top: 0; width: 8px; height: 34px; border-radius: 4px;
+  background: linear-gradient(90deg, #f0d48e, #8a6428); }
+#shell .shell-crank i::after { content: ""; position: absolute; left: -4px; top: -10px; width: 16px; height: 16px;
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff0c2, #b8863c); }
+#shell .shell-feet { display: flex; justify-content: space-between; padding: 5px 34px 0; height: 20px; }
+#shell .shell-feet i { width: 34px; height: 10px; border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, #c79a4b, #6d4a1c); }
+#shell .shell-grip {
+  position: absolute; right: 2px; bottom: 2px; width: 28px; height: 28px; min-height: 28px; padding: 0;
+  border: 0; border-radius: 0 0 10px 0; cursor: nwse-resize; background:
+    repeating-linear-gradient(135deg, #0000 0 4px, #f0d48e 4px 6px) bottom right / 18px 18px no-repeat;
+}
+/* the other looks for now: a rounded panel in their own colours (no lid shape, crank, feet or brass corners) */
+html[data-shell-look="panel"] #shell { padding: 6px 8px 8px; }
+html[data-shell-look="panel"] #shell .shell-lid { clip-path: none; margin: 0 0 -2px; border-radius: 14px 14px 0 0;
+  background: var(--panel-top, #101b31); border-color: var(--line); height: 48px; }
+html[data-shell-look="panel"] #shell .shell-plate { background: none; box-shadow: none; color: var(--gold); }
+html[data-shell-look="panel"] #shell .shell-body { background: #101b31cc; border-color: var(--line);
+  border-radius: 0 0 14px 14px; box-shadow: 0 14px 30px #000a; }
+html[data-shell-look="panel"] #shell .shell-crank, html[data-shell-look="panel"] #shell .shell-feet,
+html[data-shell-look="panel"] #shell .shell-corner { display: none; }
+@media (forced-colors: active) {
+  #shell .shell-lid, #shell .shell-body { border: 2px solid CanvasText; }
+}
+.window-shape-row { display: flex; align-items: center; gap: 10px; }
+.window-shape-row .segments { flex: 1; }
+/* settings that only move or size the player inside the standard window: not shown in the themed one */
+html.shell-themed label:has(#fit-window), html.shell-themed #fit-note, html.shell-themed label:has(#scale),
+html.shell-themed label:has(#locked) { display: none !important; }
