@@ -500,6 +500,69 @@ class Operator(World):
         self.assertEqual([(i["kind"], i["name"]) for i in info["issues"]], [("foreign", "Sibling")])
         self.assertIn("FOREIGN - Sibling", trove.report(info))
 
+    def delete_sibling_and_lock(self):
+        """Krellion's world (2026-12-09): Sibling used the trove, was deleted on the launcher's CHARACTERS page (renamed
+        _<charid>, accid 0, its char_vars and '[WH]gen' gone, its record kept), and the server of before F1b locked the
+        whole account for it at the next /trove."""
+        import launcher_charcards as cc
+        conn = self.db()
+        name = KIT.root_rows("SELECT charname FROM chars WHERE charid = ?", (CHAR2,), database=WORLD)[0][0]
+        login = KIT.root_rows("SELECT login FROM accounts WHERE id = ?", (ACC,), database=WORLD)[0][0]
+        self.assertEqual(cc.delete_character(conn, CHAR2, [login]), name)
+        self.assertEqual(KIT.root_rows("SELECT COUNT(*) FROM warehouse_char WHERE charid = ?", (CHAR2,), database=WORLD)[0][0], "1")
+        self.lock("restored", f"character {CHAR2} has no [WH]gen but the trove expects 5")
+        return name
+
+    def test_f1b_a_deleted_character_does_not_keep_the_operator_from_unlocking(self):
+        self.delete_sibling_and_lock()
+        self.assertEqual(trove.inspect(trove.cli_runner(self.cfg), ACC, self.kit)["issues"], [])
+        self.assertTrue(trove.verified_unlock(self.cfg, ACC, "tester", kit=self.kit, running=False))
+        self.assertEqual(self.lock_state(), "")
+
+    def test_f1c_play_lifts_a_lock_that_only_a_deleted_character_caused(self):
+        name = self.delete_sibling_and_lock()
+        items = KIT.checksums()["warehouse_item"], KIT.checksums()["char_inventory"]
+        lines = []
+        out = trove.start_gate(self.cfg, self.kit, {"xitrove": True}, log=lines.append, running=False)
+        self.assertEqual((out["start"], out["xitrove_ok"]), (True, True))
+        self.assertEqual(self.lock_state(), "")
+        self.assertTrue(any("deleted since" in line and "open again" in line for line in lines), lines)
+        self.assertFalse(any("is locked" in line for line in lines), lines)
+        self.assertEqual((KIT.checksums()["warehouse_item"], KIT.checksums()["char_inventory"]), items)       # no item was touched
+        audit = KIT.root_rows("SELECT accid, action, operator, detail FROM warehouse_admin", database=WORLD)
+        self.assertEqual((audit[0][0], audit[0][1], audit[0][2]), (str(ACC), "unlock", trove.DELETED_LOCK_OPERATOR))
+        self.assertIn(f"character {CHAR2} (_{CHAR2}), deleted since", audit[0][3])         # (the delete renamed it; was {name})
+        self.assertTrue(name)
+
+    def test_f1c_any_other_lock_stays_for_the_operator(self):
+        conn = self.db()
+        # a lock that names a living character (still on its account): stays, even if its token matches again
+        self.lock("restored", f"character {CHAR} has no [WH]gen but the trove expects 5")
+        lines = []
+        trove.start_gate(self.cfg, self.kit, {"xitrove": True}, log=lines.append, running=False)
+        self.assertEqual(self.lock_state(), "restored")
+        self.assertTrue(any("is locked" in line for line in lines), lines)
+        # a deleted character named, but another character of the account does not match: the fence fails, stays
+        self.delete_sibling_and_lock()
+        token = tt.token_of(conn, CHAR)
+        ct.run(conn, "UPDATE char_vars SET value = ? WHERE charid = ? AND varname = '[WH]gen'", (token % 2000000000 + 1, CHAR))
+        conn.commit()
+        lines = []
+        trove.start_gate(self.cfg, self.kit, {"xitrove": True}, log=lines.append, running=False)
+        self.assertEqual(self.lock_state(), "restored")
+        self.assertTrue(any("stays locked" in line for line in lines), lines)
+        # an owner lock, and the servers running: stays
+        ct.run(conn, "UPDATE char_vars SET value = ? WHERE charid = ? AND varname = '[WH]gen'", (token, CHAR))
+        conn.commit()
+        trove.start_gate(self.cfg, self.kit, {"xitrove": True}, log=lines.append, running=True)
+        self.assertEqual(self.lock_state(), "restored")
+        self.lock("owner", f"character {CHAR2} has no [WH]gen but the trove expects 5")
+        trove.start_gate(self.cfg, self.kit, {"xitrove": True}, log=lines.append, running=False)
+        self.assertEqual(self.lock_state(), "owner")
+        has_admin = KIT.root_rows("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = 'warehouse_admin'",
+                                  (WORLD,), database=WORLD)[0][0] == "1"
+        self.assertFalse(has_admin and KIT.root_rows("SELECT id FROM warehouse_admin", database=WORLD), "an unlock was written")
+
     def test_the_command_line(self):
         with open(os.path.join(self.kit, "config.json"), "w", encoding="utf-8") as handle:
             json.dump(self.cfg, handle)

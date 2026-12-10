@@ -735,12 +735,14 @@ def gate_before_database(cfg, kit=None):
     return out
 
 
-def start_gate(cfg, kit=None, rates=None, log=print, run=subprocess.run):
+def start_gate(cfg, kit=None, rates=None, log=print, run=subprocess.run, running=None):
     """What the launcher asks right after the database is up and before anything else touches it at PLAY.
     Returns {'start': bool, 'xitrove_ok': bool, 'message': text or None}.
       start False       gate_before_database says so (it is asked again here; PLAY asks it first, before the database)
       xitrove_ok True   the switch is on and the preflight passed: apply_rates may write XITROVE_ENABLED = true
-    Any failure to check leaves XITrove off; a failure to read never stops PLAY."""
+    Any failure to check leaves XITrove off; a failure to read never stops PLAY.
+    (2026-12-09, F1c) A trove locked only because of a character deleted since is unlocked here (lift_deleted_locks);
+    running (tests): whether the game servers run, else they are looked for."""
     kit = kit or KIT_DIR
     out = dict(gate_before_database(cfg, kit), xitrove_ok=False)
     if not out["start"]:
@@ -754,6 +756,9 @@ def start_gate(cfg, kit=None, rates=None, log=print, run=subprocess.run):
         return out
     for reason in check["reasons"]:
         log("XITrove: " + reason)
+    if check["start"] and check["locked"]:
+        lifted = lift_deleted_locks(cfg, check["locked"], kit, log=log, run=run, running=running)
+        check["locked"] = [(accid, state) for accid, state in check["locked"] if accid not in lifted]
     for accid, state in check["locked"]:
         log(f"XITrove: the trove of account {accid} is locked ({state}); its items stay where they are. "
             "Run: python launcher_trove.py inspect " + str(accid))
@@ -764,6 +769,52 @@ def start_gate(cfg, kit=None, rates=None, log=print, run=subprocess.run):
     out["xitrove_ok"] = bool(check["enable"])
     log("XITrove: on for this session." if out["xitrove_ok"] else "XITrove: off for this session.")
     return out
+
+
+DELETED_LOCK_OPERATOR = "launcher (deleted character)"
+_LOCK_CHARACTER = re.compile(r"^character (\d+) has ")
+
+
+def deleted_lock_character(q, accid):
+    """(2026-12-09, F1c) The character a 'restored' lock of this account names, when that character has since been
+    deleted (chars.accid = 0) and this trove holds its record; else None. Before the server left deleted characters out
+    of its fence (checkFence, F1b), a character deleted in the launcher locked its account's trove for good: the
+    launcher's delete removes '[WH]gen' and keeps the record. Reads only."""
+    row = q("SELECT lock_state, lock_detail FROM warehouse_account WHERE accid = ?", (int(accid),))
+    if not row or row[0][0] != "restored":
+        return None
+    hit = _LOCK_CHARACTER.match(str(row[0][1] or ""))
+    if not hit:
+        return None
+    charid = int(hit.group(1))
+    found = q("SELECT c.charname FROM chars c JOIN warehouse_char wc ON wc.charid = c.charid AND wc.accid = ? "
+              "AND wc.char_created <=> c.timecreated WHERE c.charid = ? AND c.accid = 0", (int(accid), charid))
+    return {"charid": charid, "name": found[0][0]} if found else None
+
+
+def lift_deleted_locks(cfg, locked, kit=None, log=print, run=subprocess.run, running=None):
+    """(2026-12-09, F1c; Discord: "Your trove is closed" after a character was deleted) At PLAY, before the game servers
+    start: a trove locked ONLY because of a character deleted since is unlocked - through verified_unlock, so the whole
+    fence must hold for the account at that moment, in the same transaction, and the audit record is written
+    (operator DELETED_LOCK_OPERATOR). Any other lock stays for the operator. locked = [(accid, state)] (preflight).
+    Returns the set of accounts unlocked. A failure here never stops PLAY; the lock then stays."""
+    lifted = set()
+    for accid, state in locked:
+        if state != "restored":
+            continue
+        try:
+            gone = deleted_lock_character(cli_runner(cfg, run=run), accid)
+            if gone is None:
+                continue
+            verified_unlock(cfg, accid, DELETED_LOCK_OPERATOR, kit, run=run, running=running,
+                            why=f"the lock named character {gone['charid']} ({gone['name']}), deleted since")
+            lifted.add(accid)
+            log(f"XITrove: the trove of account {accid} was locked because of a character deleted since; it is open again.")
+        except TroveRefusal as e:
+            log(f"XITrove: the trove of account {accid} stays locked ({e}).")
+        except Exception as e:
+            log(f"XITrove: the lock of account {accid} could not be checked ({str(e)[:120] or type(e).__name__}); it stays.")
+    return lifted
 
 
 ADDON_NAME = "XITrove"
@@ -3105,11 +3156,12 @@ def report(info):
     return "\n".join(lines)
 
 
-def verified_unlock(cfg, accid, operator, kit=None, run=subprocess.run, running=None):
+def verified_unlock(cfg, accid, operator, kit=None, run=subprocess.run, running=None, why=None):
     """Clears the lock of ONE account - only if, at that moment and in the same transaction, the server's own fence
     holds for the whole account and the account is the one the trove is bound to. Nothing about items is decided or
     changed, and no token is touched: if the data is still inconsistent the lock stays. Writes the audit record in the
-    same transaction. Returns True when the lock was cleared; raises TroveRefusal with the reason when not."""
+    same transaction. Returns True when the lock was cleared; raises TroveRefusal with the reason when not.
+    why (optional): added to the audit record's detail (lift_deleted_locks says which deleted character it was)."""
     kit = kit or KIT_DIR
     require_no_restore(kit)
     is_running = servers_running() if running is None else bool(running() if callable(running) else running)
@@ -3130,7 +3182,7 @@ def verified_unlock(cfg, accid, operator, kit=None, run=subprocess.run, running=
             "; ".join(f"{i['name']} carries {i['var']}, the trove expects {i['token']}" for i in before["issues"][:4])
             or "the account is not the one this trove is bound to") + ".")
     guests = "AND c.accid NOT IN (SELECT accid FROM coop_guest) " if has_table(q, "coop_guest") else ""
-    detail = f"verified unlock of '{before['account']['lock']}' ({before['account']['lock_detail']})"
+    detail = f"verified unlock of '{before['account']['lock']}' ({before['account']['lock_detail']})" + (f"; {why}" if why else "")
     script = (
         ADMIN_DDL + ";\n"
         "START TRANSACTION;\n"
@@ -3139,7 +3191,9 @@ def verified_unlock(cfg, accid, operator, kit=None, run=subprocess.run, running=
             "UPDATE warehouse_account wa JOIN accounts a ON a.id = wa.accid AND a.login = wa.owner_login AND a.timecreate <=> wa.owner_created "
             "SET wa.lock_state = '', wa.lock_detail = '', wa.locked_at = NULL "
             "WHERE wa.accid = ? AND wa.lock_state <> '' "
+            # (2026-12-09) a deleted character (accid 0) is left out, as in fence_issues and the server's checkFence
             "AND NOT EXISTS (SELECT 1 FROM warehouse_char wc JOIN chars c ON c.charid = wc.charid AND c.timecreated <=> wc.char_created "
+            "  AND c.accid <> 0 "
             "  LEFT JOIN char_vars cv ON cv.charid = wc.charid AND cv.varname = '[WH]gen' "
             "  WHERE wc.accid = ? AND (cv.charid IS NULL OR cv.value < 0 OR cv.value <> wc.gen)) "
             "AND NOT EXISTS (SELECT 1 FROM chars c JOIN char_vars cv ON cv.charid = c.charid AND cv.varname = '[WH]gen' "

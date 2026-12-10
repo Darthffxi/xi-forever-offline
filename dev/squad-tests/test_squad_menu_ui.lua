@@ -522,6 +522,20 @@ do
     check(W.said('/say !squad gearlist 1 5', from) == 1, 'Reload asks again')
     for k = 1, 5 do W.line(string.format('squadpanel:gl|1|5|%d|%d|haste_belt', 13000 + k, 70 - k)) end
     W.line('squadpanel:gle|1|5|5'); W.frame()
+    -- (1.67, 2026-12-09, the owner: "the list doubles when I equip something") a second answer for the same list - an
+    -- equip that asked again while the first still came in - lists every piece once
+    for k = 1, 5 do W.line(string.format('squadpanel:gl|1|5|%d|%d|haste_belt', 13000 + k, 70 - k)) end
+    W.line('squadpanel:gle|1|5|5'); W.frame(); W.frame()
+    local listed = 0
+    for _, b in ipairs(W.offered) do if has(b, '##gpi1_') then listed = listed + 1 end end   -- (the rows are Selectables)
+    check(listed == 5, 'a second answer for the same list does not double it (' .. listed .. ' shown)')
+    W.click('##slot1_4'); W.line('squadpanel:gle|1|4|0'); W.frame()
+    W.click('##slot1_5'); W.frame()
+    for k = 1, 5 do W.line(string.format('squadpanel:gl|1|5|%d|%d|haste_belt', 13000 + k, 70 - k)) end   -- (late lines into a kept list)
+    W.frame(); W.frame()
+    listed = 0
+    for _, b in ipairs(W.offered) do if has(b, '##gpi1_') then listed = listed + 1 end end   -- (the rows are Selectables)
+    check(listed == 5, 'late lines into a list taken from the kept ones do not double it (' .. listed .. ' shown)')
     W.inputs['##sm_gearfilter'] = '13004'; W.frame(); W.frame()
     local shown = 0
     for _, b in ipairs(W.buttons) do if has(b, '##gpi1_') then shown = shown + 1 end end
