@@ -509,6 +509,8 @@ class Armory:
         if not holder or holder == owner:
             return False
         rec = self.cards.get(key) or {}
+        if rec.get("memorial"):
+            return True              # (2026-12-10, Hurami: "we want them forever") a fallen character's name stays its own
         idle = (now or time.time()) - (rec.get("synced") or 0)
         return idle < self.NAME_IDLE_DAYS * 86400
 
@@ -517,6 +519,9 @@ class Armory:
         results = {}
         cards = body.get("cards") if isinstance(body.get("cards"), list) else []
         vis = body.get("visibility") if isinstance(body.get("visibility"), dict) else {}
+        # (2026-12-10, Hasuko: Satsuki fell off the memorial and the launcher) the launcher sends the cards of its fallen
+        # Silver / permadeath characters that the game has since deleted, named here: they go (back) on the memorial
+        memo = {str(n).lower() for n in (body.get("memorial") or [])[:40]} if isinstance(body.get("memorial"), list) else set()
         with self.lock:
             if self.release_requested():
                 self.save()
@@ -536,9 +541,11 @@ class Armory:
                 rec = {"card": card, "owner": owner, "vis": v if v in VIS else "public",
                        "token": old.get("token") or secrets.token_urlsafe(9), "synced": int(time.time()),
                        "first": old.get("first") or int(time.time())}
+                if (key in memo or old.get("memorial")) and (card.get("hardcore") or {}).get("dead"):
+                    rec["memorial"] = True                  # (it stays on the memorial when it is sent again)
                 self.cards[key] = rec
                 self.save_card(rec)
-                results[card["name"]] = "ok"
+                results[card["name"]] = "kept on the memorial" if rec.get("memorial") else "ok"
             mk = clean_market(body.get("market"))
             if mk:
                 self.markets[owner] = mk
@@ -562,7 +569,7 @@ class Armory:
         links = {}
         for name, res in results.items():
             rec = self.cards.get(name.lower())
-            if res == "ok" and rec:
+            if res in ("ok", "kept on the memorial") and rec:
                 links[name] = "/c/" + quote(rec["card"]["name"]) + ("?k=" + rec["token"] if rec["vis"] == "link" else "")
         # (2026-11-25, the user: the armory still showed deleted characters) every card this launcher owns, so it can
         # ask for the ones whose character is gone from its world to be taken down

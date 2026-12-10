@@ -342,6 +342,37 @@ def home_characters(conn):
         conn.rollback()
 
 
+def fallen_characters(conn):
+    """(2026-12-10, Hasuko: Satsuki fell off the memorial and out of the launcher; Hurami: "we want them forever") [(charid,
+    name)] of this world's fallen Silver characters (and Randomized ones made with permadeath) that the game has since
+    deleted (launcher_hardcore.expire_fallen takes them off the account but keeps them in the database). Their cards go
+    to the armory as memorial cards, so they stay on the Silver memorial and in the launcher. Never stops a sync: [] on
+    any problem."""
+    try:
+        cur = conn.cursor()
+    except Exception:
+        return []
+    try:
+        has_original = "original_accid" in _columns(cur, "chars")
+        sql = ("SELECT c.charid, c.charname FROM chars c JOIN char_vars m ON m.charid = c.charid AND m.varname = '[HC]Mode' "
+               "AND m.value IN (3, 4) JOIN char_vars d ON d.charid = c.charid AND d.varname = '[HC]Dead' AND d.value > 0 "
+               "LEFT JOIN char_vars p ON p.charid = c.charid AND p.varname = '[HC]Perma' "
+               "WHERE c.accid = 0 AND (m.value = 3 OR p.value = 1)")
+        args = ()
+        if has_original:
+            sql += " AND c.original_accid > 0 AND c.original_accid < ?"
+            args = (BOT_ACCOUNT_BASE,)
+        return [(int(r[0]), str(r[1])) for r in _all(cur, sql + " ORDER BY c.charname", args)]
+    except Exception:
+        return []
+    finally:
+        try:
+            cur.close()
+            conn.rollback()
+        except Exception:
+            pass
+
+
 def existing_names(conn):
     """The lower-case names of every player character this world still has: its own, those away visiting and visitors
     (a deleted character has account 0). Bots are left out. Used to take deleted characters off the armory."""
@@ -627,17 +658,21 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
     try:
         chars = [c for c in home_characters(conn) if names is None or c[1] in names]
         still_here = existing_names(conn) if names is None else None
+        fallen = fallen_characters(conn) if names is None and not for_phone else []
+        if still_here is not None:
+            still_here |= {name.lower() for _cid, name in fallen}     # (memorial cards are never taken down)
         world = cfg.get("world_name") or ""
         rates = fishing_rates(kit)
         tm_rates = fishing_rates(kit, "main.TM_GIL_RATE")
         craft = craft_world(kit)
         trove = _trove_on(kit)
         cards = []
-        for charid, name in chars:
+        for charid, name in chars + fallen:
             try:
                 cards.append(build_card(conn, charid, world, rates, tm_rates, craft, trove))
             except Exception as e:                    # one odd character never stops the others
                 log(f"{name}: not synced ({e})")
+        memorial = [name for _cid, name in fallen]
         # (2026-12-09, app 2.0) the world's auction house for the app's Market tab (with what the phone's orders did)
         market = None
         try:
@@ -667,7 +702,9 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
     out = {"results": {}, "links": {}}
     yours = None
     for part in sync_parts(cards):
-        got = call(data, "/armory/api/sync", {"cards": part, "visibility": {c["name"]: vis[c["name"]] for c in part if c["name"] in vis}})
+        names_here = {c["name"] for c in part}
+        got = call(data, "/armory/api/sync", {"cards": part, "visibility": {c["name"]: vis[c["name"]] for c in part if c["name"] in vis},
+                                              "memorial": [n for n in memorial if n in names_here]})
         if got.get("error"):
             raise RuntimeError(got["error"])
         out["results"].update(got.get("results") or {})
@@ -689,7 +726,8 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
     if for_phone:
         return results                       # (quietly: the phone's cards, not the pages; deleted characters wait for a full sync)
     for name, res in results.items():
-        log(f"{name}: " + ("on your character page" if res == "ok" else res))
+        log(f"{name}: " + ("on your character page" if res == "ok" else
+                           "on the Silver memorial, for good" if res == "kept on the memorial" else res))
     # (2026-11-25, the user: deleted characters stayed on the armory) a full sync takes down the cards of characters
     # that are gone from this world; an older armory server sends no "yours" and nothing happens
     gone = [n for n in (out.get("yours") or []) if still_here is not None and str(n).lower() not in still_here]
@@ -700,8 +738,9 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
                 log(f"{name}: " + ("kept on the Silver memorial (the character was deleted)" if res == "kept on the memorial"
                                    else "taken off the armory (the character was deleted)"))
                 results[name] = res
-                data["links"].pop(name, None)
-                data["visibility"].pop(name, None)
+                if res != "kept on the memorial":               # (a memorial card keeps its link in the launcher)
+                    data["links"].pop(name, None)
+                    data["visibility"].pop(name, None)
             save(data, kit)
         except Exception as e:
             log(f"Deleted characters could not be taken off the armory ({e}).")

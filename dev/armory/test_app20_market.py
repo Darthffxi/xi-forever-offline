@@ -195,6 +195,25 @@ class Memorial(unittest.TestCase):
         again = A.Armory(arm.folder)                                         # kept on disk
         self.assertTrue(again.cards["satsuki"].get("memorial"))
 
+    def test_sent_back(self):
+        """(2026-12-10, Hurami: "we want them forever") a card lost before the fix is sent again by the launcher, named in
+        "memorial": it goes on the memorial with a link, stays there when sent again, and no one else can take the name."""
+        arm = A.Armory(tempfile.mkdtemp())
+        card = lambda name, dead: {"name": name, "race": 1, "face": 1, "mjob": 1, "mlvl": 30, "jobs": {"WAR": 30},
+                                   "hardcore": {"mode": 3, "dead": dead, "deaths": 1, "resets": 0, "start": 1}}
+        out = arm.sync("o", {"cards": [card("Satsuki", True), card("Alive", False)], "memorial": ["Satsuki", "Alive"]})
+        self.assertEqual(out["results"], {"Satsuki": "kept on the memorial", "Alive": "ok"})   # only a fallen one
+        self.assertEqual(sorted(out["links"]), ["Alive", "Satsuki"])                         # the launcher keeps its link
+        self.assertEqual(out["yours"], ["Alive"])
+        self.assertTrue(arm.cards["satsuki"]["memorial"] and not arm.cards["alive"].get("memorial"))
+        self.assertIn("Satsuki", [r["card"]["name"] for r in arm.public()])
+        out = arm.sync("o", {"cards": [card("Satsuki", True)]})                              # sent again without the list
+        self.assertTrue(arm.cards["satsuki"]["memorial"])
+        arm.cards["satsuki"]["synced"] = 0                                                   # long idle
+        out = arm.sync("someone else", {"cards": [card("Satsuki", False)]})
+        self.assertIn("taken", out["results"]["Satsuki"])
+        self.assertEqual(arm.cards["satsuki"]["owner"], "o")
+
 
 if __name__ == "__main__":
     unittest.main()
