@@ -2,6 +2,24 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.20 (next)
+
+### New
+• Call fallen mates anytime (RULES > Comforts, off by default): a squad mate that fell can be called back right away, even mid-fight, as before v0.4.19. Iron, Steel and Silver characters always wait. Thanks Tetsu, Kusa7, Chaoticpotato, Josh, Hasuko and everyone who weighed in.
+• Desynthesis in Craftzilla (XIFO app, out with the next app update): a Synthesis / Desynthesis switch in Recipes with all 541 of the era's desynthesis recipes, with the game's own success, HQ and skill-up rules. Thanks Akiraheaven.
+• The Silver memorial is for good: fallen Silver and permadeath characters stay on xiforever.com's Silver memorial and in your launcher, even after the game deletes them, and characters that fell off before come back at your next sync. Thanks Hasuko.
+• DLSS 5 page (CONFIG > OPTIONS, Windows with an NVIDIA RTX card): sets up OpMoonRise2's FFXI-DLSS5-Clarity for you. You provide the two NVIDIA files and pick your card; an on/off switch and Remove are on the same page.
+• Squads and Gambits by wildcabbagepatch (Gambits 0.4.30, Squads menu 1.68): Weakness and 2-hour conditions, position Behind the tank, forget a food you gave (room for 60), Attack and Rest per job, out-of-combat rules stay quiet in towns, a mate that keeps its distance holds its place after being hit, in a magic burst Banish and Drain only as a last resort (a main WHM still leads with Banish and Holy, a main NIN with Ninjutsu), and preferred weapon skills for your own character and bots too. Thanks to everyone in Discord who suggested these.
+• Bots by SprinklesAK: bots in your party play like squad mates (squad rules, party requests, items), and their pets follow the Rule Set like a squad mate's.
+• From Phoenix: the "set your home point here?" prompt when you leave the Mog House after changing your main job, and the era's traits for jobs touched by later expansions.
+
+### Fixes
+• The Shell Scepter works: use it to turn into a crab for an hour. Thanks Akiraheaven and Fishsticks.
+• Ventures and the XIFO app no longer show a squad mate's level from another job (all jobs at 75). Thanks Hasuko.
+• Colibri copy your squad mates' spells too, like any party member's. Thanks silenthill27.
+• Windows: a game installed by our setup no longer closes 6 seconds after starting; the launcher turns on Ashita's Sandbox for it by itself. Thanks Volkaru and Dexee.
+• The Hall of Fame's Master anglers board stops at the era's fishing cap of 100.
+
 ## v0.4.19 · 9 December 2026
 
 ### New

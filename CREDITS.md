@@ -52,6 +52,7 @@ Each comes from its official release page and keeps its own license.
 | Gambatte (libretro core, used by Crystal Boy) | the Gambatte and libretro authors | GPL v2 |
 | dgVoodoo | Dege | see its site |
 | ReShade | crosire and contributors | see its site |
+| [FFXI-DLSS5-Clarity](https://github.com/OpMoonRise2/FFXI-DLSS5-Clarity) (DLSS 5 page download, unchanged; its bundled tools keep their own licenses, and the two NVIDIA DLLs are the player's own) | OpMoonRise2 | MIT (OptiScaler settings: GPL v3) |
 | [Ollama](https://ollama.com) and the chosen AI model (optional) | Ollama; the model's authors | their own terms |
 
 ## Our own work
