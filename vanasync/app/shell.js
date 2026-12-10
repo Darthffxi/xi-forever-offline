@@ -163,7 +163,8 @@ export class Shell {
     this.doc.documentElement.dataset.shellLook = look === "musicbox" ? "musicbox" : "panel";
     if (!changed) return;
     const size = fitSize(look, sizes?.[look], this.screenSize());
-    await this.call("resize", size[0], size[1]);
+    const geo = await this.call("geometry");
+    if (!geo || geo.width !== size[0] || geo.height !== size[1]) await this.call("resize", size[0], size[1]);
     await this.call("keep_on_screen");
   }
 

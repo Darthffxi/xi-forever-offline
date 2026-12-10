@@ -42,6 +42,20 @@ def visible_spot(geo, screens, size=None):
     return sx + (sw - w) // 2, sy + (sh - h) // 2, w, h
 
 
+LOOK_SIZES = {"musicbox": (460, 740), "crystal": (420, 700), "nox": (420, 700), "vsr": (480, 700)}   # = app/shell.js
+
+
+def first_size(data):
+    """The size the page will ask for at once (its look's remembered size, else the look's usual one), read from the
+    shared settings, so the window opens at it and does not have to grow right after it appears."""
+    prefs = read_json(os.path.join(data, "prefs.json")).get("prefs") or {}
+    look = prefs.get("theme") if prefs.get("theme") in LOOK_SIZES else "musicbox"
+    size = (prefs.get("windowSizes") or {}).get(look)
+    if isinstance(size, list) and len(size) == 2 and all(isinstance(n, (int, float)) and n > 0 for n in size):
+        return int(size[0]), int(size[1])
+    return LOOK_SIZES[look]
+
+
 def read_json(path):
     try:
         with open(path, "r", encoding="utf-8") as handle:
@@ -89,8 +103,31 @@ class Api:
     def resize(self, width, height):
         w = max(MIN_SIZE[0], int(width))
         h = max(MIN_SIZE[1], int(height))
-        self._window.resize(w, h)
+        if (w, h) != (self._window.width, self._window.height):
+            self._window.resize(w, h)
+            self._refit()
         return {"width": w, "height": h}
+
+    def _refit(self):
+        """(2026-12-09, Hurami: "theres a white border") After the window grew, the see-through page still covered only
+        the old size and the strip it gained showed the window's own white background. The page is laid out over the
+        whole window again, on the window's own thread."""
+        try:
+            from System import Action
+            import System.Windows.Forms as WinForms
+            form = self._window.native
+            view = form.browser.webview
+
+            def fit():
+                view.Dock = getattr(WinForms.DockStyle, "None")
+                view.Size = form.ClientSize
+                view.Dock = WinForms.DockStyle.Fill
+                view.Invalidate()
+                form.Invalidate()
+
+            form.Invoke(Action(fit))
+        except Exception:
+            pass
 
     def center(self):
         x, y, w, h = visible_spot({}, self._screens(), (self._window.width, self._window.height))
@@ -104,6 +141,7 @@ class Api:
             self._window.move(x, y)
         if (w, h) != (self._window.width, self._window.height):
             self._window.resize(w, h)
+            self._refit()
 
     def geometry(self):
         return {"x": self._window.x, "y": self._window.y, "width": self._window.width, "height": self._window.height}
@@ -134,7 +172,7 @@ def main(argv):
         screens = [(s.x, s.y, s.width, s.height) for s in webview.screens]
     except Exception:
         pass
-    x, y, w, h = visible_spot(read_json(store), screens)
+    x, y, w, h = visible_spot(read_json(store), screens, first_size(data))
     window = webview.create_window(TITLE, url, js_api=api, width=w, height=h, x=x, y=y,
                                    min_size=MIN_SIZE, frameless=True, easy_drag=False, transparent=True,
                                    background_color="#000000", text_select=True)
