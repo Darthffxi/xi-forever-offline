@@ -2,7 +2,7 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.20 (next)
+## v0.4.20 · 10 December 2026
 
 ### New
 • Call fallen mates anytime (RULES > Comforts, off by default): a squad mate that fell can be called back right away, even mid-fight, as before v0.4.19. Iron, Steel and Silver characters always wait. Thanks Tetsu, Kusa7, Chaoticpotato, Josh, Hasuko and everyone who weighed in.
