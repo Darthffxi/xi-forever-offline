@@ -880,6 +880,8 @@ RATE_FIELDS = [
     # on = Phoenix's 72 hours). Keys of our own in the server's settings/default/main.lua (an older server skips them).
     ("main.NPC_SELL_RATE",              "main.lua", "NPC_SELL_RATE",               "NPC sell prices (1 = retail)",          1.0, 0.1, 20.0, "float"),
     ("main.ENABLE_FIELD_SUPPORT",       "main.lua", "ENABLE_FIELD_SUPPORT",        "Field Support from the Field Manuals (1 = on)", 0, 0, 1, "int"),
+    # (2026-12-09, Hurami for a player) full page EXP as on retail, not the one-kill era cap (server: fov_no_buffs.lua)
+    ("main.FOV_RETAIL_EXP",             "main.lua", "FOV_RETAIL_EXP",              "Retail page EXP for Fields/Grounds of Valor (1 = on)", 0, 0, 1, "int"),
     ("main.DYNAMIS_LOCKOUT",            "main.lua", "DYNAMIS_LOCKOUT",             "Dynamis 72-hour wait (1 = on)",          1, 0, 1, "int"),
     # (2026-11-26, Ziegh) off = the AH simulator stocks only the era's items (ah_sim.py reads it from rates.json)
     ("main.AH_OUT_OF_ERA",              "main.lua", "AH_OUT_OF_ERA",               "Out of era items on the auction house (1 = on)", 0, 0, 1, "int"),

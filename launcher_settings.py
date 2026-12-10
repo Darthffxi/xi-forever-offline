@@ -213,6 +213,11 @@ S("main.TABS_RATE", "rules", "Loot and gil", RATE, "Tabs from Fields of Valor")
 S("main.ENABLE_FIELD_SUPPORT", "rules", "Comforts", FLAG, "Field Support",
   tip="On = the Field Manuals sell Field Support for tabs again: Regen, Refresh, Protect, Shell, Reraise, Sneak and "
       "Invisible, and food. Off = the era feel (the default). (RoflPidgey)")
+S("main.FOV_RETAIL_EXP", "rules", "Comforts", FLAG, "Retail page EXP",
+  tip="On = a finished Fields of Valor or Grounds of Valor page gives its full experience reward, as on retail (a "
+      "page worth 1,000 gives 1,000 EXP; more when \"Experience from Fields/Grounds pages\" is above 1x). Off = the era "
+      "cap (the default): a page gives about one monster's worth, at most 200 / 250 / 300 by level. Iron, Steel and "
+      "Silver characters always keep the cap.")
 S("main.DYNAMIS_LOCKOUT", "rules", "Comforts", FLAG, "Dynamis wait",
   tip="On = 72 hours between Dynamis runs after you register an hourglass, as on Phoenix (the default). Off = no wait.")
 S("fast_travel", "rules", "Travel", SWITCH, "Fast travel", keys=("main.HOMEPOINT_TELEPORT", "main.ENABLE_SURVIVAL_GUIDE"),
