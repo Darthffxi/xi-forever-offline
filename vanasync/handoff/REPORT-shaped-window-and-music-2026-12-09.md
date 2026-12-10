@@ -65,7 +65,7 @@ desktop was not answered separately: NOT TESTED.
   exe), finds it for the in-game icon (WindowsForms class, title "VanaSync"), switches on the page's request
   (`take_window` "reopen"; a window started by an already-open browser is asked to close with WM_CLOSE), and falls back
   to the standard window for the session when the themed one can't start.
-- `build_release.ps1`: pywebview 6.2.1, pythonnet 3.0.5, clr_loader 0.2.7.post0 (+ deps) pinned and collected into the
+- `build_release.ps1`: pywebview 6.2.1, pythonnet 3.2.1, clr_loader 0.3.1 (the versions tested on Hurami's PC) (+ deps) pinned and collected into the
   launcher exe. Linux and macOS: Themed is not offered.
 - No animation added (not needed for the shape), so no animation toggle.
 

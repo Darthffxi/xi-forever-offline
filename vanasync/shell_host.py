@@ -65,9 +65,12 @@ def write_json(path, value):
 class Api:
     """What the page may ask of its window (window.pywebview.api.<name>)."""
 
+    # pywebview hands the page every public attribute of this object, and walks into objects it finds there: a public
+    # .window led it through the whole Windows Forms window (window.native.AccessibilityObject.Bounds.Empty...) until
+    # Python's recursion limit. Everything that is not a function for the page starts with "_".
     def __init__(self, store):
-        self.window = None
-        self.store = store
+        self._window = None
+        self._store = store
 
     def _screens(self):
         import webview
@@ -77,37 +80,37 @@ class Api:
             return []
 
     def minimize(self):
-        self.window.minimize()
+        self._window.minimize()
 
     def close(self):
-        self.remember()
-        self.window.destroy()
+        self._remember()
+        self._window.destroy()
 
     def resize(self, width, height):
         w = max(MIN_SIZE[0], int(width))
         h = max(MIN_SIZE[1], int(height))
-        self.window.resize(w, h)
+        self._window.resize(w, h)
         return {"width": w, "height": h}
 
     def center(self):
-        x, y, w, h = visible_spot({}, self._screens(), (self.window.width, self.window.height))
-        self.window.move(x, y)
+        x, y, w, h = visible_spot({}, self._screens(), (self._window.width, self._window.height))
+        self._window.move(x, y)
 
     def keep_on_screen(self):
         """Back in reach when it is not (a theme change made it bigger, a monitor is gone)."""
-        geo = {"x": self.window.x, "y": self.window.y}
-        x, y, w, h = visible_spot(geo, self._screens(), (self.window.width, self.window.height))
-        if (x, y) != (self.window.x, self.window.y):
-            self.window.move(x, y)
-        if (w, h) != (self.window.width, self.window.height):
-            self.window.resize(w, h)
+        geo = {"x": self._window.x, "y": self._window.y}
+        x, y, w, h = visible_spot(geo, self._screens(), (self._window.width, self._window.height))
+        if (x, y) != (self._window.x, self._window.y):
+            self._window.move(x, y)
+        if (w, h) != (self._window.width, self._window.height):
+            self._window.resize(w, h)
 
     def geometry(self):
-        return {"x": self.window.x, "y": self.window.y, "width": self.window.width, "height": self.window.height}
+        return {"x": self._window.x, "y": self._window.y, "width": self._window.width, "height": self._window.height}
 
-    def remember(self):
+    def _remember(self):
         try:
-            write_json(self.store, self.geometry())
+            write_json(self._store, self.geometry())
         except Exception:
             pass
 
@@ -135,11 +138,11 @@ def main(argv):
     window = webview.create_window(TITLE, url, js_api=api, width=w, height=h, x=x, y=y,
                                    min_size=MIN_SIZE, frameless=True, easy_drag=False, transparent=True,
                                    background_color="#000000", text_select=True)
-    api.window = window
-    window.events.closing += api.remember
+    api._window = window
+    window.events.closing += api._remember
 
     def on_moved(x, y):
-        api.remember()
+        api._remember()
 
     window.events.moved += on_moved
 

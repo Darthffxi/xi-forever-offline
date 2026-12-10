@@ -20,7 +20,7 @@ $py = Join-Path $venv "Scripts\python.exe"
     "pyinstaller==6.22.3" "pyinstaller-hooks-contrib==2026.10" "altgraph==0.17.5" "pefile==2024.8.26" `
     "pywin32-ctypes==0.2.3" "packaging==26.3" "setuptools==84.2.1" `
     "mariadb==1.1.15" "bcrypt==5.0.0" "pillow==13.0.0" "certifi==2026.10.23" `
-    "pywebview==6.2.1" "pythonnet==3.0.5" "clr_loader==0.2.7.post0" "cffi==2.1.1" "pycparser==3.12" `
+    "pywebview==6.2.1" "pythonnet==3.2.1" "clr_loader==0.3.1" "cffi==2.1.1" "pycparser==3.12" `
     "bottle==0.13.5" "proxy_tools==0.1.0" "typing_extensions==4.16.0"
 if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
 
