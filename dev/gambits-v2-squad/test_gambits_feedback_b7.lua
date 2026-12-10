@@ -672,5 +672,97 @@ do
     local tc = readAll(SERVER_ROOT .. '/src/map/ai/controllers/trust_controller.cpp')
     check(tc:find('if (PMaster->id == lastMaster && now - lastAt < 400ms)', 1, true) ~= nil, 'P4: the Fight radius is read once per player and tick')
 end
+-- ================================================================= (0.4.28, 2026-12-09, Discord blitz) Cure to fit, Remove ailment, preferred weapon skills
+section('Cure to fit and Remove ailment: Rule Set check, wire kinds h / a, caps, the editor; preferred weapon skills in the editor')
+do
+    local function r(t) t.id, t.on = t.id or 'r1', true; return t end
+    check(ai.s.SQUAD_PICK == 21, 'gambits.lua: ai.s.SQUAD_PICK = 21')
+
+    SquadSmartPickEngine = nil
+    check(not R.smartReady() and not has(G.capsMore(), 'smart1'), 'an older xi_map: not ready, no smart1 cap')
+    check(has(problems(r({ target = 'PARTY', cond = { 'HPP_LT', 75 }, action = { 'curefit' } })), 'updated map server'),
+        'an older xi_map: Cure to fit says it needs the new map server')
+    SquadSmartPickEngine = function() return 1 end
+    check(R.smartReady() and has(G.capsMore(), 'smart1'), 'the new xi_map: ready, the editor gets smart1')
+
+    check(problems(r({ target = 'PARTY', cond = { 'HPP_LT', 75 }, action = { 'curefit' } })) == '', 'curefit is valid')
+    check(problems(r({ target = 'PARTY', cond = { 'ALWAYS', 0 }, action = { 'cleanse', 31 } })) == '', 'cleanse with a mask is valid')
+    check(has(problems(r({ target = 'PARTY', cond = { 'ALWAYS', 0 }, action = { 'cleanse', 0 } })), '1-511'), 'cleanse 0 is refused')
+    check(has(problems(r({ target = 'PARTY', cond = { 'ALWAYS', 0 }, action = { 'cleanse', 512 } })), '1-511'), 'cleanse 512 is refused')
+    check(has(problems(r({ target = 'PARTY', cond = { 'ALWAYS', 0 }, action = { 'cleanse', 'SILENCE' } })), '1-511'), 'cleanse with a name is refused')
+
+    local cure = { id = 'r1', on = true, target = 'PARTY', cond = { 'HPP_LT', 75 }, action = { 'curefit' } }
+    local wireC = G.encodeRule(cure, 1)
+    check(wireC == '1,PARTY,HPP_LT,75,,,h,,', 'the wire: kind h, no name - ' .. tostring(wireC))
+    local backC = wireC and G.decodeRule(wireC, 1)
+    check(backC and backC.action[1] == 'curefit' and #backC.action == 1 and G.encodeRule(backC, 1) == wireC, 'and back')
+    local clean = { id = 'r1', on = true, target = 'CASTER', cond = { 'ALWAYS', 0 }, action = { 'cleanse', 4 } }
+    local wireA = G.encodeRule(clean, 1)
+    check(wireA ~= nil and wireA:find(',a,4,', 1, true) ~= nil, 'the wire: kind a, the mask as the name - ' .. tostring(wireA))
+    local backA = wireA and G.decodeRule(wireA, 1)
+    check(backA and backA.action[1] == 'cleanse' and backA.action[2] == 4 and G.encodeRule(backA, 1) == wireA, 'and back, the mask a number')
+    check(G.encodeRule({ id = 'r1', on = true, target = 'PARTY', cond = { 'ALWAYS', 0 }, action = { 'cleanse', 600 } }, 1) == nil,
+        'a mask out of range cannot be put on the wire')
+
+    -- the editor
+    local E = dofile(ADDON_DIR .. '/squad_editor.lua')
+    local rowC = { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '75', kind = 'curefit' }
+    check(E.encode_rule(rowC) == wireC, 'the editor writes Cure to fit as the server does: ' .. tostring(E.encode_rule(rowC)))
+    local rowA = { on = true, target = 'CASTER', cond = 'ALWAYS', kind = 'cleanse', name = '4' }
+    -- (the editor leaves the value of "Always" empty where the server writes 0: the server must read the editor's line)
+    local fromEditor = G.decodeRule(E.encode_rule(rowA) or '', 1)
+    check(fromEditor and fromEditor.action[1] == 'cleanse' and fromEditor.action[2] == 4 and fromEditor.target == 'CASTER',
+        'the server reads the editor\'s Remove ailment line: ' .. tostring(E.encode_rule(rowA)))
+    local readA = wireA and E.decode_rule(wireA)
+    check(readA and readA.kind == 'cleanse' and readA.name == '4', 'and reads it back')
+    check(E.action_text(rowC) == 'Cure to fit', 'the row says "Cure to fit"')
+    check(E.action_text(rowA) == 'Remove ailment: Silence', 'the row names the ticked ailment: ' .. E.action_text(rowA))
+    check(E.ailment_text(255) == 'all ailments' and E.ailment_text(511) == 'all ailments, and Erase for the rest' and E.ailment_text(31) == 'dangerous ailments'
+        and E.erase_text(32767) == 'anything it can remove' and E.erase_text(63) == 'the dangerous effects' and E.erase_text(129) == 'Slow, Dia'
+        and E.action_text({ kind = 'erase', name = '3' }) == 'Erase: Slow, Bind' and E.KIND_CODE.erase == 'z' and E.CODE_KIND.z == 'erase'
+        and E.CAP_KINDS.erase == 'smart2' and E.NAMED_KINDS.erase == true
+        and E.ailment_text(65) == 'Petrification, Poison', 'All / Dangerous / the names')
+    local sum = 0
+    for _, a in ipairs(E.AILMENTS) do sum = sum + a[1] end
+    check(#E.AILMENTS == 9 and sum == E.AILMENTS_ALL and E.AILMENTS_DANGEROUS == 31, 'the editor has the server\'s nine ailments and bits')
+    local smart = dofile(LUA_DIR .. '/squad_smart.lua')
+    local sameOrder = #E.AILMENTS == #smart.AILMENTS
+    for i, a in ipairs(E.AILMENTS) do
+        sameOrder = sameOrder and smart.AILMENTS[i] ~= nil and smart.AILMENTS[i].bit == a[1]
+    end
+    check(sameOrder, 'in the server\'s order (squad_smart.lua S.AILMENTS)')
+    local fresh = { on = true, target = 'PARTY', cond = 'ALWAYS', kind = 'family', name = 'CURE' }
+    E.set_action(fresh, 'cleanse')
+    check(fresh.kind == 'cleanse' and fresh.name == '31', 'a new Remove ailment rule starts with the dangerous ones ticked')
+    E.set_action(fresh, 'curefit')
+    check(fresh.kind == 'curefit' and fresh.name == nil, 'Cure to fit has no name')
+    check(E.KIND_LABELS.curefit == 'Cure to fit' and E.KIND_LABELS.cleanse == 'Remove ailment' and E.CAP_KINDS.curefit == 'smart1'
+        and E.CAP_KINDS.cleanse == 'smart1' and E.KIND_HELP.curefit ~= nil and E.KIND_HELP.cleanse ~= nil, 'labels, help and the cap word')
+
+    -- preferred weapon skills: the answer and the summary
+    local d = E.parse_wp({ { 'GSQ', '7', 'wp', '2', 'SAM', '149:TACHI_GEKKO,148:TACHI_YUKIKAZE', '1', '1', '2' } })
+    check(d and d.slot == 2 and d.job == 'SAM' and #d.ids == 2 and d.ids[1] == 149 and d.names[148] == 'TACHI_YUKIKAZE' and d.out and d.engine and d.used == 2,
+        'the wp answer: two listed, both usable')
+    check(E.wp_summary(d):find('Tachi Gekko > Tachi Yukikaze', 1, true) ~= nil, 'the summary lists them in order: ' .. E.wp_summary(d))
+    local none = E.parse_wp({ { 'GSQ', '7', 'wp', '2', 'SAM', '-', '0', '1', '-' } })
+    check(none and #none.ids == 0 and not none.out and none.used == nil and E.wp_summary(none):find('No preferred', 1, true) ~= nil, 'an empty list')
+    local unusable = E.parse_wp({ { 'GSQ', '7', 'wp', '2', 'SAM', '149:TACHI_GEKKO', '1', '1', '0' } })
+    check(unusable and E.wp_summary(unusable):find('none of them now', 1, true) ~= nil, 'listed but none usable now: the summary says it chooses among all')
+    check(E.parse_wp({ { 'GSQ', '7', 'wp', '2', 'SAM', '149-TACHI', '1', '1', '0' } }) == nil, 'a damaged list is refused')
+    check(E.parse_wp({ { 'GSQ', '7', 'wx', '2' } }) == nil, 'another answer is refused')
+    local copy = E.wp_copy(d.ids)
+    copy[1] = 1
+    check(d.ids[1] == 149 and #copy == 2, 'wp_copy gives a list of its own')
+    local edsrc = readAll(ADDON_DIR .. '/squad_editor.lua')
+    check(edsrc:find("{ 'wps', tostring(slot), #parts > 0 and table.concat(parts, '.') or '-' }", 1, true) ~= nil
+        and edsrc:find("if not M.cap('wspref1') or M.not_mate(mate) then", 1, true) ~= nil,
+        'the editor saves with wps and shows the block only with the wspref1 cap, for squad mates')
+
+    -- the server side of the list: the request handlers
+    local gs = readAll(LUA_DIR .. '/gambits_squad.lua')
+    check(gs:find("text[i] = string.format('%d:%s', wsId, P.name(wsId))", 1, true) ~= nil, 'the wp answer carries id:NAME')
+    local gl = readAll(ADDON_DIR .. '/Gambits.lua')
+    check(gl:find("addon.version = '0.4.29'", 1, true) ~= nil, 'Gambits 0.4.29')
+end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

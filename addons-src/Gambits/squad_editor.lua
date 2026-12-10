@@ -97,11 +97,73 @@ M.say = say
 -- (0.4.14, 2026-12-03, server cap item1) item = "Use item" on the mate itself, the name = the item (ECHO_DROPS ...)
 -- (0.4.14) CODE_KIND also reads e (enweak): a saved enweak rule came back from the server as "?" before
 -- (0.4.21, Gambits-only plan) t = pet: a pet command (server cap pet1); w = ws: a weapon skill (server cap ws1)
+-- (0.4.28, 2026-12-09, server cap smart1) h = curefit: "Cure to fit", no name; a = cleanse: "Remove ailment", the name =
+-- the ticked ailments as a number (M.AILMENTS: the sum of their bits, 1-511)
 local KIND_CODE = { family = 'f', ja = 'j', spell = 's', ranged = 'r', nuke = 'n', burst = 'b', burstcap = 'c', gaweak = 'g', pact = 'p', enweak = 'e', item = 'i',
-                    pet = 't', ws = 'w' }
+                    pet = 't', ws = 'w', curefit = 'h', cleanse = 'a', erase = 'z' } -- (0.4.29, server cap smart2) z = erase: the name = the ticked erasable effects (M.ERASABLES, 1-32767)
 local CODE_KIND = { f = 'family', j = 'ja', s = 'spell', r = 'ranged', n = 'nuke', b = 'burst', c = 'burstcap', g = 'gaweak', p = 'pact', e = 'enweak', i = 'item',
-                    t = 'pet', w = 'ws' }
-M.NAMED_KINDS   = { family = true, ja = true, spell = true, burstcap = true, pact = true, item = true, pet = true, ws = true } -- kinds with a name (ranged, nuke, burst have none)
+                    t = 'pet', w = 'ws', h = 'curefit', a = 'cleanse', z = 'erase' }
+M.NAMED_KINDS   = { family = true, ja = true, spell = true, burstcap = true, pact = true, item = true, pet = true, ws = true, cleanse = true, erase = true }
+-- (0.4.28) "Remove ailment": the ailments in the order the server tries them (squad_smart.lua S.AILMENTS), with their bit
+M.AILMENTS = { { 1, 'Petrification', 'Stona' }, { 2, 'Sleep', 'Cure' }, { 4, 'Silence', 'Silena' }, { 8, 'Paralysis', 'Paralyna' },
+               { 16, 'Doom / Curse', 'Cursna' }, { 32, 'Blindness', 'Blindna' }, { 64, 'Poison', 'Poisona' },
+               { 128, 'Disease', 'Viruna' }, { 256, 'Other (Erase)', 'Erase' } }
+-- (0.4.29, the owner: "one for Silena and the like, one for Erase") the ticks offered are the eight with a spell of their
+-- own (255); "Other (Erase)" (256) is only shown on a rule saved with it, and Erase has its own action below
+M.AILMENTS_ALL, M.AILMENTS_DANGEROUS, M.AILMENTS_OWN = 511, 31, 255
+-- (0.4.29) "Erase": the effects that can be ticked (squad_smart.lua S.ERASABLES), bit, label, what it covers
+M.ERASABLES = { { 1, 'Slow', 'Slow' }, { 2, 'Bind', 'Bind' }, { 4, 'Weight', 'Weight (Gravity)' }, { 8, 'Elegy', 'Elegy' },
+                { 16, 'Addle', 'Addle, Nocturne' }, { 32, 'Max HP / MP down', 'Max HP Down, Max MP Down, Max TP Down' },
+                -- (the owner, r92: "Attack / Defense down" in the middle column ran into the third) shown three in a row,
+                -- so the long labels stand last in their row; the bits are the server's, only the order here differs
+                { 64, 'Bio', 'Bio' }, { 128, 'Dia', 'Dia' }, { 1024, 'Attack / Defense down', 'Attack Down, Defense Down' },
+                { 512, 'Elemental', 'Burn, Frost, Choke, Rasp, Shock, Drown, Helix' }, { 256, 'Requiem', 'Requiem' },
+                { 2048, 'Accuracy / Evasion down', 'Accuracy Down, Evasion Down' },
+                { 4096, 'Magic down', 'Magic Attack, Magic Defense, Magic Accuracy and Magic Evasion Down' },
+                { 8192, 'Stat down', 'STR, DEX, VIT, AGI, INT, MND and CHR Down' },
+                { 16384, 'Anything else', 'Any other effect Erase can remove' } }
+M.ERASE_ALL, M.ERASE_DANGEROUS = 32767, 63
+function M.erase_text(mask)
+    mask = tonumber(mask) or 0
+    if mask == M.ERASE_ALL then
+        return 'anything it can remove'
+    elseif mask == M.ERASE_DANGEROUS then
+        return 'the dangerous effects'
+    end
+
+    local names = {}
+    for _, a in ipairs(M.ERASABLES) do
+        if math.floor(mask / a[1]) % 2 == 1 then
+            names[#names + 1] = a[2]
+        end
+    end
+
+    return #names > 0 and table.concat(names, ', ') or '?'
+end
+function M.ailment_has(mask, bit)
+    return math.floor((tonumber(mask) or 0) / bit) % 2 == 1
+end
+
+-- "All ailments", "Dangerous ailments" or the ticked names
+function M.ailment_text(mask)
+    mask = tonumber(mask) or 0
+    if mask == M.AILMENTS_OWN then
+        return 'all ailments'
+    elseif mask == M.AILMENTS_ALL then
+        return 'all ailments, and Erase for the rest'
+    elseif mask == M.AILMENTS_DANGEROUS then
+        return 'dangerous ailments'
+    end
+
+    local names = {}
+    for _, a in ipairs(M.AILMENTS) do
+        if M.ailment_has(mask, a[1]) then
+            names[#names + 1] = a[2]
+        end
+    end
+
+    return #names > 0 and table.concat(names, ', ') or '?'
+end -- kinds with a name (ranged, nuke, burst have none)
 -- (0.4.21) the pet commands (squad_rulesets.lua R.PET_COMMANDS / R.PET_JOBS): name, label; and which a job has
 M.PET_COMMANDS = {
     { 'CALL', 'Call it (Call Beast / Call Wyvern / Activate)' }, { 'FIGHT', 'Send it at the enemy (Fight / Deploy)' },
@@ -943,6 +1005,22 @@ function M.check_draft(d, cat)
             local n = tonumber(r.name or '')
             if n == nil or n < 1 or n > 6 or n ~= math.floor(n) then
                 return 'rule ' .. i .. ': choose the highest tier for the burst (I-VI)'
+            end
+        end
+
+        -- (0.4.28) Remove ailment: at least one ailment ticked
+        if r.kind == 'cleanse' then
+            local n = tonumber(r.name or '')
+            if n == nil or n < 1 or n > M.AILMENTS_ALL or n ~= math.floor(n) then
+                return 'rule ' .. i .. ': tick at least one ailment for Remove ailment'
+            end
+        end
+
+        -- (0.4.29) Erase: at least one effect ticked
+        if r.kind == 'erase' then
+            local n = tonumber(r.name or '')
+            if n == nil or n < 1 or n > M.ERASE_ALL or n ~= math.floor(n) then
+                return 'rule ' .. i .. ': tick at least one effect for Erase'
             end
         end
 
@@ -2299,7 +2377,7 @@ M.STOCK_TEMPLATES = {
         about = 'Elemental Seal when a burst window opens (level 15); magic burst; else the nuke the enemy is weakest to, '
             .. 'every 12 s at most, when it cannot close a skillchain. /WHM: Cure itself below 50 %.' .. STOCK_NOTE,
         rules = {
-            { on = true, target = 'SELF', cond = 'MB_AVAILABLE', kind = 'ja', name = 'ELEMENTAL_SEAL' },
+            { on = true, target = 'SELF', cond = 'MB_AVAILABLE', of1 = 'ENEMY', kind = 'ja', name = 'ELEMENTAL_SEAL' }, -- (0.4.29) of1: it read the mate's own skillchain, never there
             { on = true, target = 'TARGET', cond = 'MB_AVAILABLE', kind = 'burst' },
             { on = true, target = 'TARGET', cond = 'NOT_SC_AVAILABLE', kind = 'nuke', retry = '12' },
             { on = true, target = 'SELF', cond = 'HPP_LT', arg = '50', kind = 'family', name = 'CURE' },
@@ -4208,7 +4286,9 @@ end
 M.KIND_LABELS   = { family = 'Best spell of a family', spell = 'Specific spell', ja = 'Job ability', ranged = 'Ranged attack',
                     nuke = 'Best nuke for its weakness', burst = 'Magic burst', burstcap = 'Magic burst (max tier)',
                     gaweak = 'Best -ga nuke for its weakness', pact = 'Blood Pact', enweak = 'Best Enspell for its weakness',
-                    item = 'Use item', pet = 'Pet command', ws = 'Weapon skill' }
+                    item = 'Use item', pet = 'Pet command', ws = 'Weapon skill',
+                    curefit = 'Cure to fit', cleanse = 'Remove ailment', -- (0.4.28, server cap smart1)
+                    erase = 'Erase (chosen effects)' } -- (0.4.29, server cap smart2)
 -- (job expansion) offered for new rules: ranged (RNG/COR), nuke (the best nuke for the enemy's weakness) and burst (the
 -- best spell for the open magic burst window) too. (F10) burstcap only with the server update (M.f22_ready).
 -- (2026-11-29) gaweak only when the server says "gaweak" (M.cap)
@@ -4217,9 +4297,10 @@ M.KIND_LABELS   = { family = 'Best spell of a family', spell = 'Specific spell',
 -- (0.4.14, 2026-12-03) item only when the server says "item1"
 -- (0.4.21, Gambits-only plan) ws only when the server says "ws1"; pet only when it says "pet1", for a Beastmaster,
 -- Dragoon or Puppetmaster mate
-M.NEW_KINDS     = { 'family', 'spell', 'ja', 'ws', 'ranged', 'nuke', 'gaweak', 'enweak', 'burst', 'burstcap', 'pact', 'pet', 'item' }
+M.NEW_KINDS     = { 'family', 'spell', 'curefit', 'cleanse', 'erase', 'ja', 'ws', 'ranged', 'nuke', 'gaweak', 'enweak', 'burst', 'burstcap', 'pact', 'pet', 'item' }
 M.LATE_KINDS    = { burstcap = true } -- offered only when M.f22_ready()
-M.CAP_KINDS     = { gaweak = 'gaweak', pact = 'pact1', enweak = 'healer1', item = 'item1', pet = 'pet1', ws = 'ws1' } -- offered only when the server has this capability word
+M.CAP_KINDS     = { gaweak = 'gaweak', pact = 'pact1', enweak = 'healer1', item = 'item1', pet = 'pet1', ws = 'ws1',
+                    curefit = 'smart1', cleanse = 'smart1', erase = 'smart2' } -- offered only when the server has this capability word
 M.JOB_KINDS     = { pact = 'SMN', pet = { BST = true, DRG = true, PUP = true, SMN = true } } -- offered only for a mate of this main job (one, or a set)
 function M.kind_job_ok(kind, job)
     local want = M.JOB_KINDS[kind]
@@ -4231,6 +4312,21 @@ function M.kind_job_ok(kind, job)
 end
 M.TIER_NAMES    = { 'I', 'II', 'III', 'IV', 'V', 'VI' }
 M.KIND_HELP     = {
+    curefit = 'The Cure that fits the wound: the highest Cure the mate knows that does not heal (much) more than the target is '
+        .. 'missing, worked out from the mate\'s own healing power when the rule runs - so its gear, buffs and Level Sync are '
+        .. 'followed by themselves. A wound smaller than Cure I: no cast. Your conditions still say who is healed and from '
+        .. 'what HP ("Party: HP < 75% -> Cure to fit"); "Best spell of a family: Cure" stays the choice for the biggest Cure '
+        .. 'at once.',
+    erase = 'Erase, when the target has one of the effects you tick and Erase can remove it now. Nothing ticked is on the '
+        .. 'target: the rule does not act and the next rule is tried, so it needs no condition ("Party: Always -> Erase"). '
+        .. 'The ticks decide WHEN, not WHAT: Erase itself removes one erasable effect at random, so with Slow ticked and a Dia '
+        .. 'also on the target it may take the Dia, and is cast again until the Slow is gone.',
+    cleanse = 'Removes one ailment the target has, from the ones you tick, with the spell that fits (Stona, Cure for sleep, '
+        .. 'Silena, Paralyna, Cursna, Blindna, Poisona, Viruna), always in that order. Erase has its own action. Nothing ticked is '
+        .. 'on the target: the rule does not act and the next rule is tried, so it needs no condition ("Party: Always -> '
+        .. 'Remove ailment"). Who gets it is the rule\'s target: "Mage: Remove ailment [Silence]" and "Party: Remove ailment '
+        .. '[the dangerous ones]" are two rules that replace a row per ailment. A rule for one spell placed above still '
+        .. 'goes first.',
     pet = 'A command for the mate\'s own pet: call it, send it at the enemy, call it back, tend or repair it, send it away, or '
         .. '(Puppetmaster) use the next maneuver of its puppet setup. Target Self; the conditions say when ("Self: Pet has none '
         .. 'out -> Call it", "Its pet: HP below 50% -> Tend it"). The squad carries it out by the game\'s rules: a jug or pet '
@@ -4432,7 +4528,8 @@ M.SUBJECT_HELP = {
         .. 'E.g. Undead -> Banish, or for the party: Aquan -> Barthundra.',
     OOC        = 'Nobody is fighting: not the mate, not you. The rule also runs between fights, when the squad gathers, '
         .. 'and never in a fight. E.g. Protect missing -> Protectra, so everyone is in reach when it lands.',
-    SKILLCHAIN = 'The enemy\'s skillchain state (target Enemy only): an open skillchain, or a magic burst window now.',
+    SKILLCHAIN = 'The enemy\'s skillchain state: an open skillchain, or a magic burst window now. It is always about the enemy: '
+        .. 'with another target (Self: a magic burst is possible -> Elemental Seal) the condition is set to Enemy for you.',
     LEVEL      = 'The target\'s level.',
     TIMER      = 'True the first time, then once every so many seconds.',
     RANDOM     = 'True with this chance (in percent) each time the rule is checked.',
@@ -4651,6 +4748,14 @@ function M.action_text(r)
     if r.kind == 'burstcap' then
         -- (F10) "Magic burst, at most III"
         return 'Magic burst, at most ' .. (M.TIER_NAMES[tonumber(r.name) or 0] or tostring(r.name))
+    end
+
+    if r.kind == 'cleanse' then
+        return 'Remove ailment: ' .. M.ailment_text(r.name) -- (0.4.28)
+    end
+
+    if r.kind == 'erase' then
+        return 'Erase: ' .. M.erase_text(r.name) -- (0.4.29)
     end
 
     if r.kind == 'item' then
@@ -5488,6 +5593,13 @@ end
 function M.set_action(r, kind, name)
     if kind ~= r.kind then
         r.kind, r.name = kind, nil
+        -- (0.4.28) Remove ailment starts with the dangerous ones ticked
+        if kind == 'cleanse' and name == nil then
+            name = tostring(M.AILMENTS_DANGEROUS)
+        elseif kind == 'erase' and name == nil then
+            name = tostring(M.ERASE_DANGEROUS) -- (0.4.29)
+        end
+
         -- (0.4.14) "Use item" only works on the mate itself
         if kind == 'item' or kind == 'pet' then
             r.target = 'SELF'
@@ -5617,7 +5729,10 @@ function M.subjects_for(slot, target, cat, advanced, of)
             subjectless = subjectless or M.SUBJECTLESS[op[2]] == true
         end
 
-        local enemyOk = not subj.enemyOnly or of == 'ENEMY' or (of == nil and target == 'TARGET')
+        -- (0.4.29, Discord TinyRhino "Skillchain missing from Gambit Advanced conditions") an enemy-only subject is offered
+        -- with any target when the server reads subjects and the condition has no subject of its own yet: picking it makes
+        -- the condition about the enemy (subject_picker)
+        local enemyOk = not subj.enemyOnly or of == 'ENEMY' or (of == nil and (target == 'TARGET' or M.f22_ready()))
         if reported and not (subj.key == 'ALWAYS' and slot >= 2) and enemyOk and not (of ~= nil and subjectless)
             and (advanced or not subj.advanced) and M.subject_job_ok(subj) and M.subject_misfit(subj, target, of) == nil then
             out[#out + 1] = subj
@@ -5934,6 +6049,10 @@ local function condition_editor(r, slot, cat, labelW)
             M.set_condition(r, slot, nil, cat)
         elseif byKey[picked] then
             M.set_condition(r, slot, byKey[picked].ops[1][2], cat)
+            -- (0.4.29) "Skillchain" / "Enemy action" read the enemy: with another target the condition is pointed at it
+            if byKey[picked].enemyOnly and not (r[ok] == 'ENEMY' or (r[ok] == nil and r.target == 'TARGET')) and M.f22_ready() then
+                r[ok] = 'ENEMY'
+            end
         end
 
         cond = r[ck]
@@ -7121,7 +7240,7 @@ end
 
 -- the action's name: spell family, specific spell or job ability, from the server's catalog (names only; details in
 -- the tooltip)
-local function name_picker(r, cat)
+local function name_picker(r, cat, labelW)
     if not M.NAMED_KINDS[r.kind] then
         return
     end
@@ -7129,6 +7248,50 @@ local function name_picker(r, cat)
     local g = imgui()
     if r.kind == 'burstcap' and M.f22_ready() then
         return -- (0.4.9: the Highest tier choice next to the action)
+    end
+
+    -- (0.4.28, the owner: "be able to leave things out") Remove ailment: which ailments, as tick boxes, with two quick
+    -- choices. The order is fixed (as listed); who gets it is the rule's target.
+    -- (0.4.29, the owner) Erase has the same kind of ticks, for the effects Erase removes. "Other (Erase)" in Remove ailment
+    -- is only shown on a rule saved with it.
+    if r.kind == 'cleanse' or r.kind == 'erase' then
+        local erase = r.kind == 'erase'
+        local list = erase and M.ERASABLES or M.AILMENTS
+        local all = erase and M.ERASE_ALL or M.AILMENTS_OWN
+        local danger = erase and M.ERASE_DANGEROUS or M.AILMENTS_DANGEROUS
+        local mask = tonumber(r.name or '') or danger
+        local legacy = not erase and M.ailment_has(mask, 256)
+        same(s(6))
+        if button('All##gsq-ail-all') then mask = all end
+        tooltip(erase and 'Every effect Erase can remove.' or 'Every ailment below.')
+        same(s(4))
+        if button('Dangerous##gsq-ail-danger') then mask = danger end
+        tooltip(erase and 'Slow, Bind, Weight, Elegy, Addle and Max HP / MP down.' or 'Petrification, Sleep, Silence, Paralysis and Doom / Curse.')
+        -- three in a row under the fields, in columns (the first build put g.NewLine() before each row: an empty line
+        -- between the rows, and the boxes started at the window's edge with ragged columns)
+        local left, colW = labelW or 0, s(erase and 190 or 150)
+        local index = 0
+        for _, a in ipairs(list) do
+            if erase or a[1] ~= 256 or legacy then
+                index = index + 1
+                local col = (index - 1) % 3
+                if col > 0 then
+                    g.SameLine(left + col * colW)
+                elseif g.SetCursorPosX and left > 0 then
+                    g.SetCursorPosX(left)
+                end
+
+                local on = { M.ailment_has(mask, a[1]) }
+                if g.Checkbox(a[2] .. '##gsq-ail-' .. a[1], on) then
+                    mask = on[1] and (mask + a[1]) or (mask - a[1])
+                end
+                tooltip(erase and (a[3] .. '. Erase removes one erasable effect at random: the ticks decide when it is cast.')
+                    or (a[3] .. '. Tried in the order shown: an ailment further up comes first.'))
+            end
+        end
+
+        r.name = string.format('%d', math.max(0, math.min(erase and M.ERASE_ALL or M.AILMENTS_ALL, mask)))
+        return
     end
 
     if r.kind == 'burstcap' then
@@ -7570,7 +7733,7 @@ local function rule_editor(d, r, cat, readonly)
         end
     end
 
-    name_picker(r, cat)
+    name_picker(r, cat, labelW)
     local spellNote = M.action_note(r, cat, M.mate())
     if spellNote then
         if g.SetCursorPosX then
@@ -8875,14 +9038,16 @@ local function ws_section(mate)
     -- (0.4.23, the owner) weapon skills only by rules (server capability wsonly1): Control, Mode and the chosen weapon skill
     -- are gone - a weapon skill rule says when and which. What is left of this section is the WS gear set.
     if M.cap('wsonly1') then
-        if not M.cap('wsset') or M.not_mate(mate) then
+        -- (0.4.28, server capability wspref1) the section also holds the mate's preferred weapon skills
+        local hasPref = M.cap('wspref1')
+        if not (M.cap('wsset') or hasPref) or M.not_mate(mate) then
             return
         end
 
         local gg = imgui()
         gg.Separator()
         local openSet = S.wsOpen == true
-        local title = 'Weapon skill gear set: ' .. mate.name .. ' (' .. mate.job .. ')##gsq-ws-section'
+        local title = (hasPref and 'Weapon skills (preferred list, gear set): ' or 'Weapon skill gear set: ') .. mate.name .. ' (' .. mate.job .. ')##gsq-ws-section'
         if gg.CollapsingHeader then
             if gg.SetNextItemOpen then
                 gg.SetNextItemOpen(openSet)
@@ -8903,7 +9068,10 @@ local function ws_section(mate)
         end
 
         if openSet then
+            M.wp_block(mate)
             M.wx_block(mate)
+        elseif hasPref then
+            wrapped(M.theme.secondary, 'Open to choose which weapon skills ' .. mate.name .. ' prefers, and the gear it wears for a weapon skill.')
         else
             wrapped(M.theme.secondary, 'Open to see and change the gear ' .. mate.name .. ' wears for a weapon skill.')
         end
@@ -8942,6 +9110,232 @@ local function ws_section(mate)
     end
 end
 M.ws_section = ws_section
+
+-- ---------------------------------------------------------------- (0.4.28, server capability "wspref1") preferred weapon skills
+-- One ordered list per mate and main job (at most 6). With a list, the mate's weapon skill rules ("Best") choose only among
+-- the listed ones: the one that makes the best skillchain when one is open (ties: the higher in the list), else the first
+-- it can use. When it can use none of them now, the list is not applied. Picked from what the called mate can use now
+-- (the wsl answer); every change is stored at once (the server answers with the list).
+M.WP_MAX = 6
+
+-- GSQ|n|wp|slot|JOB|id:NAME,id:NAME or -|out|eng|used -> d, or nil + why
+function M.parse_wp(items)
+    local f = items[1]
+    if f == nil or f[3] ~= 'wp' or #f < 9 or tonumber(f[4]) == nil then
+        return nil, 'the answer was not readable'
+    end
+
+    local d = { slot = tonumber(f[4]), job = f[5], ids = {}, names = {}, out = f[7] == '1', engine = f[8] == '1', used = tonumber(f[9]) }
+    if f[6] ~= '-' then
+        for _, entry in ipairs(split(f[6] or '', ',')) do
+            local id, name = string.match(entry, '^(%d+):([%w_]+)$')
+            if id == nil then
+                return nil, 'the list was cut or changed (' .. entry .. ')'
+            end
+
+            d.ids[#d.ids + 1] = tonumber(id)
+            d.names[tonumber(id)] = name
+        end
+    end
+
+    return d
+end
+
+local function wp_request(words, slot, done, failWhat)
+    read_request(words, function(items)
+        local d, why = M.parse_wp(items)
+        if d == nil or d.slot ~= slot then
+            return false, why or 'the answer was for another mate'
+        end
+
+        S.wp = { slot = slot, data = d }
+        if done then
+            done(d)
+        end
+
+        return true
+    end, function(why)
+        if S.wp and S.wp.slot == slot then
+            S.wp.loading = false
+            if failWhat == nil then
+                S.wp.error = why
+            end
+        end
+
+        say((failWhat or 'Could not load the preferred weapon skills') .. ': ' .. why, false)
+    end)
+end
+
+function M.wp_load(slot)
+    S.wp = { slot = slot, loading = true }
+    wp_request({ 'wpg', tostring(slot) }, slot)
+end
+
+-- a copy of the list to change (the stored one is only replaced by the server's answer)
+function M.wp_copy(ids)
+    local out = {}
+    for i, id in ipairs(ids) do
+        out[i] = id
+    end
+
+    return out
+end
+
+-- stores the whole list (ids in order; none = the list is cleared)
+function M.wp_save(slot, ids)
+    if M.busy() then
+        return busy_say()
+    end
+
+    local parts = {}
+    for i, id in ipairs(ids) do
+        parts[i] = string.format('%d', id)
+    end
+
+    wp_request({ 'wps', tostring(slot), #parts > 0 and table.concat(parts, '.') or '-' }, slot, function(d)
+        say(#d.ids == 0 and 'Preferred weapon skills cleared: it chooses among all its weapon skills.'
+            or string.format('Preferred weapon skills saved: %d.%s', #d.ids, d.out and ' In use now.' or ' They apply when the mate is called.'))
+    end, 'Preferred weapon skills NOT saved')
+    return true
+end
+
+-- the name to show for a listed weapon skill: as the called mate's list has it, else the server's name
+function M.wp_name(d, id)
+    return (S.wsNames and S.wsNames[id]) or M.pretty(d.names[id] or ('weapon skill ' .. id))
+end
+
+-- what the closed section and the block's status line say
+function M.wp_summary(d)
+    if d == nil then
+        return 'Loading...'
+    elseif #d.ids == 0 then
+        return 'No preferred weapon skills: "Best" chooses among all of them.'
+    end
+
+    local names = {}
+    for i, id in ipairs(d.ids) do
+        names[i] = M.wp_name(d, id)
+    end
+
+    local text = 'Preferred: ' .. table.concat(names, ' > ') .. '.'
+    if not d.engine then
+        return text .. ' This map server does not use the list.'
+    elseif d.out and d.used == 0 then
+        return text .. ' It can use none of them now, so it chooses among all its weapon skills.'
+    elseif d.out and d.used ~= nil and d.used < #d.ids then
+        return text .. string.format(' It can use %d of them now.', d.used)
+    end
+
+    return text
+end
+
+function M.wp_block(mate)
+    if not M.cap('wspref1') or M.not_mate(mate) then
+        return
+    end
+
+    local g = imgui()
+    g.Separator()
+    heading('Preferred weapon skills: ' .. mate.name .. ' (' .. mate.job .. ')')
+    wrapped(M.theme.secondary, 'With a list, "Weapon skill: Best" chooses only among these: the one that makes the best skillchain '
+        .. 'when one is open, else the first one it can use. If it can use none of them (another weapon, a lower level), it '
+        .. 'chooses among all its weapon skills as without a list.')
+    local p = S.wp
+    if p == nil or p.slot ~= mate.slot then
+        if not M.busy() then
+            M.wp_load(mate.slot)
+        end
+
+        note('Loading...')
+        return
+    end
+
+    if p.error then
+        colored(M.theme.bad, 'Could not load it: ' .. M.readable(p.error))
+        if button('Try again##gsq-wp-retry') then S.wp = nil end
+        return
+    end
+
+    local d = p.data
+    if d == nil then
+        note('Loading...')
+        return
+    end
+
+    -- what the called mate can use now (the wsl answer), for the Add list and the "cannot use now" marks
+    if (S.ws == nil or S.ws.slot ~= mate.slot) and not M.busy() then
+        M.ws_load(mate.slot)
+    end
+
+    local usable, usableIds = (S.ws and S.ws.slot == mate.slot and S.ws.list) or nil, {}
+    for _, e in ipairs(usable or {}) do
+        usableIds[e.id] = true
+    end
+
+    local change = nil
+    for i, id in ipairs(d.ids) do
+        label_text(string.format('%d.', i))
+        same(s(6))
+        local canUse = usable == nil or usableIds[id] == true
+        colored(canUse and M.theme.text or M.theme.muted, M.wp_name(d, id) .. (canUse and '' or '  (cannot use it now)'))
+        same(s(10))
+        if i > 1 and button('Up##gsq-wp-up' .. i) then
+            change = M.wp_copy(d.ids)
+            change[i - 1], change[i] = change[i], change[i - 1]
+        end
+
+        if i > 1 then same(s(4)) end
+        if i < #d.ids and button('Down##gsq-wp-down' .. i) then
+            change = M.wp_copy(d.ids)
+            change[i + 1], change[i] = change[i], change[i + 1]
+        end
+
+        if i < #d.ids then same(s(4)) end
+        if button('Remove##gsq-wp-del' .. i) then
+            change = M.wp_copy(d.ids)
+            table.remove(change, i)
+        end
+    end
+
+    if #d.ids < M.WP_MAX then
+        if usable == nil then
+            note(d.out and 'Loading what it can use now...' or ('Call ' .. mate.name .. ' to add weapon skills: the list shows what it can use with the weapon it holds.'))
+        else
+            local listed, choices, labels = {}, { 0 }, { [0] = 'Add a weapon skill...' }
+            for _, id in ipairs(d.ids) do listed[id] = true end
+            for _, e in ipairs(usable) do
+                if not listed[e.id] then
+                    choices[#choices + 1] = e.id
+                    labels[e.id] = e.label
+                end
+            end
+
+            if #choices > 1 then
+                width(s(220))
+                local pick = combo('##gsq-wp-add', 0, choices, function(v) return labels[v] or tostring(v) end)
+                if pick ~= nil and pick ~= 0 then
+                    change = M.wp_copy(d.ids)
+                    change[#change + 1] = pick
+                end
+                tooltip('Only what ' .. mate.name .. ' can use now, with the weapon it holds and at its level.')
+            elseif #d.ids == 0 then
+                note(mate.name .. ' has no weapon skill it can use now.')
+            end
+        end
+    end
+
+    if #d.ids > 0 then
+        same(s(10))
+        if button('Clear list##gsq-wp-clear') then
+            change = {}
+        end
+    end
+
+    wrapped(M.theme.secondary, M.wp_summary(d))
+    if change ~= nil then
+        M.wp_save(mate.slot, change)
+    end
+end
 
 -- ---------------------------------------------------------------- (F12, server capability "wsset") the WS gear set
 -- One optional set per mate and main job, armor and accessories only: the server puts it on right before a weapon
@@ -10798,6 +11192,7 @@ function M.draw()
     same_if_fits(s(70))
     if button('Refresh##gsq-refresh') then
         S.ws = nil -- (the Weapon Skills section loads again too)
+        S.wp = nil -- (0.4.28: and the preferred weapon skills)
         S.roles = nil -- (0.3.2: and the party roles, when their section is open)
         S.setCache, S.catCache = {}, {} -- (0.3.4: and everything kept from earlier answers)
         M.load_mates()

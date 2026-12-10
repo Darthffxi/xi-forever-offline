@@ -131,6 +131,27 @@ Settings live in `config/addons/GambitsV2/` (per character). An unsaved draft is
 - **Weapon skills** are rules like any other since 0.4.22 (action **Weapon skill**: Best, or one by name; "Add weapon
   skill rules" puts the job's usual ones in). The old Weapon Skills section with its timing settings is gone; what is
   left of it is the **Weapon skill gear set**. The **Save** button stays visible below the rules.
+- **Cure to fit (0.4.28):** an action that casts the highest Cure that does not heal (much) more than the target is
+  missing, worked out from the mate's own healing power when the rule runs (gear, buffs and Level Sync are followed by
+  themselves). A wound smaller than Cure I: no cast. "Best spell of a family: Cure" is still there for the biggest Cure.
+- **Remove ailment (0.4.28):** an action with a tick box per ailment (Petrification, Sleep, Silence, Paralysis, Doom /
+  Curse, Blindness, Poison, Disease; quick choices All and Dangerous). It casts the spell that removes
+  one ticked ailment the target has, always in that order, and does nothing when there is none - so "Party: Always ->
+  Remove ailment" needs no condition. Who gets it is the rule's target: "Mage: Remove ailment [Silence]" keeps Silena
+  for the casters. A rule for one spell placed above still goes first. Both actions need the server's `smart1`.
+- **Erase (chosen effects) (0.4.29):** Erase with its own tick boxes (Slow, Bind, Weight, Elegy, Addle, Max HP / MP down,
+  Bio, Dia, Requiem, Elemental, Attack / Defense down, Accuracy / Evasion down, Magic down, Stat down, Anything else;
+  quick choices All and Dangerous). It is cast when the target has a ticked effect that Erase can remove now, and does
+  nothing otherwise. The ticks decide when, not what: Erase itself removes one erasable effect at random. Needs the
+  server's `smart2`. A Remove ailment rule saved with "Other (Erase)" keeps that tick and works as before.
+- **Skillchain and Enemy action with any target (0.4.29):** these conditions are always about the enemy. They are now
+  offered whatever the rule's target is, and picking one sets the condition to Enemy ("Self: Enemy: a magic burst is
+  possible -> Elemental Seal"). The Stock Black Mage set's Elemental Seal row was saved without that and never ran.
+- **Preferred weapon skills (0.4.28):** in a mate's weapon skill section, an ordered list of up to six weapon skills,
+  picked from what the called mate can use now. With a list, "Weapon skill: Best" chooses only among them: the one that
+  makes the best skillchain when one is open (the higher in the list when several are equal), else the first one it can
+  use. If it can use none of them (another weapon, a lower level), it chooses among all its weapon skills. Stored per
+  mate and main job, so it works with the Stock set too. Needs the server's `wspref1`.
 - **Party roles (0.3.2; at the top of the window since 0.4.26):** a section (remembered) for who the targets **Tank, Melee, Mage and
   Ranged** mean (and who a Bard's role songs reach): you and each squad mate, with a dropdown **Auto / Tank / Melee /
   Mage / Ranged** - the same setting as `!squad partyrole`, stored on the server. **Auto** follows the main job and can
