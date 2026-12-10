@@ -239,10 +239,38 @@ def ensure_service(name):
 
 
 # ---------- servers ----------
+SERVER_LOG_LIMIT = 64 * 1024 * 1024
+
+
+def roll_server_logs(server_dir, limit=SERVER_LOG_LIMIT):
+    """(2026-12-10, Jaymz: map-server.log at 500 MB) the servers add to server\\log\\*.log for ever. Before a server
+    starts (nothing holds the files then), a log over the limit becomes <name>.old.log, replacing the previous one, so
+    the last session before it is still there to send in. Returns the logs rolled over."""
+    folder = os.path.join(server_dir, "log")
+    rolled = []
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return rolled
+    for n in names:
+        path = os.path.join(folder, n)
+        if not n.endswith(".log") or n.endswith(".old.log"):
+            continue
+        try:
+            if os.path.getsize(path) <= limit:
+                continue
+            os.replace(path, path[:-4] + ".old.log")
+            rolled.append(n)
+        except OSError:          # held by something: left for the next start
+            pass
+    return rolled
+
+
 def start_server(cfg, name, logs_dir):
     exe = os.path.join(cfg["server_dir"], exe_name(name))
     if not os.path.exists(exe):
         raise FileNotFoundError(f"Missing {exe} - did the build finish?")
+    roll_server_logs(cfg["server_dir"])
     os.makedirs(logs_dir, exist_ok=True)
     log = open(os.path.join(logs_dir, name + ".log"), "wb")
     # stdin stays open (PIPE) so the server's console reader does not see end-of-file and quit

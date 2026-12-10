@@ -574,15 +574,27 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     for var in (card, dlss, dlssnr):
         var.trace_add("write", refresh)
 
+    # (2026-12-10, Kenny Wong's report and fix) the lookup runs on a thread that only stores its answer: a thread may not call
+    # page.after before the launcher's main loop runs (Tk raises "main thread is not in main loop" and the page stayed on
+    # "Looking at your graphics card..."). The window checks for the answer itself.
+    found = []
+
+    def show_cards():
+        if not found:
+            page.after(100, show_cards)
+            return
+        names = found[0]
+        if not card.get():
+            card.set(dict(CARD_CHOICES)[best_class(names)])
+        seen.set("Windows reports: " + (", ".join(names) if names else "nothing (pick yours)"))
+
     def detect():
-        names = detect_cards()
-        def show():
-            k = best_class(names)
-            if not card.get():
-                card.set(dict(CARD_CHOICES)[k])
-            seen.set("Windows reports: " + (", ".join(names) if names else "nothing (pick yours)"))
-        page.after(0, show)
+        try:
+            found.append(detect_cards())
+        except Exception:       # never leave the page waiting
+            found.append([])
     threading.Thread(target=detect, daemon=True).start()
+    page.after(100, show_cards)
     page.bind("<Visibility>", lambda _e: refresh())   # the Graphics page may have changed meanwhile
     refresh()
     return page
