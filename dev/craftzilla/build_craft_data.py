@@ -12,9 +12,12 @@ Writes  <kit>/craftzilla_items.json                 the launcher (which bag item
         <server>/modules/custom/late/craftzilla.lua (from dev/craftzilla/craftzilla.lua)
         <app>/src/crafting/data.json                the XIFO app (with --app)
 
-What is in it: every synthesis recipe of the era's content (no desynthesis), the items they use and make (name, stack,
+What is in it: every synthesis recipe of the era's content, the items they use and make (name, stack,
 Rare / Ex, the lowest NPC or guild shop price, the auction house simulator's price), the key items some recipes need.
-Run it again when the server's recipes or the kit's price files change."""
+Run it again when the server's recipes or the kit's price files change.
+(2026-12-10, Akiraheaven: "desynth stuff in the app craftzilla") the era's desynthesis recipes go in data.json as
+"desynth" (same shape as "recipes") and their items in craftzilla_items.json / craft_items.json; the game's side
+(craftzilla_data.lua) keeps synthesis only, with the items synthesis uses."""
 import argparse
 import datetime
 import json
@@ -151,7 +154,9 @@ def build(server):
     auction = auction_prices(items)
     kinames = key_item_names(server)
     _v, rows = rows_of(os.path.join(server, "sql", "synth_recipes.sql"))
-    recipes, used, keys, skipped = [], set(), {}, {"desynth": 0, "content": 0, "unknown item": 0, "same item": 0}
+    recipes, desynths, used, keys = [], [], set(), {}
+    skipped = {"desynth content": 0, "content": 0, "unknown item": 0, "same item": 0}
+    synth_used = set()
     for f in rows:
         rid, desynth, ki = int(f[0]), int(f[1]), int(f[2])
         levels = [int(x) for x in f[3:11]]
@@ -159,19 +164,21 @@ def build(server):
         ingredients = [int(x) for x in f[13:21] if int(x)]
         results, qty = [int(x) for x in f[21:25]], [int(x) for x in f[25:29]]
         tag = text(f[30]) or ""
-        if desynth:
-            skipped["desynth"] += 1; continue
+        if desynth and tag not in TAGS:
+            skipped["desynth content"] += 1; continue
         if tag not in TAGS:
             skipped["content"] += 1; continue
         if any(i not in items for i in ingredients + results + [crystal]) or not ingredients or not any(levels):
             skipped["unknown item"] += 1; continue
-        if len(ingredients) == 1 and ingredients[0] == results[0]:
+        if not desynth and len(ingredients) == 1 and ingredients[0] == results[0]:
             skipped["same item"] += 1; continue       # (the wedding ring re-synthesis: its own rule on the server)
         if hq_crystal != crystal + HQ_CRYSTAL_STEP:
             raise SystemExit(f"recipe {rid}: HQ crystal {hq_crystal} is not crystal {crystal} + {HQ_CRYSTAL_STEP}")
         skills = [[i, lv] for i, lv in enumerate(levels) if lv]
-        recipes.append([rid, ki, skills, crystal, ingredients, results, qty, TAGS.index(tag)])
+        (desynths if desynth else recipes).append([rid, ki, skills, crystal, ingredients, results, qty, TAGS.index(tag)])
         used.update(ingredients, results, [crystal, hq_crystal])
+        if not desynth:
+            synth_used.update(ingredients, results, [crystal, hq_crystal])
         if ki:
             keys[ki] = kinames.get(ki, f"Key item {ki}")
     out_items = {}
@@ -184,8 +191,10 @@ def build(server):
         ah = 0 if (it["flags"] & (FLAG_NOAUCTION | FLAG_EX)) else auction.get(i, 0)
         out_items[i] = [pretty(it["short"] or it["name"]), it["stack"], flags, shop, ah, it["sell"]]   # the short name, as item lists show it
     recipes.sort(key=lambda r: (max(lv for _c, lv in r[2]), r[0]))
+    desynths.sort(key=lambda r: (max(lv for _c, lv in r[2]), r[0]))
     data = {"v": 1, "built": datetime.date.today().isoformat(), "crafts": CRAFTS, "tags": TAGS, "hqCrystalStep": HQ_CRYSTAL_STEP,
-            "items": out_items, "keyItems": keys, "recipes": recipes}
+            "items": out_items, "keyItems": keys, "recipes": recipes, "desynth": desynths}
+    data["_synthItems"] = sorted(synth_used)
     return data, skipped
 
 
@@ -224,6 +233,7 @@ def main(argv):
     ap.add_argument("--app")
     args = ap.parse_args(argv)
     data, skipped = build(args.server)
+    synth_items = set(data.pop("_synthItems"))
     compact = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
     targets = []
     ids = sorted(int(i) for i in data["items"])
@@ -238,7 +248,8 @@ def main(argv):
     for path in targets:
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(compact)
-    write_lua(data, os.path.join(HERE, "craftzilla_data.lua"))
+    write_lua(dict(data, items={i: v for i, v in data["items"].items() if i in synth_items}),
+              os.path.join(HERE, "craftzilla_data.lua"))
     # The game's side reads the same data and rules: the add-on (addons-src/craftzilla) and the server's module
     # (modules/custom). dev/craftzilla holds the originals; the copies are made here so they cannot drift apart
     # (dev/craftzilla/test_craftzilla_game.py checks that they are the same files).
@@ -258,7 +269,7 @@ def main(argv):
     by_craft = [sum(1 for r in data["recipes"] if max(r[2], key=lambda s: s[1])[0] == c) for c in range(8)]
     shop = sum(1 for v in data["items"].values() if v[3])
     ah = sum(1 for v in data["items"].values() if v[4])
-    print(f"{len(data['recipes'])} recipes, {len(data['items'])} items ({shop} sold by NPCs or guilds, {ah} with an auction price), "
+    print(f"{len(data['recipes'])} recipes, {len(data['desynth'])} desynthesis, {len(data['items'])} items ({shop} sold by NPCs or guilds, {ah} with an auction price), "
           f"{len(data['keyItems'])} key items, {len(compact) // 1024} KB")
     print("by craft: " + ", ".join(f"{n} {c}" for c, n in zip(CRAFTS, by_craft)))
     print("left out: " + ", ".join(f"{n} {k}" for k, n in skipped.items()))

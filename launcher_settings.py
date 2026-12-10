@@ -218,6 +218,10 @@ S("main.FOV_RETAIL_EXP", "rules", "Comforts", FLAG, "Retail page EXP",
       "page worth 1,000 gives 1,000 EXP; more when \"Experience from Fields/Grounds pages\" is above 1x). Off = the era "
       "cap (the default): a page gives about one monster's worth, at most 200 / 250 / 300 by level. Iron, Steel and "
       "Silver characters always keep the cap.")
+S("main.SQUAD_FALLEN_RECALL", "rules", "Comforts", FLAG, "Call fallen mates anytime",
+  tip="On = a squad mate that fell can be called back right away, even in the middle of a fight (how it worked "
+      "before v0.4.19). Off = the default: a fallen mate can't be called back until the fight is over and a short "
+      "wait has passed; a Raise still brings it back at once. Iron, Steel and Silver characters always wait.")
 S("main.DYNAMIS_LOCKOUT", "rules", "Comforts", FLAG, "Dynamis wait",
   tip="On = 72 hours between Dynamis runs after you register an hourglass, as on Phoenix (the default). Off = no wait.")
 S("fast_travel", "rules", "Travel", SWITCH, "Fast travel", keys=("main.HOMEPOINT_TELEPORT", "main.ENABLE_SURVIVAL_GUIDE"),
