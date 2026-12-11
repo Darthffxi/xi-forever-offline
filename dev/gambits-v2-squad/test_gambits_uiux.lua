@@ -25,6 +25,13 @@ xi = rawget(_G, 'xi') or {}
 dofile(SERVER_ROOT .. '/scripts/enum/effect.codegen.lua')
 dofile(SERVER_ROOT .. '/scripts/enum/mod.codegen.lua')
 dofile(SERVER_ROOT .. '/scripts/enum/magic.lua')
+-- (2026-12-11) the Phoenix update moved xi.magic.spell and xi.magic.spellFamily into generated files: loaded when there
+for _, name in ipairs({ 'spell', 'magic_spell', 'magic_spell_family' }) do
+    local chunk = loadfile(SERVER_ROOT .. '/scripts/enum/' .. name .. '.codegen.lua')
+    if chunk then
+        chunk()
+    end
+end
 dofile(JA_ENUM)
 xi.effectFlag = xi.effectFlag or { DISPELABLE = 1 }
 xi.objType = { PC = 1, TRUST = 2 }
