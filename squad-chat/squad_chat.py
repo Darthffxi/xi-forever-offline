@@ -466,7 +466,9 @@ def save_memory(name: str, memory: dict) -> None:
     MEMORY.mkdir(parents=True, exist_ok=True)
     limit_recent = int(CONFIG["memory"]["recent_limit"])
     limit_journal = int(CONFIG["memory"]["journal_limit"])
-    memory["recent"] = memory["recent"][-limit_recent:]
+    # (2026-12-11, talekeeper) over the limit, the faintest lines go first (banter before what the leader said)
+    if len(memory["recent"]) > limit_recent:
+        memory["recent"] = talekeeper.select_recent(memory["recent"], time.time(), limit_recent)
 
     journal = list(memory.get("journal") or [])
     dropped = max(0, len(journal) - limit_journal) if limit_journal > 0 else len(journal)
@@ -831,7 +833,8 @@ def system_prompt(
         journal = f"- (the only memory that has surfaced: {focus})"
     summary = clean_line(memory.get("summary", "")) or "(no long-term summary yet)"
     recent = "\n".join(
-        f"{item.get('who', '?')}: {item.get('text', '')}" for item in memory.get("recent", [])[-12:]
+        f"{item.get('who', '?')}: {item.get('text', '')}"
+        for item in talekeeper.select_recent(memory.get("recent", []), time.time(), 12)   # (2026-12-11) strongest 12
     ) or "- (no conversation yet)"
     # (2026-11-29, Rysan) each mate's pronouns next to the name, so a mate talking about another one ("why he picked
     # that") gets it right; the leader is in the list as a name only.
@@ -981,10 +984,13 @@ def handle_love_event(name: str, moment: str, fallback: str, stage_word: str) ->
 def remember_exchange(name: str, speaker: str, player_text: str, reply: str) -> None:
     memory = load_memory(name)
     stamp = time.strftime("%Y-%m-%d %H:%M")
+    now = time.time()   # (2026-12-11, talekeeper) each line with its weight and when, so banter fades
     if player_text:
-        memory["recent"].append({"who": speaker, "text": player_text, "time": stamp})
+        memory["recent"].append({"who": speaker, "text": player_text, "time": stamp, "at": now,
+                                 "w": talekeeper.line_weight(speaker, name if speaker in PROFILES else "", leader(), PROFILES)})
     if reply:
-        memory["recent"].append({"who": name, "text": reply, "time": stamp})
+        memory["recent"].append({"who": name, "text": reply, "time": stamp, "at": now,
+                                 "w": talekeeper.line_weight(name, speaker, leader(), PROFILES)})
     memory["last_seen"] = int(time.time())
     save_memory(name, memory)
 

@@ -80,5 +80,33 @@ class Groups(unittest.TestCase):
         self.assertTrue(1.5 <= T.chain_gap(random.Random(2)) <= 4.0)
 
 
+class Memory(unittest.TestCase):
+    mates = {"Kade", "Rino"}
+
+    def test_weights(self):
+        L = "Hurami"
+        self.assertEqual(T.line_weight(L, "", L, self.mates), T.W_LEADER)
+        self.assertEqual(T.line_weight("Kade", L, L, self.mates), T.W_REPLY)
+        self.assertEqual(T.line_weight("Kade", "Rino", L, self.mates), T.W_BANTER)
+        self.assertEqual(T.line_weight("Kade", "narrator", L, self.mates), T.W_EVENT)
+        self.assertEqual(T.line_weight("Aldric", "", L, self.mates), T.W_OTHER)
+
+    def test_banter_fades_leader_stays(self):
+        now = 100000.0
+        leader = {"who": "Hurami", "text": "we promised Ayame", "w": 1.0, "at": now - 3600}
+        banter = [{"who": "Kade", "text": f"b{i}", "w": 0.2, "at": now - 1800 - i} for i in range(30)]
+        kept = T.select_recent([leader] + banter, now, 12)
+        self.assertEqual(kept, [leader])                      # half-hour-old banter has faded away entirely
+        fresh = [{"who": "Kade", "text": f"f{i}", "w": 0.2, "at": now - i} for i in range(20)]
+        kept = T.select_recent([leader] + fresh, now, 12)
+        self.assertIn(leader, kept)                           # never pushed out by a flood of fresh banter
+        self.assertEqual(len(kept), 12)
+        self.assertEqual(kept[0], leader)                     # still in the order it was said
+
+    def test_old_lines_without_weights(self):
+        self.assertEqual(T.strength({"text": "x"}, 5.0), 0.5)
+        self.assertEqual(len(T.select_recent([{"text": "a"}, {"text": "b"}], 5.0, 12)), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

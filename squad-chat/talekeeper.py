@@ -237,3 +237,47 @@ def heard_block(heard: list[tuple[str, str]]) -> str:
         return ""
     return ("Just before you, in party chat:\n" + "\n".join(f"{who}: {line}" for who, line in heard)
             + "\nYou may react to them as well, but answer the leader first and do not repeat what they said.")
+
+
+# ---------- fading memory (2026-12-11, Squad Chatter's weights) ----------
+# Every remembered line has a weight: the leader speaking 1.0, a mate answering the leader 0.8, another adventurer
+# (a bot player) 0.6, a line about something that happened 0.4, mates bantering among themselves 0.2. Banter fades with
+# a 10-minute half-life, the rest slowly (2 hours), so a long chat between mates never pushes out what the leader said.
+W_LEADER, W_REPLY, W_OTHER, W_EVENT, W_BANTER = 1.0, 0.8, 0.6, 0.4, 0.2
+BANTER_HALF_LIFE = 600.0
+SLOW_HALF_LIFE = 7200.0
+FORGET_BELOW = 0.03
+
+
+def line_weight(who: str, answering: str, leader: str, mates) -> float:
+    """The weight of a line `who` said, answering `answering` ('' for nobody: an idle line or an event)."""
+    if who == leader:
+        return W_LEADER
+    if who not in mates:
+        return W_OTHER
+    if answering == leader:
+        return W_REPLY
+    if answering in mates:
+        return W_BANTER
+    if answering in ("", "narrator"):
+        return W_EVENT
+    return W_OTHER
+
+
+def strength(item: dict, now: float) -> float:
+    """How much a remembered line still counts. Lines saved before weights existed count as 0.5, not fading."""
+    weight = float(item.get("w", 0.5) or 0)
+    at = item.get("at")
+    if not at:
+        return weight
+    age = max(0.0, now - float(at))
+    half = BANTER_HALF_LIFE if weight <= W_BANTER else SLOW_HALF_LIFE
+    return weight * 0.5 ** (age / half)
+
+
+def select_recent(items: list, now: float, keep: int) -> list:
+    """The `keep` strongest lines, in the order they were said; faded ones dropped."""
+    scored = [(strength(item, now), i) for i, item in enumerate(items or [])]
+    scored = [pair for pair in scored if pair[0] >= FORGET_BELOW]
+    best = sorted(scored, key=lambda pair: (-pair[0], -pair[1]))[:max(0, keep)]
+    return [items[i] for _, i in sorted(best, key=lambda pair: pair[1])]
