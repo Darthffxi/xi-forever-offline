@@ -2621,5 +2621,71 @@ do
     W.close()
 end
 
+-- ================================================================= 25. (1.71) Squadmates V2: a recruit's squad card
+section('25. (1.71) recrow: every recruit has a squad card (Release and Merits there, no list in the Bots tab)')
+do
+    local recLines = {
+        'squadpanel:cap3|foodforget,recruits,recmerits,recrow',
+        'squadpanel:rec|16000001|Mate2|WHM|75|BLM|37|1', 'squadpanel:recslot|16000001|2|r',
+        'squadpanel:rec|16000002|Mate4|BRD|75|WHM|37|0', 'squadpanel:recslot|16000002|4|e',
+        'squadpanel:recend|2|9',
+    }
+    local W = world()
+    W.command('/menu squad'); W.frame(); feed(W, { extra = recLines }); W.frame(); W.frame()
+    check(W.button('Release##crecrel2') ~= nil and W.button('Release##crecrel4') ~= nil, 'the recruits\' cards (slots 2 and 4) have Release')
+    check(W.button('Release##crecrel1') == nil and W.button('Release##crecrel3') == nil, 'other squad mates\' cards do not')
+    check(W.button('Merits##crecmer2') ~= nil and W.button('Merits##crecmer1') == nil, 'Merits on a recruit\'s card only')
+    local from = #W.sent + 1
+    W.click('Release##crecrel2', 0); W.frame()
+    check(W.said('!recruit release', from) == 0 and W.button('Sure?##crecrel2') ~= nil, 'Release: nothing at the first press, it asks')
+    W.click('Sure?##crecrel2')
+    check(W.said('/say !recruit release Mate2', from) == 1, 'the second press says !recruit release Mate2')
+    from = #W.sent + 1
+    W.click('Merits##crecmer4')
+    check(W.said('/say !recruit merits Mate4 panel', from) == 1, 'Merits on the card asks for its merits')
+    check(W.text('Asking the server for its merits') ~= nil, '... and its page opens under the card')
+    check(W.colors == 0 and W.vars == 0 and W.begins == W.ends, 'the card buttons pop what they push')
+    -- the Bots tab: no list, a line that points to the cards
+    W.command('/menu bots'); W.frame(); for _ = 1, 4 do W.frame(2.5) end
+    check(W.text('2 of 9: each has a card on the Squad tab.') ~= nil, 'the Bots tab says where the recruits are')
+    check(W.button('Dismiss##recdis1') == nil and W.button('Call##reccall2') == nil and W.button('Release##recrel1') == nil,
+        'the Bots tab has no Recruits list')
+    W.close()
+
+    -- a server without recrow: the cards have no Release, the list is as before
+    local O = world()
+    O.command('/menu squad'); O.frame()
+    feed(O, { extra = { 'squadpanel:cap3|foodforget,recruits', 'squadpanel:rec|16000001|Mate2|WHM|75|BLM|37|1', 'squadpanel:recend|1|9' } }); O.frame()
+    check(O.button('Release##crecrel2') == nil, 'without recrow: no Release on the cards')
+    O.close()
+end
+
+-- ================================================================= 26. (1.71) the body switch
+section('26. (1.71) bodymode: Classic / New at the top of the Squad tab')
+do
+    local W = world()
+    W.command('/menu squad'); W.frame()
+    feed(W, { extra = { 'squadpanel:cap3|foodforget,recruits,bodymode', 'squadpanel:body|classic|0' } }); W.frame(); W.frame()
+    check(W.button('Classic##bodyclassic') ~= nil and W.button('New (test)##bodynew') ~= nil, 'with cap3 bodymode: Classic and New (test)')
+    check(W.text('(this world\'s default: not chosen yet)') ~= nil, 'never chosen: it says so')
+    local from = #W.sent + 1
+    W.click('Classic##bodyclassic')
+    check(W.said('!recruit body', from) == 0, 'pressing the one that is on sends nothing')
+    W.click('New (test)##bodynew')
+    check(W.said('/say !recruit body new', from) == 1, 'New (test) says !recruit body new')
+    W.line('squadpanel:body|new|1'); W.frame()
+    check(W.text('(this world\'s default: not chosen yet)') == nil, 'chosen: no default note')
+    from = #W.sent + 1
+    W.click('Classic##bodyclassic')
+    check(W.said('/say !recruit body classic', from) == 1, 'Classic says !recruit body classic')
+    check(W.colors == 0 and W.vars == 0 and W.begins == W.ends, 'the row pops what it pushes')
+    W.close()
+
+    local O = world()
+    O.command('/menu squad'); O.frame(); feed(O); O.frame()
+    check(O.button('Classic##bodyclassic') == nil, 'an older server: no switch')
+    O.close()
+end
+
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

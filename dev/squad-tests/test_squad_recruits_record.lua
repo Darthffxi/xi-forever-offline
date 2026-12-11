@@ -1452,9 +1452,10 @@ do
         end
         return false
     end
-    -- (Aldrica is the leftover of the visit that came and went within a minute: its owner is gone, so its name is free)
-    check('travel: no character is given away while its owner is in the world', not loggedLine('DELETED Aldric') and R.ownerOf(id) == 9 and
-        loggedLine('create Aldrica') and loggedLine('DELETED Aldrica'), table.concat(LOG, ' / '))
+    -- (Aldrica is the leftover of the visit that came and went within a minute. 2026-12-11, Squadmates V2 piece 5: a
+    -- character is never removed for its name any more, so it keeps it and the new one gets the next free name)
+    check('travel: no character is given away while its owner is in the world', not logged('DELETED') and R.ownerOf(id) == 9 and
+        not loggedLine('create Aldric') and not loggedLine('create Aldrica') and logged('create Aldric'), table.concat(LOG, ' / '))
     R.GUEST_KEEP_S = 100 * 86400
 end
 
@@ -1480,13 +1481,14 @@ do
     check('gone: a resident with the same names gets a character of its own', logged('create Aldrica') and R.ownerOf(id) == 5 and not logged('DELETED'))
     check('gone: a resident\'s entry is not a visitor\'s', stateLine(NEXT_ID):find('g = 0', 1, true) ~= nil, stateLine(NEXT_ID))
 
-    -- long after the visitor was last seen: its character's name is free again
+    -- long after the visitor was last seen: (2026-12-11, Squadmates V2 piece 5) its character keeps its name; the new
+    -- one gets the next free name
     local late, mate3 = visitor(8, 'Dan', 60, 'Aldric')
     LOG = {}
     R.GUEST_KEEP_S = -1
     R.callMate(late, mate3)
-    check('gone: a visitor not seen for a long time: its character gives its name to a new one', logged('create Aldric') and logged('DELETED Aldric') and
-        not logged('create Aldrico') and R.isRecruit(id) == false and stateLine(id) == '', table.concat(LOG, ' / '))
+    check('gone: a visitor not seen for a long time: its character keeps its name, the new one is Aldrico', logged('create Aldrico') and
+        not logged('DELETED') and stateLine(id) ~= '', table.concat(LOG, ' / '))
     local residentId = NEXT_ID - 1
     check('gone: the resident still has its own', R.ownerOf(residentId) == 7)
     home.offline = true
@@ -1537,8 +1539,9 @@ do
         jobs = { [1] = { level = 5, exp = 0 } }, equip = {} }
     LOG = {}
     R.callMate(me, SQUADS[5][2])
-    check('same: the name of the character set aside is free', logged('create Aldric') and logged('DELETED Aldric') and not logged('create Aldrica') and
-        stateLine(id) == '', table.concat(LOG, ' / '))
+    -- (2026-12-11, Squadmates V2 piece 5: the character set aside keeps its name; the new one is Aldrica)
+    check('same: the character set aside keeps its name', logged('create Aldrica') and not logged('DELETED') and
+        stateLine(id) ~= '', table.concat(LOG, ' / '))
 end
 
 -- two players in one party: the member's recruit joins through the leader
