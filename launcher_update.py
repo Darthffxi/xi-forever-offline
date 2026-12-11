@@ -363,6 +363,38 @@ def _archive_names(path):
     return names
 
 
+# (2026-12-11) server files that updates up to v0.4.21 took for leftovers on Windows (see remove_stale)
+WRONGLY_REMOVED = (
+    "modules/phoenix/lua/quests/assault_limits.lua",
+    "modules/phoenix/lua/quests/hiddenquests/anniversary_ring.lua",
+)
+
+
+def put_back_wrongly_removed(server, log=print):
+    """Puts WRONGLY_REMOVED back from backups/removed-files, once: an update runs the launcher of before it, so the one that
+    brings this fix still moves them away. A later release that really drops one of them is not undone. Returns the paths."""
+    kept = os.path.join(server, "backups", "removed-files")
+    done = os.path.join(kept, "put-back-quests.txt")
+    if not os.path.isdir(kept) or os.path.exists(done):
+        return []
+    back = []
+    for rel in WRONGLY_REMOVED:
+        source, target = (os.path.join(root, *rel.split("/")) for root in (kept, server))
+        try:
+            if os.path.isfile(source) and not os.path.exists(target):
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                os.replace(source, target)
+                back.append(rel)
+        except OSError as problem:
+            log(f"Could not put a server file back ({rel}): {problem}")
+            return back                    # (tried again at the next PLAY)
+    if back:
+        with open(done, "w", encoding="utf-8") as f:
+            f.write("\n".join(back) + "\n")
+        log(f"Put back {len(back)} server file(s) an update had moved away by mistake: " + ", ".join(back))
+    return back
+
+
 def remove_stale(server, log=print, release_names=None):
     """Moves files an older server release left behind into server/backups/removed-files (nothing is deleted).
     Always the known ones (STALE_SERVER_FILES); with release_names (the new release's files) also any .lua in a folder
@@ -371,7 +403,9 @@ def remove_stale(server, log=print, release_names=None):
         return []
     stale = set(STALE_SERVER_FILES)
     if release_names:
-        release_names = set(release_names)
+        # (2026-12-11) compared the way the system compares file names: the release has modules/phoenix/lua/Quests and .../quests,
+        # which are one folder on Windows, and the two files of the second were taken for leftovers at every update
+        release_names = {os.path.normcase(name) for name in release_names}
         for folder in LOADED_WHOLE:
             root = os.path.join(server, *folder.strip("/").split("/"))
             for dirpath, dirs, files in os.walk(root):
@@ -379,7 +413,7 @@ def remove_stale(server, log=print, release_names=None):
                 for name in files:
                     if name.endswith(".lua"):
                         rel = os.path.relpath(os.path.join(dirpath, name), server).replace(os.sep, "/")
-                        if rel not in release_names:
+                        if os.path.normcase(rel) not in release_names:
                             stale.add(rel)
     moved = []
     for rel in sorted(stale):

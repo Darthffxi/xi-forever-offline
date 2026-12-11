@@ -55,6 +55,34 @@ class StaleFiles(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.server, "modules", "custom", "lua", "mine.lua")))
         self.assertTrue(os.path.exists(os.path.join(self.server, "scripts", "enum", "mount.lua.before-mounts")))
 
+    @unittest.skipUnless(os.name == "nt", "two spellings are one folder on Windows only")
+    def test_a_folder_in_two_spellings_is_no_leftover(self):
+        # (2026-12-11) the release has modules/phoenix/lua/Quests and modules/phoenix/lua/quests
+        make(self.server, "modules/phoenix/lua/Quests/a.lua")
+        make(self.server, "modules/phoenix/lua/quests/assault_limits.lua")
+        make(self.server, "modules/phoenix/lua/Quests/gone.lua")
+        release = {"scripts/enum/inv.codegen.lua", "scripts/enum/action.lua", "scripts/commands/additem.lua",
+                   "modules/era/lua/globals/other.lua", "modules/phoenix/lua/Quests/a.lua",
+                   "modules/phoenix/lua/quests/assault_limits.lua"}
+        moved = up.remove_stale(self.server, log=lambda *_: None, release_names=release)
+        self.assertEqual(moved, ["modules/phoenix/lua/Quests/gone.lua"])
+
+    def test_wrongly_removed_files_come_back_once(self):
+        rel = up.WRONGLY_REMOVED[0]
+        live = os.path.join(self.server, *rel.split("/"))
+        make(self.server, "backups/removed-files/" + rel, "limits")
+        self.assertEqual(up.put_back_wrongly_removed(self.server, log=lambda *_: None), [rel])
+        with open(live, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "limits")
+        # a later release drops it: it stays away
+        os.makedirs(os.path.join(self.server, "backups", "removed-files", *rel.split("/")[:-1]), exist_ok=True)
+        os.replace(live, os.path.join(self.server, "backups", "removed-files", *rel.split("/")))
+        self.assertEqual(up.put_back_wrongly_removed(self.server, log=lambda *_: None), [])
+        self.assertFalse(os.path.exists(live))
+
+    def test_nothing_to_put_back(self):
+        self.assertEqual(up.put_back_wrongly_removed(self.server, log=lambda *_: None), [])
+
     def test_archive_names(self):
         path = os.path.join(self.server, "r.zip")
         with zipfile.ZipFile(path, "w") as z:
