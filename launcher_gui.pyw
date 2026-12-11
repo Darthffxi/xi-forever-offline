@@ -5360,6 +5360,7 @@ class App(tk.Tk):
 
         try:                               # (2026-11-30, Billy, Kroked) files an older server version left behind
             import launcher_update
+            launcher_update.put_back_wrongly_removed(cfg["server_dir"], log=self.say)
             launcher_update.remove_stale(cfg["server_dir"], log=self.say)
         except Exception:
             pass
