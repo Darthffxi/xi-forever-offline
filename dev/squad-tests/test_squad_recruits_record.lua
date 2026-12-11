@@ -912,6 +912,83 @@ do
 end
 
 -----------------------------------
+-- (2026-12-11) a recruit that fell waits as a squad mate that fell (squad.lua xi.squad.fallenWait, stood in here)
+-----------------------------------
+local function fallable(...)
+    for _, ent in ipairs({ ... }) do
+        ent.dead, ent.pos = false, { x = 10, y = 0, z = 20, rot = 64 }
+        function ent:isDead() return self.dead end
+        function ent:getPos() return self.pos end
+        function ent:getCharVar(k) return self.vars[k] or 0 end
+    end
+end
+
+world()
+do
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    fallable(me, b)
+    local over = false
+    xi.squad.fallenWait = function(player, m)
+        if (player.vars['SQUAD_FELL_' .. m.id] or 0) > 0 and not over then
+            return m.name .. ' fell and must wait'
+        end
+    end
+
+    b.dead = true
+    R.tick(1100)
+    check('fall: noted on its owner, as a squad mate\'s', (me.vars.SQUAD_FELL_31 or 0) > 0)
+    b.dead = false -- (a Raise where it fell)
+    R.tick(1200)
+    check('fall: a Raise ends the wait', me.vars.SQUAD_FELL_31 == 0)
+
+    b.dead = true
+    R.tick(1300)
+    b.dead, b.zone, b.pos = false, 230, { x = -50, y = 0, z = 300, rot = 0 } -- (its Home Point)
+    R.tick(1400)
+    check('fall: at its Home Point the wait stands', (me.vars.SQUAD_FELL_31 or 0) > 0)
+    check('fall: in the party, it waits there (the bots\' own way back held)', b.zone == 230 and (b.vars['[Bot]BackAt'] or 0) > 1400)
+    leaveParty(b)
+    R.tick(1500); R.tick(1510)
+    check('fall: out of the party, it is not brought back while it waits', b.zone == 230 and b.party == nil)
+    over = true
+    R.tick(1600); R.tick(1610)
+    check('fall: once the wait is over it comes back', b.zone == 100 and (b.vars['[Bot]BackAt'] or 0) <= 1600, tostring(b.zone) .. ' ' .. tostring(b.vars['[Bot]BackAt']))
+end
+
+world()
+do
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    fallable(me, b)
+    xi.squad.fallenWait = function(player, m)
+        if (player.vars['SQUAD_FELL_' .. m.id] or 0) > 0 then
+            return m.name .. ' fell and must wait'
+        end
+    end
+
+    b.dead = true
+    R.tick(1100)
+    R.dismiss(me, 'Aldric')
+    R.tick(1200); R.tick(1205)
+    check('fall: (dismissed while down)', BOTS[id].online == false)
+    me.said = {}
+    LOG = {}
+    R.call(me, 'Aldric')
+    R.tick(1300); R.tick(1320)
+    check('fall: !recruit call is refused while it waits', said(me, 'fell and must wait') and not logged('login'))
+    me.said = {}
+    R.callMate(me, mate)
+    R.tick(1400)
+    check('fall: and so is the squad\'s call', said(me, 'fell and must wait') and not logged('login'))
+    me.vars.SQUAD_FELL_31 = 0
+    R.call(me, 'Aldric')
+    R.tick(1500)
+    check('fall: called once the wait is over', logged('login ' .. id))
+    xi.squad.fallenWait = nil
+end
+
+-----------------------------------
 -- mob gil: what a recruit gains in its owner's party is handed to the owner (2026-12-10)
 -----------------------------------
 world()
