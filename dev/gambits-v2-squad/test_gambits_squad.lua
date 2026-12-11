@@ -955,6 +955,25 @@ check(sel == 3 and #d2.rules == 3, 'Remove keeps a valid selection')
 d2.rules[1].arg = '61'
 check(d2.rules[1].arg == '61' and d2.rules[2].arg == '50', 'editing one rule leaves the others as they are')
 
+-- (0.4.32, Discord) Duplicate: a deep copy right after the selected rule, selected, without the rule's id
+local d3 = { rules = { M.new_rule(), M.new_rule() } }
+d3.rules[1] = { on = true, target = 'TARGET', cond = 'NOT_STATUS', arg = 'BURN', kind = 'spell', name = 'BURN', retry = '30', id = 'dot-1', nested = { 'a' } }
+d3.rules[2].name = 'REGEN'
+sel = M.duplicate_rule(d3, 1)
+check(sel == 2 and #d3.rules == 3 and d3.dirty, 'Duplicate inserts the copy right after the selected rule and selects it')
+check(d3.rules[2].name == 'BURN' and d3.rules[2].cond == 'NOT_STATUS' and d3.rules[2].arg == 'BURN' and d3.rules[2].retry == '30' and d3.rules[3].name == 'REGEN', 'the copy has every field of the original; the next rule moves down')
+check(d3.rules[2].id == nil and d3.rules[1].id == 'dot-1', 'the copy has no id (the original keeps its own)')
+d3.rules[2].name, d3.rules[2].arg = 'RASP', 'DEX_DOWN'
+d3.rules[2].nested[1] = 'b'
+check(d3.rules[1].name == 'BURN' and d3.rules[1].arg == 'BURN' and d3.rules[1].nested[1] == 'a', 'editing the copy leaves the original as it is (deep copy)')
+check(M.encode_rule(d3.rules[2]):find('dot-1', 1, true) == nil, 'the copy is saved without the original\'s id')
+local full = { rules = {} }
+for i = 1, M.MAX_RULES do full.rules[i] = M.new_rule() end
+check(M.duplicate_rule(full, 2) == 2 and #full.rules == M.MAX_RULES, 'Duplicate does nothing when the set is full')
+local ro = { rules = { M.new_rule() }, readonly = true }
+check(M.duplicate_rule(ro, 1) == 1 and #ro.rules == 1 and not ro.dirty, 'Duplicate does nothing in a read-only set')
+check(M.duplicate_rule(d3, nil) == nil and M.duplicate_rule(d3, 9) == 9 and #d3.rules == 3, 'Duplicate without a selected rule does nothing')
+
 -- ---------------------------------------------------------------- addon: drawing with a stand-in ImGui (balance and no network)
 section('addon: drawing the SQUAD tab with a stand-in ImGui (push/pop balance, no server traffic from local edits)')
 for k, v in pairs({ ImGuiCol_Text = 0, ImGuiCol_Border = 5, ImGuiCol_Button = 21, ImGuiCol_ButtonHovered = 22,

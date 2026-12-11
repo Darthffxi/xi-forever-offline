@@ -5097,6 +5097,35 @@ function M.add_rule(d, sel)
     return at
 end
 
+-- (0.4.32, 2026-12-11, Discord) a copy of the selected rule right after it, selected, to change only its action or a
+-- condition (one DoT rule copied for Rasp, Choke, ...). A deep copy without the rule's id: the copy gets its own place
+-- and never trips the save check "id ... is used twice". Returns the new selected index.
+local function copy_value(v)
+    if type(v) ~= 'table' then
+        return v
+    end
+
+    local t = {}
+    for k, x in pairs(v) do
+        t[k] = copy_value(x)
+    end
+
+    return t
+end
+
+function M.duplicate_rule(d, sel)
+    local r = sel and d.rules[sel]
+    if r == nil or d.readonly or d.uneditable or #d.rules >= M.MAX_RULES then
+        return sel
+    end
+
+    local copy = copy_value(r)
+    copy.id = nil
+    table.insert(d.rules, sel + 1, copy)
+    d.dirty = true
+    return sel + 1
+end
+
 function M.remove_rule(d, sel)
     if sel == nil or d.rules[sel] == nil then
         return sel
@@ -8606,14 +8635,18 @@ local function editor_panel()
             -- (0.3.4) a rule's place is its priority: the two ends in one step instead of up to 31
             same_if_fits(s(80))
             width(s(80))
-            local more = combo('##gsq-rulemore', 0, { 1, 2 }, function(v)
-                return v == 1 and 'Move to top' or v == 2 and 'Move to bottom' or 'More'
+            -- (0.4.32) Duplicate: a copy of the selected rule right after it
+            local more = combo('##gsq-rulemore', 0, { 3, 1, 2 }, function(v)
+                return v == 1 and 'Move to top' or v == 2 and 'Move to bottom' or v == 3 and 'Duplicate' or 'More'
             end, function(v)
-                return v == 1 and 'The selected rule becomes the first: it is tried first.' or v == 2 and 'The selected rule becomes the last: it is tried last.' or nil
+                return v == 1 and 'The selected rule becomes the first: it is tried first.' or v == 2 and 'The selected rule becomes the last: it is tried last.'
+                    or v == 3 and 'A copy of the selected rule right after it, selected: change its action or a condition (one damage-over-time rule copied for Rasp, Choke, ...). Saved only when you press Save.' or nil
             end)
-            tooltip('More for the selected rule: move it to the top or to the bottom.')
+            tooltip('More for the selected rule: duplicate it, or move it to the top or to the bottom.')
             if more == 1 or more == 2 then
                 S.sel, S.checks = M.move_rule_end(d, S.sel, more == 1), {}
+            elseif more == 3 then
+                S.sel, S.checks = M.duplicate_rule(d, S.sel), {}
             end
 
             -- (2026-11-27) ready-made rules, after the selected one

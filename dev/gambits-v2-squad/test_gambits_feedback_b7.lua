@@ -783,7 +783,7 @@ do
     local gs = readAll(LUA_DIR .. '/gambits_squad.lua')
     check(gs:find("text[i] = string.format('%d:%s', wsId, P.name(wsId))", 1, true) ~= nil, 'the wp answer carries id:NAME')
     local gl = readAll(ADDON_DIR .. '/Gambits.lua')
-    check(gl:find("addon.version = '0.4.31'", 1, true) ~= nil, 'Gambits 0.4.31')
+    check(gl:find("addon.version = '0.4.32'", 1, true) ~= nil, 'Gambits 0.4.32')
 end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)
