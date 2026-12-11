@@ -60,7 +60,7 @@ class RolledLooksReachTheRows(unittest.TestCase):
     def test_a_squad_fate_fills_has_its_looks_in_its_rows(self):
         db = world()
         made = hc.fill_random_squad(db, 1, random.Random(7))
-        self.assertEqual(len(made), sq.MAX_SLOTS)
+        self.assertEqual(len(made), hc.RANDOM_SQUAD_SIZE)  # (2026-12-11) nine, though squads hold 18
         races = set()
         for mate_id, race, face in db.execute("SELECT id, race, face FROM squad_mate WHERE charid = 1").fetchall():
             look = db.execute("SELECT value FROM char_vars WHERE charid = 1 AND varname = ?", ("[HC]RSLook%d" % mate_id,)).fetchone()[0]
@@ -89,7 +89,7 @@ class RolledLooksReachTheRows(unittest.TestCase):
                 return value
         db = world()
         hc.fill_random_squad(db, 1, Watched(11))
-        self.assertEqual([what for what, _ in Watched.drawn], [(0, 15), (1, 3)] * sq.MAX_SLOTS, "the face first, then the size")
+        self.assertEqual([what for what, _ in Watched.drawn], [(0, 15), (1, 3)] * hc.RANDOM_SQUAD_SIZE, "the face first, then the size")
         faces = [value for what, value in Watched.drawn if what == (0, 15)]
         sizes = [value for what, value in Watched.drawn if what == (1, 3)]
         looks = [value for _, value in db.execute("SELECT id, value FROM squad_mate m JOIN char_vars v ON v.varname = "

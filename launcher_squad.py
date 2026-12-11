@@ -10,7 +10,7 @@ import re
 RACES = ["Hume M", "Hume F", "Elvaan M", "Elvaan F", "Tarutaru M", "Tarutaru F", "Mithra", "Galka"]  # ids 1-8
 JOBS = ["WAR", "MNK", "WHM", "BLM", "RDM", "THF", "PLD", "DRK", "BST", "BRD", "RNG", "SAM", "NIN", "DRG", "SMN",
         "BLU", "COR", "PUP"]  # ids 1-18 (16-18: the Aht Urhgan jobs, squad.lua v1.17)
-MAX_SLOTS = 9   # squad mates a character can keep (2026-11-29: 9, was 7; 2026-11-26: 7, was 6); the same number as MAX_SLOTS in the server's squad.lua
+MAX_SLOTS = 18  # squad mates a character can keep (2026-12-11, Squadmates V2: 18, room for every recruit; 2026-11-29: 9, was 7; 2026-11-26: 7, was 6); the same number as MAX_SLOTS in the server's squad.lua
 MAX_LEVEL = 75
 
 # Bot players are real characters too, on accounts reserved from this id up

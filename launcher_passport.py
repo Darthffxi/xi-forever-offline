@@ -93,7 +93,7 @@ def _with_hub_rates(tables, charid, rates):
     return tables
 
 GAOL = 131                           # Mordion Gaol: without GM rights a character there can do nothing (jail)
-MAX_MATES = 12                # squad mates one character may bring (the game keeps nine)
+MAX_MATES = 24                # squad mates one character may bring (the game keeps 18 since 2026-12-11, was nine)
 SQUAD_TABLES = ("squad_mate", "squad_job", "squad_equip", "squad_unlock")
 # a mate's own setting: SQUAD_AI_<mate id>, SQUAD_LOOK_<mate id>... and (2026-11-30, Ricc: a random squad rolled new
 # level 1 jobs on the hub and back home) the random squad's rolls, [HC]RSJobs<mate id>, RSFirst, RSLook, RSGrants, RSPrev
@@ -630,18 +630,23 @@ def _put_squad(cur, squad, charid, theirs, keep_ids):
                 cur.execute(f"DELETE FROM `{table}` WHERE squad_id = ?", (mate_id,))
             cur.execute("DELETE FROM squad_mate WHERE id = ?", (mate_id,))
     mapping = {}
-    plain = [c for c in mcols if c not in ("id",)]
+    # (2026-12-11, Squadmates V2) only the columns this world has: a passport from a world with newer squad columns
+    # (call_order, uid) still lands in an older one. An empty uid (a row the other world never gave one) does not
+    # overwrite the one it has here; the map server gives it one at its next start.
+    mine = set(table_columns(cur, "squad_mate"))
+    plain = [c for c in mcols if c not in ("id",) and (not mine or c in mine)]
     for row in sorted(mates["rows"], key=lambda r: r[sloti]):
         values = {c: _dec(v) for c, v in zip(mcols, row)}
         slot = int(values["slot"])
+        cols = [c for c in plain if not (c == "uid" and not values.get("uid"))]
         if keep_ids and slot in here:
-            sets = ", ".join(f"`{c}` = ?" for c in plain if c != "slot")
-            cur.execute(f"UPDATE squad_mate SET {sets} WHERE id = ?", tuple(values[c] for c in plain if c != "slot") + (here[slot],))
+            sets = ", ".join(f"`{c}` = ?" for c in cols if c != "slot")
+            cur.execute(f"UPDATE squad_mate SET {sets} WHERE id = ?", tuple(values[c] for c in cols if c != "slot") + (here[slot],))
             mapping[int(row[idi])] = here[slot]
         else:
-            names = ", ".join(f"`{c}`" for c in plain)
-            cur.execute(f"INSERT INTO squad_mate (`charid`, {names}) VALUES (?, {', '.join('?' for _ in plain)})",
-                        tuple([charid] + [values[c] for c in plain]))
+            names = ", ".join(f"`{c}`" for c in cols)
+            cur.execute(f"INSERT INTO squad_mate (`charid`, {names}) VALUES (?, {', '.join('?' for _ in cols)})",
+                        tuple([charid] + [values[c] for c in cols]))
             mapping[int(row[idi])] = int(cur.lastrowid)
     for table in ("squad_job", "squad_equip"):
         cols = theirs[table]["cols"]

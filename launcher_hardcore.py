@@ -613,9 +613,12 @@ def _roll_mate_model(taken_models, rng):
     return rng.choice(fresh or unused or list(range(1, 9)))
 
 
+RANDOM_SQUAD_SIZE = 9  # (2026-12-11) a random squad is still nine mates (hardcore.lua: the same), though squads hold 18
+
+
 def fill_random_squad(conn, charid, rng=None):
     """(2026-11-29, the user: "when you choose random ... make all the available squaddies and random roll them") fills
-    every free squad slot (launcher_squad.MAX_SLOTS, 9) with a new level 1 mate. Its race and looks are rolled now
+    the free squad slots up to RANDOM_SQUAD_SIZE (9; squads hold 18 since 2026-12-11) with a new level 1 mate. Its race and looks are rolled now
     (char var [HC]RSLook<id>, as hardcore.lua keeps them) and its name fits the race; the server rolls its jobs at its
     first call. Mates already there are kept. Returns the names made. (In game, !squad random on does the same:
     hardcore.lua H.fillRandomSquad.)"""
@@ -634,7 +637,7 @@ def fill_random_squad(conn, charid, rng=None):
             models.add(model)
     made = []
     cur = conn.cursor()
-    for _slot in range(len(taken), sq.MAX_SLOTS):
+    for _slot in range(len(taken), min(RANDOM_SQUAD_SIZE, sq.MAX_SLOTS)):
         model = _roll_mate_model(models, rng)
         for attempt in range(200):
             name = mate_name_for(model, rng) if attempt < 100 else rng.choice(_MATE_SYL1) + rng.choice(_MATE_SYL2)
