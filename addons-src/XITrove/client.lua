@@ -84,7 +84,7 @@ local function valid_record(r, char, scope)
     end
 
     -- (squad bags) the place a deposit or withdrawal was made for: 0 / nothing = the trove, else a squad slot
-    if r.bag ~= nil and (type(r.bag) ~= 'number' or r.bag < 0 or r.bag > 9 or r.bag ~= math.floor(r.bag)) then
+    if r.bag ~= nil and (type(r.bag) ~= 'number' or r.bag < 0 or r.bag > 19 or r.bag ~= math.floor(r.bag)) then -- (0.5.3: 11-19 the squad bag beside an enlisted mate)
         return false
     end
 
@@ -1758,13 +1758,14 @@ function C.new(deps)
         end
 
         local b = S.bagInfo
-        return S.bag, b and (b.name .. '\'s bag') or ('Bag ' .. S.bag), b and b.used or nil, b and b.capacity or nil
+        local what = S.bag > P.OVERFLOW and '\'s squad bag' or '\'s bag'
+        return S.bag, b and (b.name .. what) or ('Bag ' .. S.bag), b and b.used or nil, b and b.capacity or nil
     end
 
     -- Show another place. Refused while a transfer is being checked (its note names the place it was made for).
     function M.set_bag(slot)
         slot = math.floor(tonumber(slot) or -1)
-        if slot < 0 or slot > 9 then
+        if slot < 0 or slot > P.MAX_BAG or slot == P.OVERFLOW then
             return false
         end
 
@@ -1823,7 +1824,7 @@ function C.new(deps)
         to = tonumber(to)
         if S.bagsOff ~= nil then
             return 'off', P.message('nobags')
-        elseif to == nil or to < 0 or to > 9 or to == S.bag then
+        elseif to == nil or to < 0 or to > P.MAX_BAG or to == P.OVERFLOW or to == S.bag then
             return 'wait', 'Choose where to move it.'
         end
 

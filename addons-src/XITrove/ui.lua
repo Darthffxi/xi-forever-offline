@@ -980,7 +980,7 @@ local function move_options()
 
     for _, b in ipairs(S.bags) do
         if b.slot ~= (S.bag or 0) then
-            options[#options + 1] = { key = b.slot, label = string.format('%d %s', b.slot, b.name) }
+            options[#options + 1] = { key = b.slot, label = b.slot > 10 and string.format('%d+ %s (squad bag)', b.slot - 10, b.name) or string.format('%d %s', b.slot, b.name) }
         end
     end
 
@@ -1218,7 +1218,8 @@ function U.draw()
         else
             local options = { { key = 0, label = 'Trove' } }
             for _, b in ipairs(S.bags) do
-                options[#options + 1] = { key = b.slot, label = string.format('%d %s  %d/%d', b.slot, b.name, b.used, b.capacity) }
+                options[#options + 1] = { key = b.slot, label = b.slot > 10 and string.format('%d+ %s (squad bag)  %d/%d', b.slot - 10, b.name, b.used, b.capacity)
+                    or string.format('%d %s  %d/%d', b.slot, b.name, b.used, b.capacity) }
             end
 
             colored(c().muted, 'Show')

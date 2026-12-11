@@ -25,7 +25,8 @@ P.SCOPED    = { put = true, take = true, stat = true, void = true, rows = true, 
 -- The client keeps asking "rows", "item", "put" and "take"; P.wire names the request that goes out.
 P.BAG_OPS   = { rows = 'brows', item = 'bitem', put = 'bput', take = 'btake' }
 P.BAG_BACK  = { bput = 'put', btake = 'take', bmove = 'move' } -- how the answers name them, in the client's words
-P.MAX_BAG   = 9
+P.MAX_BAG   = 19 -- (0.5.3) 1-9 a mate's bag (an enlisted mate's: its recruit's own bags), 11-19 the squad bag beside it
+P.OVERFLOW  = 10 -- (0.5.3) slot 10 + n: the squad bag of the enlisted mate in slot n (what did not fit in its own bags)
 P.MAX_BULK  = 200  -- stored stacks in one "rows" answer (the server gives at most that many)
 P.COMMAND   = '!trove'
 P.MAX_LINE  = 120  -- bytes of a request after "!trove " (the server refuses more)
@@ -726,6 +727,8 @@ P.MESSAGES = {
     nobags     = 'Squad bags are not used in this world. Nothing was moved.',
     nomate     = 'There is no squad mate in that slot. Nothing was moved.',
     worn       = 'That squad mate wears this piece. Take it off first (Squads menu -> Gear). Nothing was moved.',
+    out        = 'That squad mate is out (called). Dismiss it first: its own bags can only be changed while it is away. Nothing was moved.',
+    norecruit  = 'That squad mate\'s own bags cannot be reached now. Nothing was moved.',
     version    = 'This XITrove addon and the server speak different versions. Update both.',
     toolong    = 'The server\'s answer did not fit. Nothing was moved.',
     internal   = 'The server had a problem with that request.',

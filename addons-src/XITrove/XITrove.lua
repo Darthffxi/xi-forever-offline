@@ -20,7 +20,7 @@ still being checked). The theme a character picked is shared with the other XI: 
 
 addon.name    = 'XITrove'
 addon.author  = 'XI: Forever Offline'
-addon.version = '0.5.1'
+addon.version = '0.5.3'
 addon.desc    = 'XITrove: account-wide item storage.'
 addon.link    = ''
 
@@ -573,7 +573,7 @@ ashita.events.register('command', 'xitrove_command', guarded('command', function
             X.open[1] = true
             if X.client then
                 local slot = tonumber(words[3] or '') or 0
-                if slot < 0 or slot > 9 or slot ~= math.floor(slot) then
+                if slot < 0 or slot > 19 or slot == 10 or slot ~= math.floor(slot) then
                     slot = 0
                 end
 

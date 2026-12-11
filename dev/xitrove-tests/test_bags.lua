@@ -77,7 +77,10 @@ do
     check(P.decode('bags', lines('bags|0|0')).ok == true, 'no mates')
     check(P.decode('bags', lines('bag|1|Altair|3|150', 'bags|2|1')) == nil, 'a count that does not match is not an answer')
     check(P.decode('bags', lines('bag|4|Vega|0|150', 'bag|1|Altair|3|150', 'bags|2|1')) == nil, 'slots that do not rise are not an answer')
-    check(P.decode('bags', lines('bag|12|Vega|0|150', 'bags|1|1')) == nil, 'a slot above 9 is not an answer')
+    check(P.decode('bags', lines('bag|20|Vega|0|150', 'bags|1|1')) == nil, 'a slot above 19 is not an answer')
+    -- (0.5.3) 11-19: the squad bag beside an enlisted mate (its recruit's own bags are in its slot)
+    local ov = P.decode('bags', lines('bag|2|Vega|5|560', 'bag|12|Vega|3|150', 'bags|2|1'))
+    check(ov and ov.ok and #ov.bags == 2 and ov.bags[2].slot == 12 and ov.bags[1].capacity == 560, 'a recruit\'s bags and its squad bag beside it')
     local e = P.decode('bags', lines('err|badreq|-'))
     check(e and e.ok == false and e.code == 'badreq', 'an older server')
     local b = P.decode('binfo', lines('binfo|2|Vega|7|150|44|0'))
@@ -508,7 +511,7 @@ do
     check(h.client.set_bag(0) == true, 'back')
     h.settle()
     check(S.bag == 0 and ids(S.cat.rows) == '1:4096x12 2:4098x5', 'the trove again: ' .. ids(S.cat.rows))
-    check(h.client.set_bag(12) == false and h.client.set_bag(-1) == false and S.bag == 0, 'a slot that cannot be')
+    check(h.client.set_bag(20) == false and h.client.set_bag(10) == false and h.client.set_bag(-1) == false and S.bag == 0, 'a slot that cannot be')
 end
 
 section('an answer for the place shown before is not used')
@@ -650,7 +653,7 @@ do
     check(h.sent('bput') == 0 and h.sent('put') == 0, 'no transfer line')
 
     -- a note with a bag that cannot be is not acted on
-    local bad = { ['Tester:' .. sv.scope] = { v = 2, char = 'Tester', scope = sv.scope, reqid = 'x2-bbbb-1', op = 'put', bag = 12, itemId = 4148, qty = 4, slot = 2,
+    local bad = { ['Tester:' .. sv.scope] = { v = 2, char = 'Tester', scope = sv.scope, reqid = 'x2-bbbb-1', op = 'put', bag = 20, itemId = 4148, qty = 4, slot = 2,
                                               row = 0, args = { 'x2-bbbb-1', 2, 4148, 4, FP }, state = 'sent', created = 1 } }
     local h2 = harness(sv, { files = bad })
     h2.settle()

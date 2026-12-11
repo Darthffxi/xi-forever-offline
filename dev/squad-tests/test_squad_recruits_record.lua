@@ -1621,6 +1621,100 @@ do
 end
 
 os.remove(STATE); os.remove(STATE .. '.bak'); os.remove(STATE .. '.tmp')
+-----------------------------------
+-- (2026-12-11, recruits' bags) world level 3: its squad bag goes into its own bags before each log in; released, its
+-- things go back once it is offline
+-----------------------------------
+world()
+do
+    local me, mate = squadOfOne()
+    local FILL, EMPTY = { moved = 3, left = 1 }, { bag = 2, trove = 1, left = 0 }
+    XiTroveRecruitFill = function(owner, id, mateId)
+        LOG[#LOG + 1] = string.format('fill %d %d', id, mateId)
+        return { ok = true, moved = FILL.moved, left = FILL.left }
+    end
+    XiTroveRecruitEmpty = function(owner, id, to)
+        LOG[#LOG + 1] = string.format('empty %d %d', id, to)
+        if BOTS[id].online then return { ok = false, code = 'out' } end
+        return { ok = true, bag = EMPTY.bag, trove = EMPTY.trove, left = EMPTY.left }
+    end
+    R.kit = { levelThree = function() return true end }
+    SV['[Recruit]Enlistment'] = 1
+    LOG = {}
+    R.enlist(me, '2')
+    local id = NEXT_ID
+    R.tick(1000)
+    local fillAt, loginAt = 0, 0
+    for i, l in ipairs(LOG) do
+        if l == 'fill ' .. id .. ' 31' then fillAt = i end
+        if l == 'login ' .. id then loginAt = i end
+    end
+    check('bags: its squad bag goes into its own bags before it logs in', fillAt > 0 and loginAt > fillAt, table.concat(LOG, ', '))
+    check('bags: its owner is told what went in', said(me, 'put 3 stacks from its squad bag into its own bags'))
+    check('bags: and what stayed in the squad bag', said(me, '1 stack stays in Aldric\'s squad bag'))
+    check('bags: the Bag window finds its own bags', R.bagOf(5, 31) == id)
+    R.tick(1003); R.tick(1008)
+    LOG = {}
+    R.tick(1100)
+    check('bags: not again while it is in the world', not logged('fill'))
+    R.dismiss(me, 'Aldric')
+    R.tick(1200); R.tick(1205)
+    check('bags: (dismissed: offline)', BOTS[id].online == false and R.bagOf(5, 31) == id)
+    FILL.moved, FILL.left = 0, 0
+    LOG = {}
+    R.call(me, 'Aldric')
+    R.tick(1300)
+    check('bags: called again: what was put in its squad bag meanwhile goes in first', logged('fill ' .. id) and logged('login ' .. id))
+    R.tick(1303); R.tick(1308)
+    -- released while it is in the world: its things go back once it has logged out
+    me.said = {}
+    check('bags release: accepted', R.release(me, 'Aldric') == true and said(me, 'gives its things back into its squad bag once it has logged out'))
+    LOG = {}
+    R.tick(1400)
+    check('bags release: never while it is online', not logged('empty') or BOTS[id].online == false)
+    R.tick(1405); R.tick(1410)
+    check('bags release: given back into the mate\'s squad bag', logged('empty ' .. id .. ' 31') and BOTS[id].online == false, table.concat(LOG, ', '))
+    check('bags release: its owner is told where', said(me, 'gave its things back: 2 into its squad bag, 1 into your trove'))
+    check('bags release: the squad bag again', R.bagOf(5, 31) == nil)
+    LOG = {}
+    R.tick(1500); R.tick(2500)
+    check('bags release: once only', not logged('empty'))
+    restart()
+    check('bags release: done over a restart too', R.bagOf(5, 31) == nil)
+end
+
+world()
+do
+    -- (2026-12-11, recruits' bags) its things cannot all go back at once: it keeps them and tries again, and its
+    -- character is never spared for a new one meanwhile
+    local me, mate = squadOfOne()
+    local LEFT = 2
+    XiTroveRecruitFill = function() return { ok = true, moved = 1, left = 0 } end
+    XiTroveRecruitEmpty = function(owner, id, to)
+        LOG[#LOG + 1] = string.format('empty %d %d', id, to)
+        return { ok = true, bag = 0, trove = 1, left = LEFT }
+    end
+    R.kit = { levelThree = function() return true end }
+    local b, id = enlisted(me, mate)
+    R.dismiss(me, 'Aldric')
+    R.tick(1100); R.tick(1105)
+    me.said = {}
+    R.release(me, 'Aldric')
+    LOG = {}
+    R.tick(1200); R.tick(1210) -- (away at its release: it logs in once for its issued gear first, then out)
+    R.tick(1220)
+    check('bags full: after its own log in and out', logged('logout ' .. id) and BOTS[id].online == false)
+    R.tick(1230)
+    check('bags full: tried', logged('empty ' .. id .. ' 31'))
+    check('bags full: its owner is told what stays', said(me, '2 stacks stay with Aldric for now'))
+    LOG = {}
+    R.tick(1300); R.tick(1400)
+    check('bags full: not tried at every pass', not logged('empty'))
+    LEFT = 0
+    R.tick(1230 + R.GIVE_EVERY)
+    check('bags full: tried again later', logged('empty ' .. id .. ' 31') and R.bagOf(5, 31) == nil)
+    XiTroveRecruitFill, XiTroveRecruitEmpty = nil, nil
+end
 print(string.format('%d passed, %d failed', passed, failed))
 if failed > 0 then
     error('tests failed')

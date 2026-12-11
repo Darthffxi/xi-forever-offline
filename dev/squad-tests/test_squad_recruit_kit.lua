@@ -137,6 +137,9 @@ local function said(player, part)
 end
 
 local GR, INV, LIVE, K
+local ALLOW = false -- (2026-12-11) !recruit allowance on|off
+local BAGS = {}     -- (2026-12-11, recruits' bags) [mate id] = the bot id whose own bags hold its things (R.bagOf)
+local CRAFT, PARTY
 local function start()
     ENT, MATES, OWNERS, LOG = {}, {}, {}, {}
     GR = { calls = {} }
@@ -145,6 +148,14 @@ local function start()
     end
     GR.hasWeapon = function(bot) return bot.worn[0] ~= nil end
     INV = { needs = {}, addNeeds = function(name, fn) INV.needs[name] = fn end }
+    INV.tidy = function(bot) return 'tidied' end
+    INV.makeRoomFor = function(bot) return 'trashed' end
+    INV.giveable = function(bot) return { { id = 1 } } end
+    CRAFT = { sellables = function() return { 'x' } end, sellPlan = function() return { 'x' } end,
+        hasSellables = function() return true end, sellNow = function() return 'sold' end }
+    PARTY = {}
+    package.loaded['modules/custom/lua/bots_craft'], package.loaded['modules/custom/lua/bots_party'] = CRAFT, PARTY
+    ALLOW, BAGS = false, {}
     LIVE = { supplyMode = function(bot) return 'stocked' end }
     package.loaded['modules/custom/lua/bots_gear'], package.loaded['modules/custom/lua/bots_inventory'] = GR, INV
     package.loaded['modules/custom/lua/bots_live'] = LIVE
@@ -153,6 +164,8 @@ local function start()
         mateOf = function(id) return MATES[id] and MATES[id].id or nil end,
         ownerOf = function(id) return OWNERS[id] end,
         isRecruit = function(id) return OWNERS[id] ~= nil end,
+        allowanceOn = function() return ALLOW end,
+        bagOf = function(ownerId, mateId) return BAGS[mateId] end,
         mateRow = function(ownerId, mateId) for _, mt in pairs(MATES) do if mt.id == mateId then return mt, true end end return nil, true end,
     }
     SQUAD_PUPPET, BotSetAttachments = nil, nil
@@ -494,6 +507,8 @@ do
     local three = true
     package.loaded['modules/custom/lua/squad_bags'] = { worldOn = function() return three end }
     me.said = {}
+    check('allowance: off by default (it uses what is in its bags)', K.allowance(bot, me) == 0 and me.gil == 5000 and #me.said == 0)
+    ALLOW = true
     check('allowance: what it lacks comes from its owner', K.allowance(bot, me) == 1200 and me.gil == 3800 and bot.gil == 1300)
     check('allowance: the owner is told', said(me, '1200 gil from you for its ammunition'), me.said[1])
     need = nil
@@ -554,6 +569,46 @@ do
     ENT[5] = nil
     SQUAD_PUPPET.record = function() return { frame = 'valoredge', head = 'soulsoother', attach = {}, built = 'x' } end
     check('automaton: its owner not in the world', K.automaton(bot) == false)
+end
+
+-----------------------------------
+-- (2026-12-11, recruits' bags) level 3: an enlisted mate whose own bags hold its owner's things
+-----------------------------------
+do
+    local me, bot, mate, e = start()
+    local three = true
+    package.loaded['modules/custom/lua/squad_bags'] = { worldOn = function() return three end }
+    check('owned: not before its bags are its own', K.owned(bot) == false and INV.tidy(bot) == 'tidied')
+    BAGS[31] = bot.id
+    check('owned: once they are', K.owned(bot) == true)
+    -- its squad gear lies in its bags (moved in before its log in): put on, nothing issued
+    for _, id in ipairs({ 16535, 17188, 12432, 13514 }) do bot:addItem(id, 1) end
+    bot:addItem(17320, 40)
+    me.said = {}
+    check('owned: the outfit is put on from what it carries', K.pass(bot, me, e, mate, 'apply') == true and bot.worn[0] == 16535 and
+        bot.worn[2] == 17188 and bot.worn[3] == 17320 and bot.worn[4] == 12432 and bot.worn[13] == 13514)
+    check('owned: nothing is issued', next(K.issued(bot)) == nil and bot:getItemCount(17320) == 40 and bot:getItemCount(13514) == 1)
+    check('owned: a piece it does not carry is named once', said(me, 'does not carry 1 piece of its outfit'), me.said[1])
+    me.said = {}
+    K.pass(bot, me, e, mate, 'apply')
+    check('owned: and not at every log in', #me.said == 0)
+    GR.calls = {}
+    check('owned: the bots\' own dressing and shopping keep off', GR.equipOwned(bot) == 0 and GR.check(bot) == false and #GR.calls == 0)
+    check('owned: no tidying, trashing or giving up', INV.tidy(bot) == 30 - #bot.bag and INV.makeRoomFor(bot, 1) == true and next(INV.giveable(bot)) == nil)
+    check('owned: no room is not made by trashing', INV.makeRoomFor(bot, 99) == false)
+    check('owned: no market sales', CRAFT.hasSellables(bot) == false and #CRAFT.sellables(bot) == 0 and CRAFT.sellNow(bot) == 30 - #bot.bag)
+    local other = entity(16000001, 'Humef') -- a recruited bot player: as before
+    OWNERS[other.id] = 5
+    check('owned: a recruited bot player is tidied as before', INV.tidy(other) == 'tidied' and CRAFT.sellNow(other) == 'sold')
+    -- food (D5): the mate's squad food settings
+    me.vars.SQUAD_FOOD_31, me.vars.SQUAD_FOODM_31 = 4271, 1
+    local rule = PARTY.foodRule(bot)
+    check('food: the mate\'s pick and mode', rule and rule.pick == 4271 and rule.mode == 1)
+    check('food: a recruited bot player eats as a bot', PARTY.foodRule(other) == nil)
+    three = false
+    check('food: levels 1-2 as a bot', PARTY.foodRule(bot) == nil)
+    check('owned: at levels 1-2 its outfit is issued again', K.owned(bot) == true and K.pass(bot, me, e, mate, 'sync') ~= nil)
+    package.loaded['modules/custom/lua/squad_bags'] = nil
 end
 
 print(string.format('%d passed, %d failed', passed, failed))
