@@ -22,6 +22,11 @@ try:  # a world on a server with no AI of its own (the hub): Google's Gemma (cro
 except Exception:
     ai_cloud = None
 KIT = os.path.dirname(os.path.dirname(HERE))
+try:  # (2026-12-11) the shared chat brain (squad-chat/talekeeper.py): the leader's missions, no spoilers
+    sys.path.insert(0, os.path.join(KIT, "squad-chat"))
+    import talekeeper
+except Exception:
+    talekeeper = None
 MEMORY = os.path.join(HERE, "chat_memory")
 MAX_AGE = 60          # seconds: older requests (the server waited already, or a new run) are skipped
 MAX_CHARS = 115       # one chat line (the game shows about this much)
@@ -435,6 +440,11 @@ def answer_lines(cfg, req, stub=False):
     world_text = ("Talk around the server lately (other players): " + "; ".join(gossip) + ".\n") if gossip else ""
     world_text += romance_text(SERVER_DIR, bot, to)
     world_text += festival_text(SERVER_DIR)
+    story = talekeeper.parse_story(req.get("story") or "") if talekeeper else {}
+    reached = talekeeper.story_block(story) if story else ""
+    if reached:   # (2026-12-11) you may be further along yourself, but never give away what comes next for them
+        world_text += (f"{to}'s own missions so far (you may be further along yourself, but never name or hint at a "
+                       f"mission {to} has not reached):\n" + reached.split("\n", 1)[1] + "\n")
     examples = examples_for(text, req.get("kind"), persona)
     if examples:
         world_text += ("How you and the people around you type (only the feel, never copy these): "
@@ -448,6 +458,14 @@ def answer_lines(cfg, req, stub=False):
     started = time.time()
     content = ollama_chat(cfg, messages, {"temperature": 0.9, "top_p": 0.92, "num_ctx": 4096, "num_predict": 110})
     lines = clean_lines(content, bot)
+    spoiler = talekeeper.spoiled(" ".join(lines), story) if (talekeeper and story and lines) else ""
+    if spoiler:   # (2026-12-11) asked once more, then nothing (the server falls back to a short line of its own)
+        log(f"{bot} -> {to}: named {spoiler!r}, which {to} has not reached; asking again")
+        retry = messages + [{"role": "assistant", "content": content or ""},
+                            {"role": "user", "content": f"Say that again without naming {spoiler} or any mission {to} has not reached."}]
+        lines = clean_lines(ollama_chat(cfg, retry, {"temperature": 0.9, "top_p": 0.92, "num_ctx": 4096, "num_predict": 110}), bot)
+        if lines and talekeeper.spoiled(" ".join(lines), story):
+            lines = []
     log(f"{bot} -> {to}: {lines!r} ({time.time() - started:.1f}s, {cfg['model']})")
     if lines:
         mem.setdefault(to, []).append([text, " ".join(lines)])
