@@ -2140,9 +2140,9 @@ M.TEMPLATES = {
             .. 'least 50 % and the BLM does not have the enemy\'s attention.',
         rules = {
             { on = true, target = 'TARGET', cond = 'MB_AVAILABLE', kind = 'burst' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_LT', arg = '30', kind = 'spell', name = 'ASPIR' },
+            { on = true, target = 'TARGET', cond = 'MPP_LT', arg = '30', of1 = 'SELF', kind = 'spell', name = 'ASPIR' },
             { on = true, target = 'TARGET', cond = 'NOT_STATUS', arg = 'BIO', kind = 'family', name = 'BIO', retry = '60' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_GTE', arg = '50', cond2 = 'NOT_HAS_TOP_ENMITY', kind = 'nuke' },
+            { on = true, target = 'TARGET', cond = 'MPP_GTE', arg = '50', of1 = 'SELF', cond2 = 'NOT_HAS_TOP_ENMITY', of2 = 'SELF', kind = 'nuke' },
         },
     } },
     THF = { {
@@ -2175,8 +2175,8 @@ M.TEMPLATES = {
             .. 'does not have the enemy\'s attention (15); Bio an enemy without it (15, every 60 s at most).',
         rules = {
             { on = true, target = 'TARGET', cond = 'CASTING_MA', kind = 'spell', name = 'STUN' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'HPP_LT', arg = '50', kind = 'spell', name = 'DRAIN' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_LT', arg = '30', kind = 'spell', name = 'ASPIR' },
+            { on = true, target = 'TARGET', cond = 'HPP_LT', arg = '50', of1 = 'SELF', kind = 'spell', name = 'DRAIN' },
+            { on = true, target = 'TARGET', cond = 'MPP_LT', arg = '30', of1 = 'SELF', kind = 'spell', name = 'ASPIR' },
             { on = true, target = 'SELF', cond = 'NOT_HAS_TOP_ENMITY', cond2 = 'NOT_STATUS', arg2 = 'LAST_RESORT', kind = 'ja',
               name = 'LAST_RESORT' },
             { on = true, target = 'TARGET', cond = 'NOT_STATUS', arg = 'BIO', kind = 'family', name = 'BIO', retry = '60' },
@@ -2250,9 +2250,9 @@ M.TEMPLATES = {
             .. 'below 1000 TP for TP - checked on the DRG, used on the enemy. The wyvern is the squad\'s: Spirit Link (25) '
             .. 'gives it HP when it is badly hurt, unless this Rule Set uses Spirit Link itself.',
         rules = {
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'HAS_TOP_ENMITY', kind = 'ja', name = 'HIGH_JUMP' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'TP_LT', arg = '1000', kind = 'ja', name = 'JUMP' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'TP_LT', arg = '1000', kind = 'ja', name = 'HIGH_JUMP' },
+            { on = true, target = 'TARGET', cond = 'HAS_TOP_ENMITY', of1 = 'SELF', kind = 'ja', name = 'HIGH_JUMP' },
+            { on = true, target = 'TARGET', cond = 'TP_LT', arg = '1000', of1 = 'SELF', kind = 'ja', name = 'JUMP' },
+            { on = true, target = 'TARGET', cond = 'TP_LT', arg = '1000', of1 = 'SELF', kind = 'ja', name = 'HIGH_JUMP' },
         },
     } },
     BLU = { {
@@ -2309,7 +2309,7 @@ M.TEMPLATES = {
             .. 'choice are not used; its avatar settings still are.',
         rules = {
             { on = true, target = 'MASTER', cond = 'NOT_STATUS', arg = 'HASTE', kind = 'pact', name = 'HASTEGA' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_GTE', arg = '60', kind = 'pact', name = 'CLAW' },
+            { on = true, target = 'TARGET', cond = 'MPP_GTE', arg = '60', of1 = 'SELF', kind = 'pact', name = 'CLAW' },
         },
     } },
 }
@@ -2429,9 +2429,9 @@ M.STOCK_TEMPLATES = {
             .. '(every 60 s) - checked on the DRK, cast on the enemy. /WAR: Berserk, Warcry. /SAM: Hasso, Meditate.' .. STOCK_NOTE,
         rules = {
             selfJa('ARCANE_CIRCLE'), selfJa('LAST_RESORT'), selfJa('SOULEATER'),
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'HPP_LT', arg = '75', cond2 = 'NOT_ENEMY_ECOSYSTEM', arg2 = 'UNDEAD',
+            { on = true, target = 'TARGET', cond = 'HPP_LT', arg = '75', of1 = 'SELF', cond2 = 'NOT_ENEMY_ECOSYSTEM', arg2 = 'UNDEAD',
               kind = 'spell', name = 'DRAIN', retry = '30' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_LT', arg = '50', cond2 = 'NOT_IMMUNE_TO', arg2 = 'ASPIR', of2 = 'ENEMY',
+            { on = true, target = 'TARGET', cond = 'MPP_LT', arg = '50', of1 = 'SELF', cond2 = 'NOT_IMMUNE_TO', arg2 = 'ASPIR', of2 = 'ENEMY',
               cond3 = 'MPP_GTE', arg3 = '1', of3 = 'ENEMY', kind = 'spell', name = 'ASPIR', retry = '60' },
             selfJa('BERSERK'), selfJa('WARCRY'), selfJa('HASSO'), meditate(),
         } },
@@ -2547,8 +2547,8 @@ M.STOCK_TEMPLATES = {
             { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '50', kind = 'pact', name = 'HEALING_RUBY' },
             { on = true, target = 'SELF', cond = 'OUT_OF_COMBAT', cond2 = 'NOT_STATUS', arg2 = 'STONESKIN', kind = 'pact', name = 'EARTHEN_WARD' },
             { on = true, target = 'MASTER', cond = 'NOT_STATUS', arg = 'HASTE', kind = 'pact', name = 'HASTEGA' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_GTE', arg = '60', kind = 'pact', name = 'CLAW' },
-            { on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_GTE', arg = '60', cond2 = 'LVL_LT', arg2 = '10', of2 = 'SELF',
+            { on = true, target = 'TARGET', cond = 'MPP_GTE', arg = '60', of1 = 'SELF', kind = 'pact', name = 'CLAW' },
+            { on = true, target = 'TARGET', cond = 'MPP_GTE', arg = '60', of1 = 'SELF', cond2 = 'LVL_LT', arg2 = '10', of2 = 'SELF',
               kind = 'pact', name = 'POISON_NAILS' },
             { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '50', kind = 'family', name = 'CURE' },
         } },
@@ -9847,8 +9847,7 @@ local function smn_request(words, slot, done, failWhat)
 end
 
 -- (0.4.3, 2026-11-30) the Summoner section's pact rules as Rule Set rules (the "Copy to a new Rule Set" button). Target
--- Enemy -> the target Enemy ("Check Self -> Act on Enemy" when the condition is the Summoner's own MP); "the Summoner's MP"
--- elsewhere -> MP with the subject Self; "out of combat" -> the condition Out of combat; "both" -> two rules (in a fight,
+-- Enemy -> the target Enemy; "the Summoner's MP" -> MP with the subject Self (0.4.31: also with the target Enemy); "out of combat" -> the condition Out of combat; "both" -> two rules (in a fight,
 -- and out of combat). "Protected MP" has no Rule Set form and is left out (counted). Returns rules, protectedCount.
 M.SMN_TO_RS_TARGET = { SELF = 'SELF', MASTER = 'MASTER', PARTY = 'PARTY', ENEMY = 'TARGET' }
 M.SMN_TO_RS_COND   = { MY_MPP_GTE = 'MPP_GTE', MY_MPP_LT = 'MPP_LT' }
@@ -9860,9 +9859,9 @@ function M.smn_rules_to_ruleset(rules)
             protected = protected + (r.protect and 1 or 0)
             local own = M.SMN_TO_RS_COND[r.cond or '']
             local base = { on = r.on ~= false, target = target, kind = 'pact', name = r.pact }
-            if own and target == 'TARGET' then
-                base.target, base.cond, base.arg = 'TRIGGER_SELF_ACTION_TARGET', own, tostring(r.arg)
-            elseif own and target ~= 'SELF' then
+            -- (0.4.31, 2026-12-11, Discord Jaymz) Enemy with "the Summoner's MP": the target Enemy with the condition on This
+            -- mate, as every other target (was the old "Enemy, checked on this mate" target)
+            if own and target ~= 'SELF' then
                 base.cond, base.arg, base.of1 = own, tostring(r.arg), 'SELF'
             elseif own then
                 base.cond, base.arg = own, tostring(r.arg)
