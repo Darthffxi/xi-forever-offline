@@ -281,3 +281,10 @@ def select_recent(items: list, now: float, keep: int) -> list:
     scored = [pair for pair in scored if pair[0] >= FORGET_BELOW]
     best = sorted(scored, key=lambda pair: (-pair[0], -pair[1]))[:max(0, keep)]
     return [items[i] for _, i in sorted(best, key=lambda pair: pair[1])]
+
+
+# ---------- emote reactions (2026-12-11, Squad Chatter's /wave, /bow... at a mate) ----------
+def emote_event(leader: str, verb: str) -> str:
+    """The event for a mate the leader just did an emote at (verb from the server: 'waves', 'bows', 'pokes'...)."""
+    return (f"{leader} just {verb} at you. React to that in one short, natural party-chat line, the way a friend would "
+            "(no asterisks, no describing actions, do not repeat the emote).")

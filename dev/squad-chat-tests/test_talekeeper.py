@@ -108,5 +108,12 @@ class Memory(unittest.TestCase):
         self.assertEqual(len(T.select_recent([{"text": "a"}, {"text": "b"}], 5.0, 12)), 2)
 
 
+class Emotes(unittest.TestCase):
+    def test_event(self):
+        e = T.emote_event("Hurami", "waves")
+        self.assertIn("Hurami just waves at you", e)
+        self.assertIn("no asterisks", e)
+
+
 if __name__ == "__main__":
     unittest.main()

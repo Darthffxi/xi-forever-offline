@@ -10,6 +10,7 @@ The server Lua writes tab-separated lines to in.txt and reads out.txt:
         FIGHT  <target> <target hp%> <your hp%> <your mp%> <mate:hp:mp,...>   (every 5 s while you fight)
         ACT    <kind> <who> <target> [damage]   (pull, won, ws, lowmp, hurt: a moment worth a line)
         WORLD  <near> <friends> <linkshell> <party bots>   (bot players, from bots.lua)
+        EMOTE  <verb> <mate>   (the leader did an emote at that mate: "waves", "bows"...)
         STORY  <area:current:done,done|...>   (the leader's missions, talekeeper.py; every 5 min and on zoning)
         BOTJOIN <name> <job> <level> <zone> / BOTLEAVE <name> <fights> <zone> / BOTSAY <name> <text>
         ZONE   <zone name>
@@ -2295,6 +2296,12 @@ def handle_line(line: str) -> None:
         if len(parts) >= 7:
             set_player(parts[5], parts[6])     # the player's name and race (servers before 2026-11-14 send 5 fields)
         CONTEXT["updated_at"] = time.time()
+    elif kind == "EMOTE" and len(parts) >= 3:
+        # (2026-12-11, talekeeper) the leader did an emote at a squad mate (EMOTE <verb> <mate>): a short reaction
+        name = clean_line(parts[2])
+        if name in PROFILES and name in active_profiles() and not PAUSED:
+            respond(name, leader(), "", event=talekeeper.emote_event(leader(), clean_line(parts[1])), priority=True,
+                    allow_crosstalk=False)
     elif kind == "STORY" and len(parts) >= 2:
         CONTEXT["story"] = talekeeper.parse_story(parts[1])     # (2026-12-11) current and completed missions
     elif kind == "FIGHT" and len(parts) >= 6:
