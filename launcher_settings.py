@@ -81,6 +81,11 @@ S("crowds_chat_ai", "world", "AI chat", SWITCH, "AI-written town and bot chatter
 S("squad_chat", "world", "AI chat", SWITCH, "Squad mates talk",
   tip="Squad mates answer you in party chat with your local Ollama model, each in their own personality. Off = "
       "they use their built-in lines.")
+# (2026-12-11, the shared chat brain's script mode, an idea from Squad Chatter) lighter: no model, no video memory
+S("squad_chat_written", "world", "AI chat", SWITCH, "Squad mates: written lines, no AI",
+  tip="With \"Squad mates talk\" on: they answer, react to your emotes and greet you as a group from the lines written "
+      "for each of them, without the local AI. Nothing is loaded on your graphics card for squad chat. Turn off "
+      "\"AI-written town and bot chatter\" too and Ollama is not started at all.")
 S("events", "world", "Seasonal events", CHOICE, "", options=(("By date", "By date"), ("Always on", "Always on"), ("Off", "Off")),
   tip="By date = each event switched on below runs on its own dates. Always on = they run all year (for trying them out). "
       "Off = no seasonal events at all.")

@@ -288,3 +288,19 @@ def emote_event(leader: str, verb: str) -> str:
     """The event for a mate the leader just did an emote at (verb from the server: 'waves', 'bows', 'pokes'...)."""
     return (f"{leader} just {verb} at you. React to that in one short, natural party-chat line, the way a friend would "
             "(no asterisks, no describing actions, do not repeat the emote).")
+
+
+# ---------- written lines, no AI (2026-12-11, Squad Chatter's script mode) ----------
+SCRIPT_EMOTE = {
+    "waves": ["o/", "hey hey o/", "\\o", "heya!"], "waves goodbye": ["see ya o/", "later!", "bye bye~"],
+    "bows": ["heh, likewise", "oh, so formal today", "right back at you"], "salutes": ["sir yes sir", "o7", "at ease, at ease"],
+    "cheers": ["woo!", "yeah!!", "hehe go team"], "claps": ["thank you, thank you", "heh ty", "^^"],
+    "pokes": ["hey!", "what?", "quit it lol"], "slaps": ["ow!", "what was THAT for", "rude"],
+    "laughs": ["lol what", "haha", "glad you're amused"], "smiles": ["^^", ":)", "hehe"],
+    "dances": ["lol go go", "nice moves", "haha"], "comforts": ["thanks... I needed that", "heh, I'm okay"],
+}
+SCRIPT_EMOTE_ANY = ["haha", "lol", "^^", "hm?", "heh"]
+
+
+def script_emote(verb: str, rng=random) -> str:
+    return rng.choice(SCRIPT_EMOTE.get((verb or "").strip().lower(), SCRIPT_EMOTE_ANY))

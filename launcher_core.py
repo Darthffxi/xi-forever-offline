@@ -1081,7 +1081,7 @@ RATE_DEFAULTS.update({"events": "date"})   # seasonal events: "date" (their own 
 RATE_DEFAULTS.update({"modern_stacks": True})   # item stacks as in today's game (12 / 99); off = Phoenix's era stacks (stack_mode.py)
 RATE_DEFAULTS.update({"full_bags": True})   # every bag (inventory, Mog Safe, Satchel, Sack, Case, Wardrobes) at 80 from the start (crystalboy_quests.lua)
 RATE_DEFAULTS.update({"squad_call_cooldown": 5})   # minutes before a squad mate can be called again (squad.lua)   # bots grow while you are away (bots_growth.lua)
-RATE_DEFAULTS.update({"squad_chat": True})   # squad mates answer in party chat with the local AI (squad-chat/squad_chat.py)
+RATE_DEFAULTS.update({"squad_chat": True, "squad_chat_written": False})   # squad mates answer in party chat with the local AI (squad-chat/squad_chat.py)
 
 # ---------- the world: install-time choice, also on the Rates tab ----------
 # Each world is a set of the switches above. Picking one only fills them in; any switch can still be changed by hand
@@ -1137,7 +1137,9 @@ def population_of(rates):
 def needs_ai(rates):
     """True when something in this world talks through the local AI (Ollama)."""
     chat_ai = rates.get("crowds_chat_ai", True) and (rates.get("crowds", True) or rates.get("bots", True))
-    return bool(rates.get("squad_chat", True) or chat_ai)
+    # (2026-12-11) squad mates on written lines need no model (squad_chat.py --stub)
+    squad_ai = rates.get("squad_chat", True) and not rates.get("squad_chat_written", False)
+    return bool(squad_ai or chat_ai)
 
 
 # ---------- the interface: XIUI (an addon, stable) or XIUIplus (a plugin, alpha) ----------

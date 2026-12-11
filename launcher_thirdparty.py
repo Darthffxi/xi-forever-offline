@@ -675,6 +675,7 @@ SUGGESTED_MODELS = [
     ("gemma4:12b", "default: good chat, about 8 GB of video memory"),
     # (2026-11-22, Yumainai: "ollama pull gemma4:4b failed") there is no gemma4:4b; the small ones are e2b and e4b
     ("gemma4:e2b", "lighter: about 5 GB, for smaller graphics cards"),
+    ("llama3.2:3b", "lightest: about 2 GB, short simple replies (Squad Chatter's default)"),
     ("qwen3:8b", "about 5 GB"),
     ("qwen3:14b", "about 9 GB, needs a strong graphics card"),
     ("mistral-nemo:latest", "about 7 GB"),

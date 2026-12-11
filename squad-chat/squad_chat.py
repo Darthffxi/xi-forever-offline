@@ -673,6 +673,11 @@ def call_ollama(
                 if match:
                     mate = match.group(1).strip()
                     break
+        # (2026-12-11, written lines, no AI) an emote at the mate gets a short written reaction
+        last = messages[-1]["content"] if messages else ""
+        emote = re.search(r"just (.+?) at you\. React", last)
+        if emote:
+            return talekeeper.script_emote(emote.group(1))
         examples = PROFILES.get(mate, {}).get("chat_examples") or ["Aye."]
         return random.choice(examples)
 

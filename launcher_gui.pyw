@@ -1843,6 +1843,8 @@ class RatesTab(tk.Frame):
         ttk.Combobox(inner, values=["off", "realistic", "fast"], state="readonly", textvariable=self.bots_growth,
                      width=8).grid(row=R[14], column=1, padx=6, pady=2)
         self.squad_chat = tk.BooleanVar(value=rates.get("squad_chat", True))
+        # (2026-12-11) written lines, no AI (squad_chat.py --stub): on the Rules page only (launcher_settings)
+        self.squad_chat_written = tk.BooleanVar(value=bool(rates.get("squad_chat_written", False)))
         tk.Checkbutton(inner, text="Squad mates talk: they answer you in party chat with the local AI (Ollama), each with their own personality",
                        variable=self.squad_chat, bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG,
                        wraplength=520, justify="left").grid(row=R[15], column=0, columnspan=2, sticky="w", padx=6, pady=2)
@@ -2171,6 +2173,7 @@ class RatesTab(tk.Frame):
             except (TypeError, ValueError):
                 rates[key] = default
         rates["squad_chat"] = bool(self.squad_chat.get())
+        rates["squad_chat_written"] = bool(self.squad_chat_written.get())   # (2026-12-11) written lines, no AI
         rates["squad_call_cooldown"] = core.clean_call_cooldown(self.squad_call_cooldown.get())
         rates["full_bags"] = bool(self.full_bags.get())
         rates["xitrove"] = bool(self.xitrove.get())
@@ -6109,9 +6112,10 @@ class App(tk.Tk):
         try:
             log = open(os.path.join(LOGS, "squad-chat.log"), "wb")
             self.logfiles.append(log)
-            self.chat_proc = subprocess.Popen(core.py_cmd(script), cwd=folder, stdout=log, stderr=subprocess.STDOUT,
-                                              creationflags=core.NO_WINDOW)
-            self.say("Squad chat started.")
+            written = bool(self.rates.get("squad_chat_written"))   # (2026-12-11) written lines, no AI: --stub
+            self.chat_proc = subprocess.Popen(core.py_cmd(script, *(["--stub"] if written else [])), cwd=folder, stdout=log,
+                                              stderr=subprocess.STDOUT, creationflags=core.NO_WINDOW)
+            self.say("Squad chat started" + (" (written lines, no AI)." if written else "."))
         except Exception as e:
             self.say(f"Squad chat did not start: {e}")
 
