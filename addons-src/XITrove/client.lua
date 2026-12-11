@@ -74,6 +74,12 @@ local function base36(n)
 end
 C.base36 = base36
 
+-- (0.5.4) a place the window can show: 0 the trove, 1-18 a mate's bag, 101-118 the squad bag beside an enlisted mate
+-- (the same numbers as protocol.lua P.isBag; kept here too, as a record is checked before the protocol is known)
+function C.isPlace(n)
+    return n == 0 or (n >= 1 and n <= 18) or (n >= 101 and n <= 118)
+end
+
 -- a record read back from disk is checked like any other input
 local function valid_record(r, char, scope)
     if type(r) ~= 'table' or r.v ~= 2 or r.char ~= char or type(scope) ~= 'string' or r.scope ~= scope or type(r.reqid) ~= 'string' or not string.match(r.reqid, '^[%w_%-]+$')
@@ -83,8 +89,26 @@ local function valid_record(r, char, scope)
         return false
     end
 
-    -- (squad bags) the place a deposit or withdrawal was made for: 0 / nothing = the trove, else a squad slot
-    if r.bag ~= nil and (type(r.bag) ~= 'number' or r.bag < 0 or r.bag > 19 or r.bag ~= math.floor(r.bag)) then -- (0.5.3: 11-19 the squad bag beside an enlisted mate)
+    -- (0.5.4, 18 squad slots) a record from 0.5.3 numbered the squad bag beside an enlisted mate 10 + its slot (11-19);
+    -- that is 100 + its slot now, and 11-18 are mates' slots. Such a record (no "bags = 2") is renumbered as it is read.
+    if r.bags ~= 2 then
+        local function renumber(n)
+            n = tonumber(n)
+            return (n ~= nil and n >= 11 and n <= 19) and (n + 90) or n
+        end
+
+        r.bag = r.bag ~= nil and renumber(r.bag) or nil
+        if r.op == 'move' then
+            r.from, r.to = renumber(r.from), renumber(r.to)
+            r.args[2], r.args[3] = renumber(r.args[2]), renumber(r.args[3])
+        end
+
+        r.bags = 2
+    end
+
+    -- (squad bags) the place a deposit or withdrawal was made for: 0 / nothing = the trove, else a squad slot (1-18) or
+    -- the squad bag beside an enlisted mate (101-118)
+    if r.bag ~= nil and (type(r.bag) ~= 'number' or r.bag ~= math.floor(r.bag) or not C.isPlace(r.bag)) then
         return false
     end
 
@@ -139,7 +163,7 @@ function C.new(deps)
             armed = nil,          -- a press made before the server described the selection: { sel, op }
             mergeAsk = nil,       -- Merge Stacks was pressed and waits for the player's yes: { estimate }
             mergeOff = nil,       -- this server cannot merge (the code it answered): not offered in this session
-            bag = 0,              -- (squad bags) the place the list shows: 0 = the trove, 1-9 = the bag of the mate in that slot
+            bag = 0,              -- (squad bags) the place the list shows: 0 = the trove, 1-18 = the bag of the mate in that slot, 101-118 the squad bag beside it
             bags = nil,           -- the character's mates and their bags, as the server listed them: { { slot, name, used, capacity } }
             bagMode = nil,        -- the character's own choice "mates use their bags" (shown only)
             bagInfo = nil,        -- how full the bag shown is: { slot, name, used, capacity }
@@ -968,6 +992,7 @@ function C.new(deps)
 
     local function begin_transfer(record)
         record.v, record.char, record.scope, record.created, record.state = 2, S.char, S.scope, (deps.time or os.time)(), 'sent'
+        record.bags = 2 -- (0.5.4) bag numbers 1-18 / 101-118
         record.startedAt = now() -- (for the timing shown by "/trove perf" only)
         S.pending = record
         if not save_pending() then
@@ -1714,7 +1739,7 @@ function C.new(deps)
     -- ------------------------------------------------------------ pages
     -- ------------------------------------------------------------ squad bags
     -- Every squad mate of the character has a bag of its own on the server, beside the account's trove. The list in
-    -- the window shows ONE place at a time (S.bag: 0 = the trove, 1-9 = the bag of the mate in that slot), and every
+    -- the window shows ONE place at a time (S.bag: 0 = the trove, 1-18 = the bag of the mate in that slot, 101-118 the squad bag beside it), and every
     -- reading, deposit and withdrawal is made for that place - with the same requests, rules and recovery as for the
     -- trove (P.wire names the bag's request). "Move" carries a stored stack from the place shown to another one
     -- without touching the inventory. Which mates there are and how full their bags are is asked with "bags".
@@ -1765,7 +1790,7 @@ function C.new(deps)
     -- Show another place. Refused while a transfer is being checked (its note names the place it was made for).
     function M.set_bag(slot)
         slot = math.floor(tonumber(slot) or -1)
-        if slot < 0 or slot > P.MAX_BAG or slot == P.OVERFLOW then
+        if not P.isBag(slot) then -- (0.5.4: 0, 1-18, 101-118)
             return false
         end
 
@@ -1818,13 +1843,14 @@ function C.new(deps)
         return true
     end
 
-    -- Move the selected stored stack (the quantity chosen) from the place shown to another: 0 = the trove, 1-9 = the
-    -- bag of the mate in that slot. Sent, recorded, recovered and cancelled like a deposit or withdrawal.
+    -- Move the selected stored stack (the quantity chosen) from the place shown to another: 0 = the trove, 1-18 = the
+    -- bag of the mate in that slot, 101-118 the squad bag beside it. Sent, recorded, recovered and cancelled like a
+    -- deposit or withdrawal.
     function M.check_move(to)
         to = tonumber(to)
         if S.bagsOff ~= nil then
             return 'off', P.message('nobags')
-        elseif to == nil or to < 0 or to > P.MAX_BAG or to == P.OVERFLOW or to == S.bag then
+        elseif to == nil or to ~= math.floor(to) or not P.isBag(to) or to == S.bag then
             return 'wait', 'Choose where to move it.'
         end
 

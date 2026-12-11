@@ -77,10 +77,24 @@ do
     check(P.decode('bags', lines('bags|0|0')).ok == true, 'no mates')
     check(P.decode('bags', lines('bag|1|Altair|3|150', 'bags|2|1')) == nil, 'a count that does not match is not an answer')
     check(P.decode('bags', lines('bag|4|Vega|0|150', 'bag|1|Altair|3|150', 'bags|2|1')) == nil, 'slots that do not rise are not an answer')
-    check(P.decode('bags', lines('bag|20|Vega|0|150', 'bags|1|1')) == nil, 'a slot above 19 is not an answer')
-    -- (0.5.3) 11-19: the squad bag beside an enlisted mate (its recruit's own bags are in its slot)
-    local ov = P.decode('bags', lines('bag|2|Vega|5|560', 'bag|12|Vega|3|150', 'bags|2|1'))
-    check(ov and ov.ok and #ov.bags == 2 and ov.bags[2].slot == 12 and ov.bags[1].capacity == 560, 'a recruit\'s bags and its squad bag beside it')
+    -- (0.5.4, 18 squad slots) 1-18 a mate's bag, 101-118 the squad bag beside an enlisted mate; 19-100 and 119+ are not bags
+    check(P.decode('bags', lines('bag|19|Vega|0|150', 'bags|1|1')) == nil, 'slot 19 is not an answer')
+    check(P.decode('bags', lines('bag|100|Vega|0|150', 'bags|1|1')) == nil, 'slot 100 is not an answer')
+    check(P.decode('bags', lines('bag|119|Vega|0|150', 'bags|1|1')) == nil, 'slot 119 is not an answer')
+    local ov = P.decode('bags', lines('bag|2|Vega|5|560', 'bag|12|Rigel|0|150', 'bag|18|Deneb|1|150', 'bag|102|Vega|3|150', 'bags|4|1'))
+    check(ov and ov.ok and #ov.bags == 4 and ov.bags[2].slot == 12 and ov.bags[4].slot == 102 and ov.bags[1].capacity == 560,
+        'mates in slots 12 and 18, and the squad bag beside an enlisted mate in slot 2 (102)')
+    local many = { }
+    for s = 1, 18 do many[#many + 1] = string.format('bag|%d|M%d|0|150', s, s) end
+    for s = 1, 18 do many[#many + 1] = string.format('bag|%d|M%d|1|150', 100 + s, s) end
+    many[#many + 1] = 'bags|36|1'
+    local all = P.decode('bags', lines((table.unpack or unpack)(many)))
+    check(all and #all.bags == 36, 'eighteen mates, each with a squad bag beside it: 36 bags')
+    check(P.isBag(0) and not P.isBag(0, false) and P.isBag(18) and not P.isBag(19) and P.isBag(101) and P.isBag(118) and not P.isBag(100), 'P.isBag')
+    check(select(1, P.slotOf(112)) == 12 and select(2, P.slotOf(112)) == true and select(2, P.slotOf(12)) == false, 'P.slotOf')
+    local bi = P.decode('binfo', lines('binfo|115|Vega|7|150|44|1'))
+    check(bi and bi.slot == 115, 'binfo of a squad bag beside a mate in slot 15')
+    check(P.decode('binfo', lines('binfo|50|Vega|7|150|44|1')) == nil, 'binfo of slot 50 is not an answer')
     local e = P.decode('bags', lines('err|badreq|-'))
     check(e and e.ok == false and e.code == 'badreq', 'an older server')
     local b = P.decode('binfo', lines('binfo|2|Vega|7|150|44|0'))
@@ -511,7 +525,9 @@ do
     check(h.client.set_bag(0) == true, 'back')
     h.settle()
     check(S.bag == 0 and ids(S.cat.rows) == '1:4096x12 2:4098x5', 'the trove again: ' .. ids(S.cat.rows))
-    check(h.client.set_bag(20) == false and h.client.set_bag(10) == false and h.client.set_bag(-1) == false and S.bag == 0, 'a slot that cannot be')
+    -- (0.5.4) 1-18 and 101-118 are places; 19-100, 119 and -1 are not
+    check(h.client.set_bag(19) == false and h.client.set_bag(100) == false and h.client.set_bag(119) == false
+        and h.client.set_bag(-1) == false and S.bag == 0, 'a slot that cannot be')
 end
 
 section('an answer for the place shown before is not used')
@@ -668,6 +684,20 @@ do
     local h3 = harness(sv3, { files = old })
     h3.settle()
     check(h3.client.S.pending == nil and h3.sent('stat') >= 1 and sv3.applied == 1, 'a note written before squad bags')
+
+    -- (0.5.4, 18 slots) a note from 0.5.3 named the squad bag beside the mate in slot 2 "12"; it is 102 now (no "bags = 2")
+    local sv4 = server()
+    local move = { v = 2, char = 'Tester', scope = sv4.scope, reqid = 'x4-dddd-1', op = 'move', itemId = 4148, qty = 4, slot = 0,
+                   row = 7, args = { 'x4-dddd-1', '12', '0', '7', '4148', '4' }, state = 'sent', created = 1 }
+    local h4 = harness(sv4, { files = { ['Tester:' .. sv4.scope] = move } })
+    h4.settle()
+    check(move.bags == 2 and tonumber(move.args[2]) == 102 and tonumber(move.args[3]) == 0, 'a 0.5.3 move note: bag 12 read as 102')
+    local sv5 = server()
+    local new = { v = 2, bags = 2, char = 'Tester', scope = sv5.scope, reqid = 'x5-eeee-1', op = 'move', itemId = 4148, qty = 4, slot = 0,
+                  row = 7, args = { 'x5-eeee-1', '12', '0', '7', '4148', '4' }, state = 'sent', created = 1 }
+    local h5 = harness(sv5, { files = { ['Tester:' .. sv5.scope] = new } })
+    h5.settle()
+    check(tonumber(new.args[2]) == 12 and h5.sent('stat') >= 1, 'a 0.5.4 note keeps slot 12 (and is checked with the server)')
 end
 
 section('a server without squad bags, and a mate that is not there')

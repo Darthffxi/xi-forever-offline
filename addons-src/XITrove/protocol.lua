@@ -21,12 +21,30 @@ P.VERSION   = 2
 P.PREFIX    = 'XT1'
 P.SCOPED    = { put = true, take = true, stat = true, void = true, rows = true, merge = true, -- requests that must carry the scope
                 brows = true, bput = true, btake = true, bmove = true }
--- Squad bags: the same four requests, asked about the bag of the squad mate in a slot (1-9) instead of the trove.
+-- Squad bags: the same four requests, asked about the bag of the squad mate in a slot (1-18) instead of the trove.
 -- The client keeps asking "rows", "item", "put" and "take"; P.wire names the request that goes out.
 P.BAG_OPS   = { rows = 'brows', item = 'bitem', put = 'bput', take = 'btake' }
 P.BAG_BACK  = { bput = 'put', btake = 'take', bmove = 'move' } -- how the answers name them, in the client's words
-P.MAX_BAG   = 19 -- (0.5.3) 1-9 a mate's bag (an enlisted mate's: its recruit's own bags), 11-19 the squad bag beside it
-P.OVERFLOW  = 10 -- (0.5.3) slot 10 + n: the squad bag of the enlisted mate in slot n (what did not fit in its own bags)
+-- (0.5.4, 18 squad slots) 1-18 a mate's bag (an enlisted mate's: its recruit's own bags), 101-118 the squad bag beside
+-- it (0.5.3: 1-9 and 11-19; slots 10-18 are mates now)
+P.MAX_SLOT  = 18
+P.OVERFLOW  = 100 -- 100 + n: the squad bag of the enlisted mate in slot n (what did not fit in its own bags)
+P.MAX_BAG   = P.OVERFLOW + P.MAX_SLOT
+
+-- a bag number: 1-18 or 101-118 (0, the trove, too when withTrove)
+function P.isBag(n, withTrove)
+    n = tonumber(n)
+    return n ~= nil and ((withTrove ~= false and n == 0) or (n >= 1 and n <= P.MAX_SLOT) or (n > P.OVERFLOW and n <= P.MAX_BAG))
+end
+
+-- the mate's slot of a bag number (12 -> 12, 112 -> 12) and whether it is the squad bag beside an enlisted mate
+function P.slotOf(n)
+    if n > P.OVERFLOW then
+        return n - P.OVERFLOW, true
+    end
+
+    return n, false
+end
 P.MAX_BULK  = 200  -- stored stacks in one "rows" answer (the server gives at most that many)
 P.COMMAND   = '!trove'
 P.MAX_LINE  = 120  -- bytes of a request after "!trove " (the server refuses more)
@@ -106,8 +124,8 @@ function P.body(tag, op, args, scope)
     return body
 end
 
--- The request that goes out for the client's request `op` about the place `bag` (0 or nil = the trove; 1-9 = the bag
--- of the squad mate in that slot): the bag's own request, with the slot after the request id (put, take) or first
+-- The request that goes out for the client's request `op` about the place `bag` (0 or nil = the trove; 1-18 = the bag
+-- of the squad mate in that slot, 101-118 the squad bag beside it): the bag's own request, with the slot after the request id (put, take) or first
 -- (rows, item). "move" (between the trove and a bag, or two bags) names both places itself and is always "bmove".
 function P.wire(op, args, bag)
     bag = tonumber(bag) or 0
@@ -579,7 +597,7 @@ decode.bags = function(lines)
     end
 
     local r = { ok = true, bags = {}, mode = bit(last.fields[2]) }
-    local count = num(last.fields[1], 0, P.MAX_BAG)
+    local count = num(last.fields[1], 0, 2 * P.MAX_SLOT)
     if count == nil or r.mode == nil or count ~= #lines - 1 then
         return nil
     end
@@ -592,7 +610,7 @@ decode.bags = function(lines)
         end
 
         local one = { slot = num(f[1], 1, P.MAX_BAG), name = f[2], used = num(f[3]), capacity = num(f[4]) }
-        if one.slot == nil or one.slot <= before or one.used == nil or one.capacity == nil or type(one.name) ~= 'string' or #one.name > 24 then
+        if one.slot == nil or not P.isBag(one.slot, false) or one.slot <= before or one.used == nil or one.capacity == nil or type(one.name) ~= 'string' or #one.name > 24 then
             return nil
         end
 
@@ -611,7 +629,7 @@ decode.binfo = function(lines)
     end
 
     local r = { ok = true, slot = num(f[1], 1, P.MAX_BAG), name = f[2], used = num(f[3]), capacity = num(f[4]), rev = num(f[5]), mode = bit(f[6]) }
-    if r.slot == nil or r.used == nil or r.capacity == nil or r.rev == nil or r.mode == nil or #r.name > 24 then
+    if r.slot == nil or not P.isBag(r.slot, false) or r.used == nil or r.capacity == nil or r.rev == nil or r.mode == nil or #r.name > 24 then
         return nil
     end
 

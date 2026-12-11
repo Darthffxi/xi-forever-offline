@@ -20,7 +20,7 @@ still being checked). The theme a character picked is shared with the other XI: 
 
 addon.name    = 'XITrove'
 addon.author  = 'XI: Forever Offline'
-addon.version = '0.5.3'
+addon.version = '0.5.4'
 addon.desc    = 'XITrove: account-wide item storage.'
 addon.link    = ''
 
@@ -236,8 +236,9 @@ function store.save(char, r)
     end
 
     local text = string.format('-- XITrove: a transfer that is still being checked with the server. Do not edit.\n'
-        .. 'return { v = 2, char = %q, scope = %q, reqid = %q, op = %q, itemId = %d, qty = %d, row = %d, slot = %d, created = %d, state = %q, args = { %s } }\n',
+        .. 'return { v = 2, bags = 2, char = %q, scope = %q, reqid = %q, op = %q, itemId = %d, qty = %d, row = %d, slot = %d, created = %d, state = %q, args = { %s } }\n',
         r.char, r.scope, r.reqid, r.op, r.itemId, r.qty, r.row or 0, r.slot or 0, r.created or 0, tostring(r.state), table.concat(args, ', '))
+    -- (0.5.4) "bags = 2": the bag numbers in args are 1-18 / 101-118 (client.lua renumbers a note without it)
     local f = io.open(path .. '.tmp', 'wb')
     if not f then
         return false
@@ -573,7 +574,7 @@ ashita.events.register('command', 'xitrove_command', guarded('command', function
             X.open[1] = true
             if X.client then
                 local slot = tonumber(words[3] or '') or 0
-                if slot < 0 or slot > 19 or slot == 10 or slot ~= math.floor(slot) then
+                if slot ~= math.floor(slot) or not P.isBag(slot) then -- (0.5.4: 1-18, 101-118)
                     slot = 0
                 end
 
