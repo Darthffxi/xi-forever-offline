@@ -193,3 +193,47 @@ def addresses_absent(reply: str, present: list[str], everyone: list[str]) -> str
         if any(re.search(p, text, re.IGNORECASE) for p in patterns):
             return name
     return ""
+
+
+# ---------- group replies (2026-12-11, Squad Chatter's GROUP_RE and plan_chain) ----------
+# A line to the whole group lines up several present mates (or bot players) to answer, one after another; the later
+# ones hear what the earlier ones said. A plain greeting on its own counts as said to everyone.
+GROUP_RE = re.compile(
+    r"\b(y'?all|ya'?ll|you all|all of you|you guys|u guys|you lot|guys|everyone|everybody|every1|team|party|squad|"
+    r"folks|gang|friends|peeps|both of you|you two|you three|you four|you five)\b"
+    r"|^\W*(hey|hi|hello|yo|thanks|thank you|ty|gn|night|morning|evening|gj|gz|grats)\W+all\b|@all\b", re.IGNORECASE)
+GREETING_RE = re.compile(r"^\W*(hey+|hi+|hello+|heya|hiya|yo+|sup|howdy|o/|morning|good morning|evening|good evening|"
+                         r"gm|ge|greetings)\W*$", re.IGNORECASE)
+SILENT_BELOW = 0.25   # talkativeness (0.2-3.0, the sheets' scale) under which a mate stays out of a chain
+
+
+def is_group_line(text: str) -> bool:
+    return bool(GROUP_RE.search(text or "") or GREETING_RE.match(text or ""))
+
+
+def plan_chain(present: list[str], text: str, talkativeness, limit: int = 3, rng=random) -> list[str]:
+    """Who answers a group line, in order: anyone named first, then the others drawn by talkativeness (silent ones
+    left out). talkativeness: a function name -> number. At most `limit`, never more than are present."""
+    lowered = (text or "").lower()
+    named = [n for n in present if re.search(rf"\b{re.escape(n.lower())}\b", lowered)]
+    rest = [n for n in present if n not in named and float(talkativeness(n) or 0) >= SILENT_BELOW]
+    order = list(named)
+    while rest and len(order) < limit:
+        weights = [max(0.01, float(talkativeness(n) or 0)) for n in rest]
+        pick = rng.choices(rest, weights=weights, k=1)[0]
+        order.append(pick)
+        rest.remove(pick)
+    return order[:max(limit, len(named))]
+
+
+def chain_gap(rng=random) -> float:
+    """Seconds between two answers of a chain (Squad Chatter: 1.5 to 4)."""
+    return rng.uniform(1.5, 4.0)
+
+
+def heard_block(heard: list[tuple[str, str]]) -> str:
+    """What the mates before this one just answered, for the prompt."""
+    if not heard:
+        return ""
+    return ("Just before you, in party chat:\n" + "\n".join(f"{who}: {line}" for who, line in heard)
+            + "\nYou may react to them as well, but answer the leader first and do not repeat what they said.")

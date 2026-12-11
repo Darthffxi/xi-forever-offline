@@ -55,5 +55,30 @@ class Presence(unittest.TestCase):
         self.assertEqual(T.absent_block(self.everyone, self.everyone), "")
 
 
+class Groups(unittest.TestCase):
+    talk = {"Kade": 1.5, "Rino": 1.0, "Shy": 0.2, "Audi": 2.0}.get
+
+    def test_group_words(self):
+        for line in ("hey y'all", "you guys rock", "hi", "o/", "thanks all!", "@all pull", "morning everyone"):
+            self.assertTrue(T.is_group_line(line), line)
+        for line in ("is that all?", "nice pull", "Kade what time is it", "the party is fun"[:0] or "gj"):
+            self.assertFalse(T.is_group_line(line), line)
+
+    def test_chain_named_first_silent_out_capped(self):
+        present = ["Kade", "Rino", "Shy", "Audi"]
+        for seed in range(20):
+            chain = T.plan_chain(present, "hey everyone, Rino too", self.talk, 3, random.Random(seed))
+            self.assertEqual(chain[0], "Rino")
+            self.assertNotIn("Shy", chain)
+            self.assertEqual(len(chain), 3)
+            self.assertEqual(len(set(chain)), 3)
+        self.assertEqual(T.plan_chain(present, "Shy, you two", self.talk, 1, random.Random(1)), ["Shy"])  # named, even if quiet
+
+    def test_heard(self):
+        self.assertEqual(T.heard_block([]), "")
+        self.assertIn("Kade: hey!", T.heard_block([("Kade", "hey!")]))
+        self.assertTrue(1.5 <= T.chain_gap(random.Random(2)) <= 4.0)
+
+
 if __name__ == "__main__":
     unittest.main()

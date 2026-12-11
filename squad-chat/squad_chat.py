@@ -89,6 +89,7 @@ DEFAULT_CONFIG = {
         "level_chance": 0.6,
         "update_chance": 0.5,
         "max_responders_all": 2,
+        "max_responders_group": 3,      # (2026-12-11) a line to everyone: up to this many answer in turn
         "min_seconds_between_lines": 5,
         "answer_min_seconds": 1.5,
         "max_lines_per_minute": 5,
@@ -1376,6 +1377,7 @@ def respond(
     focus: str = "",
     allow_crosstalk: bool = True,
     priority: bool = False,
+    heard: list | None = None,
 ) -> str | None:
     if PAUSED:
         return None
@@ -1402,6 +1404,8 @@ def respond(
         page = None if (reacting or recalling) else wiki_lookup(text)       # (Wiki answers: only when switched on)
         if page:
             content += wiki_block(page)
+        if heard:
+            content += "\n\n" + talekeeper.heard_block(heard)
         messages.append({"role": "user", "content": content})
 
     raw = call_ollama(messages)
@@ -1527,11 +1531,12 @@ def choose_responders(text: str) -> list[str]:
         return []
 
     lowered = text.lower()
-    if "@all" in lowered or lowered.strip() in {"all", "everyone", "everybody"}:
+    # (2026-12-11, talekeeper) a line to the whole group ("hey y'all", "you guys", "everyone", a plain "hi"): several
+    # mates answer in turn, anyone named first, the others by how talkative they are
+    if talekeeper.is_group_line(text) or lowered.strip() in {"all", "everyone", "everybody"}:
         PARTNER["name"] = ""
-        names = list(pool)
-        random.shuffle(names)
-        return names[: int(CONFIG["reply"]["max_responders_all"])]
+        limit = int(CONFIG["reply"].get("max_responders_group", max(3, int(CONFIG["reply"]["max_responders_all"]))))
+        return talekeeper.plan_chain(pool, text, talkativeness, limit)
 
     mentioned = [
         name for name in pool
@@ -1622,8 +1627,13 @@ def handle_chat(speaker: str, text: str, from_bot: bool = False) -> None:
     responders = choose_responders(text)
     # Log the line and who took it: without this, a quiet squad and a broken one look the same in the log.
     log(f"chat {speaker}: {text[:90]} -> {', '.join(responders) or 'nobody'}")
-    for name in responders:
-        respond(name, speaker, text)
+    heard: list[tuple[str, str]] = []
+    for i, name in enumerate(responders):
+        if i:   # (2026-12-11) a chain: the next mate a moment later, having heard the ones before
+            time.sleep(talekeeper.chain_gap())
+        reply = respond(name, speaker, text, heard=list(heard), allow_crosstalk=len(responders) == 1)
+        if reply:
+            heard.append((name, reply))
 
 
 def handle_event(kind: str, detail: str, chance_key: str) -> None:
