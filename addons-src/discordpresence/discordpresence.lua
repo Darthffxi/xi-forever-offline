@@ -3,7 +3,7 @@ discordpresence 1.0  (XI: Forever Offline, 2026-12-10; by Zadagast)
 Discord Rich Presence: while you play, your Discord profile shows your job, level and zone, and how long you have
 been playing.
 
-    Playing XI: Forever Offline
+    Playing XI Forever Offline
     MNK 12 / WAR 6
     West Ronfaure
     00:42 elapsed
@@ -37,9 +37,10 @@ local ffi = require('ffi');
 local bit = require('bit');
 
 -- The Discord application the presence belongs to: its name is the "Playing ..." line and its Rich Presence art
--- assets hold the picture (key LARGE_IMAGE). Public, like every game's. Empty: the add-on stays idle. This one is
--- Zadagast's, made for the pull request: the project's own application's ID goes here when there is one.
-local DEFAULT_CLIENT_ID = '1580822856462508105';
+-- assets hold the picture (key LARGE_IMAGE). Public, like every game's. Empty: the add-on stays idle. This is the
+-- project's own application, "XI Forever Offline" on Hurami's Discord account (2026-12-11; Discord allows no ":" in
+-- an application's name). The pull request was made with Zadagast's own, 1580822856462508105.
+local DEFAULT_CLIENT_ID = '1581031326679568518';
 local LARGE_IMAGE       = 'xiforever';
 local LARGE_TEXT        = 'XI: Forever Offline';
 

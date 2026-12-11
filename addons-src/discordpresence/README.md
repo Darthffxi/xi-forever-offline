@@ -4,7 +4,7 @@ Discord Rich Presence for XI: Forever Offline. While you play, your Discord prof
 and how long you have been playing:
 
 ```
-Playing XI: Forever Offline
+Playing XI Forever Offline
 MNK 12 / WAR 6
 West Ronfaure
 00:42 elapsed
