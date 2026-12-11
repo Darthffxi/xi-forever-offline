@@ -1,0 +1,59 @@
+"""(2026-12-11) squad-chat/talekeeper.py: missions the leader reached, topic order, who is really there."""
+import os
+import random
+import sys
+import unittest
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "squad-chat")))
+import talekeeper as T  # noqa: E402
+
+
+class Story(unittest.TestCase):
+    def setUp(self):
+        self.story = T.parse_story("windurst:3:0,1,2|zilart:65535:|cop:110:101")
+
+    def test_parse(self):
+        self.assertEqual(self.story["windurst"], {"current": 3, "done": [0, 1, 2]})
+        self.assertEqual(self.story["zilart"]["done"], [])
+        self.assertEqual(T.parse_story("bad||x:y:z")["x"], {"current": T.NO_MISSION, "done": []})
+
+    def test_block_lists_only_reached_missions(self):
+        block = T.story_block(self.story)
+        self.assertIn(T.mission_name("windurst", 3), block)
+        self.assertIn("The Rites of Life", block)
+        self.assertNotIn(T.mission_name("windurst", 5), block)
+        self.assertEqual(T.story_block({}), "")
+
+    def test_spoiler_refused_reached_allowed(self):
+        later = T.mission_name("cop", 128)            # The Mothercrystals, not reached
+        self.assertEqual(T.spoiled(f"Can't wait for {later}!", self.story), later)
+        self.assertEqual(T.spoiled("The Rites of Life was rough.", self.story), "")
+
+    def test_topic_sources(self):
+        profile = {"goal": "find her brother", "hooks": ["owes Kade 500 gil"]}
+        kinds = {T.pick_topic(self.story, "Port Windurst", profile, random.Random(i))[0] for i in range(200)}
+        self.assertTrue({"zone", "mission", "interest"} <= kinds)
+        self.assertEqual(T.pick_topic({}, "", {}, random.Random(1)), ("zone", "Vana'diel"))
+
+
+class Presence(unittest.TestCase):
+    everyone = ["Kade", "Rinonana", "Audi"]
+
+    def test_talking_to_an_absent_mate(self):
+        present = ["Rinonana"]
+        self.assertEqual(T.addresses_absent("Kade, you ready?", present, self.everyone), "Kade")
+        self.assertEqual(T.addresses_absent("Thanks Audi, that was close.", present, self.everyone), "Audi")
+        self.assertEqual(T.addresses_absent("Kade is right here with us.", present, self.everyone), "Kade")
+
+    def test_missing_them_is_fine(self):
+        present = ["Rinonana"]
+        self.assertEqual(T.addresses_absent("Wish Kade were here for this.", present, self.everyone), "")
+        self.assertEqual(T.addresses_absent("Rinonana, watch the left!", present, self.everyone), "")
+
+    def test_absent_block(self):
+        self.assertIn("Kade", T.absent_block(["Rinonana"], self.everyone))
+        self.assertEqual(T.absent_block(self.everyone, self.everyone), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

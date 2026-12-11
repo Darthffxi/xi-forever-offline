@@ -6,6 +6,7 @@ from pathlib import Path
 src = Path(sys.argv[1] if len(sys.argv) > 1 else ".") / "squad_chat.py"
 work = Path(tempfile.mkdtemp())
 shutil.copy(src, work / "squad_chat.py")
+shutil.copy(src.parent / "talekeeper.py", work / "talekeeper.py")   # (2026-12-11) squad_chat imports it
 for d in ("mates", "memory", "logs", "lore", "archive"):
     (work / d).mkdir()
 (work / "lore" / "ffxi_era.md").write_text("Vana'diel, 75 era.", encoding="utf-8")
@@ -111,7 +112,7 @@ check("... Hurami's friends online and linkshell", "friends who are online: Tali
 before = len(out_lines())
 sc.CONFIG["world"]["botjoin_chance"] = 1.0
 sc.handle_line("BOTJOIN\tHumef\tWAR\t22\tValkurm Dunes")
-check("a bot joining goes into every mate's journal", all(any("Humef, a level 22 WAR, joined the party in Valkurm Dunes." == j for j in journal(n)) for n in ("Momo", "Kasumi", "Gio")), journal("Gio"))
+check("a bot joining goes into every mate's journal", all(any("Humef, a level 22 Warrior (WAR), joined the party in Valkurm Dunes." == j for j in journal(n)) for n in ("Momo", "Kasumi", "Gio")), journal("Gio"))
 check("... and a mate greets it", len(out_lines()) == before + 1)
 sc.CONFIG["world"]["botleave_chance"] = 0.0
 sc.handle_line("BOTLEAVE\tHumef\t12\tValkurm Dunes")

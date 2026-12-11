@@ -23,6 +23,9 @@ PlayOnline Tetra Master game, (c) SQUARE ENIX CO., LTD. They are used in tribute
 ## Launcher
 - [LocalXI](https://github.com/seamuswilkie31-dev/LocalXI) by seamuswilkie31-dev: the controller setup (OPTIONS > Controller, launcher_gamepad.py) is ported from its Gamepad.cs (GPL v3).
 
+## Squad chat
+- [Squad Chatter](https://github.com/35MillInteractive/squad-chatter) by Eric Tapia / 35 Mill Interactive (MIT): the squad chat's topic order (your own story, your mission, the zone, a mate's interests), the rule that mates never talk about a mission you have not reached, the present-or-away rule, and the 75-era mission names (squad-chat/talekeeper.py, squad-chat/data/story_names.json) come from it.
+
 ## Downloaded at install, not included here
 Each comes from its official release page and keeps its own license.
 

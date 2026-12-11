@@ -244,6 +244,11 @@
 !/squad-chat/
 /squad-chat/*
 !/squad-chat/squad_chat.py
+# (2026-12-11) topic order, missions, presence (ideas and mission names from Squad Chatter, 35 Mill Interactive)
+!/squad-chat/talekeeper.py
+!/squad-chat/data/
+/squad-chat/data/*
+!/squad-chat/data/story_names.json
 !/squad-chat/README.md
 !/squad-chat/lore/
 !/squad-chat/examples/

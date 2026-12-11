@@ -10,6 +10,7 @@ The server Lua writes tab-separated lines to in.txt and reads out.txt:
         FIGHT  <target> <target hp%> <your hp%> <your mp%> <mate:hp:mp,...>   (every 5 s while you fight)
         ACT    <kind> <who> <target> [damage]   (pull, won, ws, lowmp, hurt: a moment worth a line)
         WORLD  <near> <friends> <linkshell> <party bots>   (bot players, from bots.lua)
+        STORY  <area:current:done,done|...>   (the leader's missions, talekeeper.py; every 5 min and on zoning)
         BOTJOIN <name> <job> <level> <zone> / BOTLEAVE <name> <fights> <zone> / BOTSAY <name> <text>
         ZONE   <zone name>
         LEVEL  <level>
@@ -41,6 +42,9 @@ import urllib.error
 import urllib.request
 from collections import deque
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # (talekeeper.py sits next to this file)
+import talekeeper   # noqa: E402  (2026-12-11) topic order, missions, presence: ideas from Squad Chatter (35 Mill Interactive)
 
 BASE = Path(__file__).resolve().parent
 MATES = BASE / "mates"
@@ -158,7 +162,7 @@ LORE = ""
 PROFILES = {}
 ROMANCE: dict[str, dict] = {}   # (2026-11-27) mate name -> the romance with the leader (LOVE lines, wedding_romance.lua)
 CONTEXT = {"zone": "Vana'diel", "level": 1, "engaged": 0, "party": [], "updated_at": 0,
-           "fight": None, "fight_at": 0, "world": None, "world_at": 0}
+           "fight": None, "fight_at": 0, "world": None, "world_at": 0, "story": {}}
 LAST_FIGHT_LINE = 0.0
 
 # A mood for the day, the same all day for a mate (from the name and the date), like the bot players have.
@@ -842,7 +846,10 @@ def system_prompt(
     fight = fight_block(name) if (CONFIG.get("fight") or {}).get("enabled", True) else ""
     world = world_block() if (CONFIG.get("world") or {}).get("enabled", True) else ""
     love = romance_block(name)
-    extra = "\n".join(part for part in (fight, world, love) if part)
+    # (2026-12-11, talekeeper) the leader's missions so far, and the mates who are not out right now
+    story = talekeeper.story_block(CONTEXT.get("story") or {})
+    away = talekeeper.absent_block(CONTEXT.get("party") or [], list(PROFILES))
+    extra = "\n".join(part for part in (fight, world, love, story, away) if part)
     if extra:
         extra += "\n"
     if reacting:
@@ -1416,6 +1423,17 @@ def respond(
         elif not reply:
             log(f"empty reply for {mate_name}")
             return None
+    # (2026-12-11, talekeeper) never a mission the leader has not reached, never talking to a mate who is not out
+    problem = reply_problem(reply)
+    if problem:
+        log(f"{mate_name}: {problem}, asking again: {reply}")
+        retry = [dict(message) for message in messages]
+        retry[-1]["content"] += f"\n\nDo not do that: {problem}. Say something else."
+        candidate = strip_reply(call_ollama(retry), mate_name)
+        if not candidate or reply_problem(candidate):
+            log(f"{mate_name}: dropped the line ({problem})")
+            return None
+        reply = candidate
     LAST_REPLY[mate_name] = reply
 
     if PAUSED:
@@ -1446,6 +1464,17 @@ def respond(
     if allow_crosstalk:
         schedule_crosstalk(mate_name, reply, chain)
     return reply
+
+
+def reply_problem(reply: str) -> str:
+    """Why a reply may not be said (talekeeper), or ''."""
+    spoiler = talekeeper.spoiled(reply, CONTEXT.get("story") or {})
+    if spoiler:
+        return f"it names \"{spoiler}\", a mission the leader has not reached"
+    away = talekeeper.addresses_absent(reply, active_profiles(), list(PROFILES))
+    if away:
+        return f"it talks to {away}, who is not with the party"
+    return ""
 
 
 def active_profiles() -> list[str]:
@@ -2141,7 +2170,10 @@ def maybe_idle() -> None:
 
     zone = CONTEXT.get("zone", "Vana'diel")
     town = any(word in str(zone).lower() for word in PACK_TOWNS)
-    respond(name, "narrator", "", event=f"The party is in {zone}. Nothing is happening right now. Say one short line in character."
+    # (2026-12-11, talekeeper) what it is about: the leader's own story, their mission, the zone or the mate's interests
+    kind, topic = talekeeper.pick_topic(CONTEXT.get("story") or {}, zone, PROFILES.get(name) or {})
+    log(f"idle {name}: {kind}")
+    respond(name, "narrator", "", event=talekeeper.topic_event(kind, topic, zone)
             + pack_hint("s.idle_town" if town else "s.idle_field", name))
 
 
@@ -2247,6 +2279,8 @@ def handle_line(line: str) -> None:
         if len(parts) >= 7:
             set_player(parts[5], parts[6])     # the player's name and race (servers before 2026-11-14 send 5 fields)
         CONTEXT["updated_at"] = time.time()
+    elif kind == "STORY" and len(parts) >= 2:
+        CONTEXT["story"] = talekeeper.parse_story(parts[1])     # (2026-12-11) current and completed missions
     elif kind == "FIGHT" and len(parts) >= 6:
         def number(value: str) -> int:
             try:
