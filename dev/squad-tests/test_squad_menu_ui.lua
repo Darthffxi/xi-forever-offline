@@ -2482,12 +2482,17 @@ do
     check(W.said('/say !recruit panel') >= 1, 'with cap3 recruits the Bots tab asks: !recruit panel')
     W.line('squadpanel:recend|0|9'); W.frame()
     check(W.text('Recruits') ~= nil and W.text('0 of 9') ~= nil, 'no recruits yet: the list says 0 of 9')
+    check(W.text('Perks: Squadmate comforts. The launcher\'s Rules page chooses; !recruit perks lists them.') == nil,
+        '(1.72) an older server sends no perks line: none shown')
     check(W.text('A recruit is a bot player that belongs to you') ~= nil, '... and what a recruit is')
     W.line('squadpanel:rec|16000001|Aldric|WHM|38|BLM|19|0')
     W.line('squadpanel:rec|16000002|Humef|WAR|40|-|0|1')
     W.line('squadpanel:rec|16000003|Lost|THF|12|-|0|3')
+    W.line('squadpanel:recperks|mixed|supplies,spells')
     W.line('squadpanel:recend|3|9'); W.frame(); W.frame()
     check(W.text('3 of 9') ~= nil, 'three recruits: 3 of 9')
+    check(W.text('Perks: set by a GM (on: supplies, spells). The launcher\'s Rules page chooses the preset; !recruit perks lists them.') ~= nil,
+        '(1.72, Squadmates V2 step 5) recperks: the world\'s perks under the count (set by a GM: the ones that are on)')
     check(W.text('WHM 38 / BLM 19   Away') ~= nil, 'an away recruit: its jobs and "Away"')
     check(W.text('WAR 40   With you') ~= nil, 'a recruit in the party: "With you"')
     check(W.text('Not in this world any more') ~= nil, 'a recruit whose character is gone says so')

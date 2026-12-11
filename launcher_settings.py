@@ -425,6 +425,13 @@ BUFF_RANGE_WARNING = ("Extended keeps the old party-wide reach: buffs land on ev
                       "work with Retail, and that is the reason to pick Extended. Retail is recommended.")
 BUFF_RANGE_NOTE = ("Retail: a buff lands only on mates standing inside the effect's radius, like real players, so positioning "
                    "matters. Extended: it lands on everyone in the party, wherever they stand, so placement has no effect.")
+S("squad_perks", "rules", "Squad", CHOICE, "Squadmate perks",
+  options=(("comforts", "Squadmate comforts"), ("normal", "Normal rules")),
+  tip="For squad mates that come as characters of their own (Squadmates New). Squadmate comforts: free supplies, the "
+      "squad's outfit, spells by level, skills at their maximum, no level lost when they fall, back when you call them, "
+      "no share of gil and drops, your limit breaks and weapon skills, job changes anywhere. Normal rules: none of these, "
+      "they play by the same rules as a bot player you invite. For the whole world; from the next PLAY. A GM can set one "
+      "perk apart in game: !recruit perks.")
 S("buff_range", "rules", "Party buffs", CHOICE, "Buff range",
   options=(("retail", "Retail (recommended)"), ("extended", "Extended")),
   tip="Retail: trusts, squad mates and pets are covered by party buffs (Protectra, Curaga, songs, rolls, Warcry) only inside "

@@ -713,15 +713,19 @@ world()
 do
     local me, mate = squadOfOne()
     local b, id = enlisted(me, mate)
-    check('max skills: off by default', R.maxSkillsOn() == false)
+    -- (Squadmates V2 step 5) max skills is the perk maxSkills: on with the preset "Squadmate comforts" (the default
+    -- without a launcher config); a GM sets it apart from the preset (!recruit maxskills = !recruit perk maxSkills)
+    check('max skills: on with the default preset (Squadmate comforts)', R.maxSkillsOn() == true)
+    xi.testCommand.c.onTrigger(me, 'maxskills', 'off')
+    check('max skills: only a GM switches it', R.maxSkillsOn() == true and said(me, 'Only a GM'))
+    me.gm = 1
+    xi.testCommand.c.onTrigger(me, 'maxskills', 'off')
+    check('max skills: a GM switches it off', R.maxSkillsOn() == false)
     b.skills[1] = 100
     b.skills[2] = 99999
     b.skills[33] = 0
     R.tick(1100)
     check('max skills off: a skill stays where it is', b.skills[1] == 100)
-    xi.testCommand.c.onTrigger(me, 'maxskills', 'on')
-    check('max skills: only a GM switches it', R.maxSkillsOn() == false and said(me, 'Only a GM'))
-    me.gm = 1
     xi.testCommand.c.onTrigger(me, 'maxskills', 'on')
     check('max skills: a GM switches it on', R.maxSkillsOn() == true)
     R.tick(1200)

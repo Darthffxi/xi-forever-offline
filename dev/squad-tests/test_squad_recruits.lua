@@ -159,7 +159,10 @@ do
     me.said = {}
     R.panel(me)
     check('panel: its line', me.said[1] == 'squadpanel:rec|16000001|Aldric|WHM|38|-|0|1')
-    check('panel: the end line', me.said[2] == 'squadpanel:recend|1|18')
+    -- (Squadmates V2 step 5) the world's perks before the end line: all on with the default preset
+    check('panel: the perks line', me.said[2] == 'squadpanel:recperks|comforts|supplies,sharedGear,spells,maxSkills,keepLevel,callBack,fastRest,noShare,noPlace,ownerMerits,ownerProgress,jobAnywhere,levelLimit',
+        tostring(me.said[2]))
+    check('panel: the end line', me.said[3] == 'squadpanel:recend|1|18')
 end
 
 world()

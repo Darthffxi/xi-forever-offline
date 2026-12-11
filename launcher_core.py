@@ -1057,6 +1057,11 @@ BOTS_ROSTER_MAX, BOTS_ONLINE_MAX = 2000, 1500
 RATE_DEFAULTS.update({"bots_growth": "realistic"})
 BUFF_RANGES = ("retail", "extended")   # party buffs on trusts, squad mates and pets: inside the effect's radius, or at any distance
 RATE_DEFAULTS.update({"buff_range": "retail"})   # map.lua TRUST_AOE_RANGE (newer servers only; older ones skip it)
+# (2026-12-11, Squadmates V2 step 5) the perks of a squad mate's body, a preset for the whole world (design 3.3):
+# "comforts" = Squadmate comforts (all on, as Classic), "normal" = Normal rules (all off: it plays as any bot player).
+# modules/custom/lua/perks_config.lua, read by modules/custom/v2/member.lua (an older server ignores the file).
+SQUAD_PERKS = ("comforts", "normal")
+RATE_DEFAULTS.update({"squad_perks": "comforts"})
 RATE_DEFAULTS.update({"bots_head_start": False, "bots_head_start_done": False})   # one-time bot head start (bots_growth.lua)
 RATE_DEFAULTS.update({"squad_all_gear": False})   # (Yache) every piece of gear counts as given to the squad (squad.lua squadAllGear)
 RATE_DEFAULTS.update({"bots_pass_loot": True})   # (delukard) bot players in your party pass every drop at once (bots.cpp)
@@ -1263,6 +1268,10 @@ def write_crowds_config(server_dir, rates):
             clean_call_cooldown(rates.get("squad_call_cooldown", 5)), "true" if rates.get("spell_scrolls", False) else "false",
             "true" if rates.get("squad_keep_gear", False) else "false", "true" if rates.get("training_dummies", True) else "false",
             "true" if rates.get("squad_all_gear", False) else "false"))
+    with open(os.path.join(module_dir, "perks_config.lua"), "w", encoding="utf-8", newline="\n") as f:
+        perks = rates.get("squad_perks", "comforts")
+        f.write("-- Written by the XI: Forever Offline launcher (Rules page). Do not edit: it is rewritten every launch.\n")
+        f.write("return { preset = '%s' }\n" % (perks if perks in SQUAD_PERKS else "comforts"))
     with open(os.path.join(module_dir, "storage_config.lua"), "w", encoding="utf-8", newline="\n") as f:
         f.write("-- Written by the XI: Forever Offline launcher (Rates tab). Do not edit: it is rewritten every launch.\n")
         f.write("return { full_bags = %s }\n" % ("true" if rates.get("full_bags", True) else "false"))
@@ -1394,6 +1403,8 @@ def load_rates(here):
             rates["squad_chat"] = bool(saved["squad_chat"])
         if saved.get("bots_growth") in ("off", "realistic", "fast"):
             rates["bots_growth"] = saved["bots_growth"]
+        if saved.get("squad_perks") in SQUAD_PERKS:
+            rates["squad_perks"] = saved["squad_perks"]
         if saved.get("buff_range") in BUFF_RANGES:
             rates["buff_range"] = saved["buff_range"]
         for key in ("bots_head_start", "bots_head_start_done"):
@@ -1540,6 +1551,7 @@ def apply_preset(rates, name):
     for key, default in (("crowds_chat", True), ("crowds_chat_amount", "normal"), ("crowds_chat_ai", True),
                          ("crowds_field", True), ("crowds_field_parties", 1),
                          ("bots", True), ("bots_roster", 300), ("bots_online", 180), ("bots_growth", "realistic"), ("buff_range", "retail"),
+                         ("squad_perks", "comforts"),
                          ("squad_chat", True), ("bots_head_start", False), ("bots_head_start_done", False),
                          ("squad_call_cooldown", 5), ("full_bags", True), ("modern_stacks", True), ("spell_scrolls", False), ("squad_keep_gear", False), ("training_dummies", False), ("training_dummies_explicit", False), ("bots_pass_loot", True), ("squad_all_gear", False),
                          ("xitrove", False),      # (a preset never switches XITrove on or off: it keeps what this PC has)
@@ -1549,6 +1561,8 @@ def apply_preset(rates, name):
     out["crowds_per_zone"] = rates.get("crowds_per_zone", 15)
     if out["buff_range"] not in BUFF_RANGES:
         out["buff_range"] = "retail"
+    if out["squad_perks"] not in SQUAD_PERKS:
+        out["squad_perks"] = "comforts"
     for key in EXTRAS_KEYS:
         out[key] = rates.get(key, True)
     out["main.MAX_LEVEL"] = rates.get("main.MAX_LEVEL", 75)

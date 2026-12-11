@@ -1854,6 +1854,8 @@ class RatesTab(tk.Frame):
         self.buff_range = tk.StringVar(value=rates.get("buff_range", "retail") if rates.get("buff_range") in core.BUFF_RANGES else "retail")
         ttk.Combobox(inner, values=list(core.BUFF_RANGES), state="readonly", textvariable=self.buff_range, width=8).grid(
             row=R[40], column=1, padx=6, pady=2)
+        # (2026-12-11, Squadmates V2 step 5) shown on the Rules page (launcher_settings.py squad_perks), kept here
+        self.squad_perks = tk.StringVar(value=rates.get("squad_perks") if rates.get("squad_perks") in core.SQUAD_PERKS else "comforts")
         # One time per server: once a PLAY has used it, the switch is gone for good
         self.head_start_done = bool(rates.get("bots_head_start_done", False))
         self.bots_head_start = tk.BooleanVar(value=bool(rates.get("bots_head_start", False)) and not self.head_start_done)
@@ -2059,7 +2061,8 @@ class RatesTab(tk.Frame):
                  "event_harvest", "event_starlight", "event_egg_hunt", "event_horro", "event_doll") + tuple(core.EXTRAS_KEYS)
     TEXT_KEYS = (("crowds_per_zone", "crowds_size"), ("crowds_chat_amount", "crowds_chat_amount"),
                  ("crowds_field_parties", "crowds_field_parties"), ("bots_roster", "bots_roster"), ("bots_online", "bots_online"),
-                 ("bots_growth", "bots_growth"), ("buff_range", "buff_range"), ("squad_call_cooldown", "squad_call_cooldown"))
+                 ("bots_growth", "bots_growth"), ("buff_range", "buff_range"), ("squad_perks", "squad_perks"),
+                 ("squad_call_cooldown", "squad_call_cooldown"))
 
     def apply_values(self, values):
         """Puts a whole set of settings (a loaded profile) into the tab. Nothing is saved until PLAY."""
@@ -2159,6 +2162,8 @@ class RatesTab(tk.Frame):
         rates["bots_growth"] = growth if growth in ("off", "realistic", "fast") else "realistic"
         buff = self.buff_range.get()
         rates["buff_range"] = buff if buff in core.BUFF_RANGES else "retail"
+        perks = self.squad_perks.get()
+        rates["squad_perks"] = perks if perks in core.SQUAD_PERKS else "comforts"
         for key, var, lo, hi, default in (("bots_roster", self.bots_roster, 0, core.BOTS_ROSTER_MAX, 100),
                                           ("bots_online", self.bots_online, 0, core.BOTS_ONLINE_MAX, 50)):
             try:
