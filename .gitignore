@@ -221,6 +221,8 @@
 !/addons-src/squadpass/
 !/addons-src/craftzilla/
 !/addons-src/worldmonitor/
+# (2026-12-10) Discord Rich Presence (Zadagast)
+!/addons-src/discordpresence/
 
 # ---- server modules (copies kept with the kit) ----
 !/squad-behavior/

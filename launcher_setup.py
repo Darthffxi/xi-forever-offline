@@ -819,6 +819,7 @@ OWN_ADDONS = ("Gambits", "autobox", "followme", "servermenu", "squadpanel", "sti
               "squadpass",  # (2026-12-03, Kiko) squad mates beside you stop holding you up: copied, and switched on once (ONCE_ADDONS, below)
               "worldmonitor",  # (2026-12-04, the user) kenny-wong's World monitor in game (/wm): copied, not started (off by default)
               "craftzilla", # (2026-12-03) Craftzilla in the game (/craftzilla): Biscuit crafts with what is in your bags: copied, not started (off by default; the Addons page turns it on)
+              "discordpresence",  # (2026-12-10, Zadagast) Discord Rich Presence (/drp): copied, and switched on once (ONCE_ADDONS, below)
               "XITrove")    # (XITrove M3) copied, not started here: PLAY loads it while XITrove is on (see above)
 STOCK_ADDONS = ("distance", "fps", "move", "timestamp", "tparty", "checker", "drawdistance", "allmaps")
 STOCK_PLUGINS = ("minimap",)
@@ -962,6 +963,10 @@ ONCE_ADDONS = (
     ("squadpass", os.path.join("addons-src", "squadpass", "squadpass.lua"),
      "Squad mates beside you no longer hold you up, so they cannot box you in (the squadpass add-on: /squadpass in "
      "game; turn it off in OPTIONS > Addons)."),
+    # (2026-12-10, Zadagast) idle until the Discord app runs; the character's name is only shown when asked for
+    ("discordpresence", os.path.join("addons-src", "discordpresence", "discordpresence.lua"),
+     "Discord Rich Presence is now on: your job, level and zone show on your Discord profile while you play (the "
+     "discordpresence add-on: /drp in game; turn it off in OPTIONS > Addons)."),
 )
 
 

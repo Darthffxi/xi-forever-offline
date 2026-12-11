@@ -112,6 +112,8 @@ song that plays and who made it.
   [xifo-world-monitor](https://github.com/kenny-wong/xifo-world-monitor), GNU GPL v3): the local page of your world (bot
   players, NMs and timers, the server, the local AI, the commands), carried in the kit as his project; shown in the app's
   Wiki > World and in game by our `worldmonitor` add-on.
+- **[Zadagast](https://github.com/Zadagast)**: the `discordpresence` add-on (Discord Rich Presence, `/drp`). On Linux
+  it reaches the Discord app through the Wine Discord RPC Bridge that GE-Proton puts in the game's prefix.
 - **Records of Vana'diel** (a pack of FINAL FANTASY XI characters drawn as 8 / 16-bit sprites): the characters on the
   buttons and the title banner of the launcher's 8-Bit theme (`assets/press/8bit-ui`; the sprites used are in
   `art-src/8bit-sprites`).

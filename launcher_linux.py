@@ -275,6 +275,26 @@ def prefix_path(kit):
     return os.path.join(kit, PREFIX_DIR)
 
 
+# (2026-12-10, Zadagast) Discord Rich Presence (the discordpresence add-on): GE-Proton's Wine Discord RPC Bridge looks
+# for the Discord app's socket in these places under XDG_RUNTIME_DIR. The runtime's container shows the game only
+# part of that folder, and not where the Snap, Flatpak and Vesktop apps keep theirs, so the bridge finds no Discord.
+DISCORD_SOCKET_DIRS = ("snap.discord", "snap.discord-canary", os.path.join("app", "com.discordapp.Discord"),
+                       os.path.join(".flatpak", "com.discordapp.Discord", "xdg-run"),
+                       os.path.join(".flatpak", "dev.vencord.Vesktop", "xdg-run"))
+
+
+def discord_socket_paths(env=None, exists=os.path.exists):
+    """Where a running Discord app has its socket: the folders of DISCORD_SOCKET_DIRS that are there, and the native
+    app's discord-ipc-0 to -9 in XDG_RUNTIME_DIR itself. Empty without XDG_RUNTIME_DIR or without Discord."""
+    env = os.environ if env is None else env
+    run = env.get("XDG_RUNTIME_DIR") or ""
+    if not run:
+        return []
+    found = [os.path.join(run, name) for name in DISCORD_SOCKET_DIRS]
+    found += [os.path.join(run, "discord-ipc-%d" % i) for i in range(10)]
+    return [path for path in found if exists(path)]
+
+
 def game_env(kit, cfg, base=None):
     """The environment for umu: our prefix, our Proton, umu's runtime inside the install folder."""
     env = dict(os.environ if base is None else base)
@@ -304,6 +324,12 @@ def game_env(kit, cfg, base=None):
     # default, and that crashes on zone changes with nothing in any log. Its own wined3d neither crashes nor leaks
     # memory, so that is the default now; "proton_env": {"PROTON_NO_D8VK": "0"} in config.json brings D8VK back.
     env.setdefault("PROTON_NO_D8VK", "1")
+    # (2026-12-10, Zadagast) the Discord app's socket, visible inside the container (see DISCORD_SOCKET_DIRS); what is
+    # shared already (the environment, or proton_env below) stays
+    shared = [p for p in env.get("PRESSURE_VESSEL_FILESYSTEMS_RW", "").split(":") if p]
+    shared += [p for p in discord_socket_paths(env) if p not in shared]
+    if shared:
+        env["PRESSURE_VESSEL_FILESYSTEMS_RW"] = ":".join(shared)
     if cfg.get("proton_log"):
         env["PROTON_LOG"] = "1"
         env["PROTON_LOG_DIR"] = os.path.join(kit, "logs")
