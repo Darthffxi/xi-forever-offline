@@ -276,7 +276,8 @@ do
     check('outfit: a slot the outfit has nothing for is left as it is', bot.worn[5] == 12600)
     check('outfit: what it had already is not issued twice', bot:getItemCount(16535) == 1)
     local issued = K.issued(bot)
-    check('outfit: what was issued is written down (the starting sword too)', issued[16535] == 1 and issued[17188] == 1 and issued[13514] == 1 and issued[12432] == 1 and
+    -- (2026-12-11) the starting sword is the outfit's while it serves, but marked as its own (3)
+    check('outfit: what was issued is written down (the starting sword as its own)', issued[16535] == 3 and issued[17188] == 1 and issued[13514] == 1 and issued[12432] == 1 and
         issued[17320] == 2 and issued[12600] == nil)
     LOG = {}
     check('outfit: nothing to do the next time', K.pass(bot, me, e, mate, 'sync') == false and #LOG == 0, LOG[1])
@@ -311,7 +312,9 @@ do
     check('job change: something was done', K.pass(bot, me, e, mate, 'sync') == true)
     check('job change: the new outfit is on', bot.worn[0] == 16640 and bot.worn[1] == 12289)
     check('job change: the old pieces are taken back', bot:getItemCount(17188) == 0 and bot:getItemCount(13514) == 0 and bot:getItemCount(17320) == 0 and
-        bot:getItemCount(12432) == 0 and bot:getItemCount(16535) == 0 and bot.worn[2] == nil and bot.worn[13] == nil)
+        bot:getItemCount(12432) == 0 and bot.worn[2] == nil and bot.worn[13] == nil)
+    check('job change: its starting sword is taken off, not deleted (2026-12-11)', bot:getItemCount(16535) == 1 and bot.worn[0] ~= 16535 and
+        K.issued(bot)[16535] == nil)
     check('job change: its own things stay', bot:getItemCount(12600) == 1 and bot.worn[5] == 12600 and bot:getItemCount(17280) == 1)
     issued = K.issued(bot)
     check('job change: the list of issued pieces follows', issued[16640] == 1 and issued[12289] == 1 and issued[17188] == nil and issued[17320] == nil)
@@ -471,6 +474,55 @@ do
     check('levels 1-2 again: the outfit is issued again', K.pass(bot, me, e, mate, 'apply') == true and bot.worn[2] == 17188 and bot.worn[0] == 16535)
     check('levels 1-2 again: free supplies', LIVE.supplyMode(bot) == 'free')
     package.loaded['modules/custom/lua/squad_bags'] = nil
+end
+
+-----------------------------------
+-- (2026-12-11) level 3: its owner pays for its job supplies (K.allowance)
+-----------------------------------
+do
+    local me, bot, mate, e = start()
+    local function purse(who, gil)
+        who.gil = gil
+        function who:getGil() return self.gil end
+        function who:addGil(n) self.gil = self.gil + n end
+        function who:delGil(n) if self.gil < n then return false end self.gil = self.gil - n; return true end
+    end
+    purse(me, 5000); purse(bot, 100)
+    local need = { what = 'ammo', gil = 1200 }
+    LIVE.supplyNeed = function(b) return need end
+    check('allowance: nothing at levels 1-2', K.allowance(bot, me) == 0 and me.gil == 5000)
+    local three = true
+    package.loaded['modules/custom/lua/squad_bags'] = { worldOn = function() return three end }
+    me.said = {}
+    check('allowance: what it lacks comes from its owner', K.allowance(bot, me) == 1200 and me.gil == 3800 and bot.gil == 1300)
+    check('allowance: the owner is told', said(me, '1200 gil from you for its ammunition'), me.said[1])
+    need = nil
+    check('allowance: nothing when it lacks nothing', K.allowance(bot, me) == 0 and me.gil == 3800)
+    need = { what = 'shihei', gil = 9000 }
+    me.said = {}
+    check('allowance: an owner who cannot pay pays nothing', K.allowance(bot, me) == 0 and me.gil == 3800 and bot.gil == 1300)
+    check('allowance: and is told', said(me, 'needs 9000 gil for its ninja tools'), me.said[1])
+    me.said = {}
+    K.allowance(bot, me)
+    check('allowance: told once in a while, not at every look', #me.said == 0)
+    need = { what = 'ammo', gil = 99999 }
+    purse(me, 200000)
+    check('allowance: one hand-out is capped', K.allowance(bot, me) == K.ALLOWANCE_MAX and me.gil == 200000 - K.ALLOWANCE_MAX)
+    package.loaded['modules/custom/lua/squad_bags'] = nil
+    LIVE.supplyNeed = nil
+end
+
+-----------------------------------
+-- (2026-12-11) only what was issued is taken back: its own copies stay
+-----------------------------------
+do
+    local me, bot, mate, e = start()
+    K.pass(bot, me, e, mate, 'apply')
+    check('own copy: (issued)', bot:getItemCount(17188) == 1 and bot:getCharVar('[RN]17188') == 1)
+    bot:addItem(17188, 1) -- (its owner gave it a second bow)
+    check('own copy: a strip takes the issued one only', K.strip(bot) > 0 and bot:getItemCount(17188) == 1 and bot.worn[2] == nil)
+    check('own copy: two rings issued, two go', bot:getItemCount(13514) == 0)
+    check('own copy: nothing is marked any more', next(K.issued(bot)) == nil and bot:getCharVar('[RN]17188') == 0)
 end
 
 -----------------------------------

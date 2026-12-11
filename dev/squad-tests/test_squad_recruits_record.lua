@@ -243,7 +243,7 @@ local function world()
         if not levels then return nil end
         return { getLevel = function(_, job) return levels[job] or 255 end }
     end
-    os.remove(STATE)
+    os.remove(STATE); os.remove(STATE .. '.bak'); os.remove(STATE .. '.tmp')
     loadModule()
 end
 
@@ -812,6 +812,103 @@ do
     LOG = {}
     R.tick(1200)
     check('lost level without BotJobExp: not written', not logged('setsquadjob') and mate.jobs[1].level == 60)
+end
+
+-----------------------------------
+-- (2026-12-11) level 3: gil its owner gave it for its supplies (squad_recruit_kit.lua K.allowance) is not handed back
+-----------------------------------
+world()
+do
+    local me = entity(5, 'Hurami', 1, 40, 55)
+    me.gil = 1000
+    BOTS[16000001] = { name = 'Humef', online = true, zone = 100 }
+    local b = entity(16000001, 'Humef', 3, 38, 40)
+    b.gil = 300
+    joinParty(b, me)
+    R.add(me, 'Humef')
+    local give = 0
+    R.kit = { allowance = function(bot, owner)
+        if give > 0 and owner:delGil(give) then bot:addGil(give); local g = give; give = 0; return g end
+        return 0
+    end }
+    R.tick(1100)
+    give = 400
+    R.tick(1200)
+    check('allowance: the owner paid', me.gil == 600 and b.gil == 700)
+    R.tick(1300)
+    check('allowance: not handed back as earnings', me.gil == 600 and b.gil == 700)
+    b.gil = b.gil + 50
+    R.tick(1400)
+    check('allowance: what it earns after that still goes to the owner', me.gil == 650 and b.gil == 700)
+    R.kit = nil
+end
+
+-----------------------------------
+-- (2026-12-11) the state file: written whole (.tmp, then put in place), the one before kept as .bak
+-----------------------------------
+world()
+do
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    check('save: no .tmp is left', io.open(STATE .. '.tmp', 'r') == nil)
+    local f = io.open(STATE .. '.bak', 'r')
+    check('save: the file before is kept as .bak', f ~= nil)
+    if f then f:close() end
+    -- stopped between its two renames: the file is missing, its .bak is read
+    os.remove(STATE)
+    restart()
+    check('save: a missing file is read from its .bak', R.isRecruit(id) == true)
+end
+
+-----------------------------------
+-- (2026-12-11) a strip log in that keeps failing: tried less often, not logged at every try
+-----------------------------------
+world()
+do
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    R.dismiss(me, 'Aldric')
+    R.tick(1200); R.tick(1205)
+    R.kit = { strip = function() return 1 end }
+    R.release(me, 'Aldric')
+    local tries, keepLogin = 0, BotLogin
+    BotLogin = function(i) tries = tries + 1; return false, 'no room' end
+    local t = 1300
+    for _ = 1, 12 do
+        R.tick(t)
+        t = t + R.LOGIN_EVERY
+    end
+
+    check('strip retries: tried at the normal pace first', tries == R.STRIP_TRIES, tries)
+    for _ = 1, 40 do
+        R.tick(t)
+        t = t + R.LOGIN_EVERY
+    end
+
+    check('strip retries: then only every few minutes', tries == R.STRIP_TRIES + 1, tries)
+    BotLogin = keepLogin
+    R.kit = nil
+end
+
+-----------------------------------
+-- (2026-12-11) a character set aside (another squad mate in its place) gives back what it was issued
+-----------------------------------
+world()
+do
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    local stripped = 0
+    R.kit = { strip = function() stripped = stripped + 1; return 1 end }
+    -- now number 31 is another mate (a squad put back slot by slot)
+    SQUADS[5][1] = { id = 31, slot = 2, name = 'Borin', race = 3, face = 1, nation = 0, mjob = 4, sjob = 0, template = 0,
+        jobs = { [4] = { level = 20, exp = 0 } }, equip = {} }
+    R.tick(1300)
+    local sf = io.open(STATE, 'r'); local text = sf and sf:read('*a') or ''; if sf then sf:close() end
+    local line = text:match('%[' .. id .. '%][^\n]*') or ''
+    check('set aside: marked to give back its kit', line:find('strip = 1', 1, true) ~= nil, line)
+    R.tick(1305); R.tick(1310); R.tick(1315); R.tick(1320)
+    check('set aside: it gave it back and logged out', stripped == 1 and BOTS[id].online == false)
+    R.kit = nil
 end
 
 -----------------------------------
@@ -1446,7 +1543,7 @@ do
         stateLine(id):find("mn = 'Aldric'", 1, true) and not logged('create') and R.mateOf(id) == 31, stateLine(id))
 end
 
-os.remove(STATE)
+os.remove(STATE); os.remove(STATE .. '.bak'); os.remove(STATE .. '.tmp')
 print(string.format('%d passed, %d failed', passed, failed))
 if failed > 0 then
     error('tests failed')

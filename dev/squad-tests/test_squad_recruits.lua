@@ -115,7 +115,7 @@ local function world()
     BotLogout = function(id) LOG[#LOG + 1] = 'logout ' .. id; BOTS[id].online = false; if ENT[id] then leaveParty(ENT[id]) end end
     BotPlace = function(id, zone, x, y, z, rot) LOG[#LOG + 1] = string.format('place %d %d', id, zone); if ENT[id] then ENT[id].zone = zone end return true end
     BotHeal = function() end
-    os.remove(STATE)
+    os.remove(STATE); os.remove(STATE .. '.bak'); os.remove(STATE .. '.tmp')
     xi.recruits = { STATE_PATH = STATE }
     dofile(MODULE)
     R = xi.recruits
@@ -457,7 +457,7 @@ do
     check('command: a co-op visitor is refused', #me.said == 0)
 end
 
-os.remove(STATE)
+os.remove(STATE); os.remove(STATE .. '.bak'); os.remove(STATE .. '.tmp')
 print(string.format('%d passed, %d failed', passed, failed))
 if failed > 0 then
     error('tests failed')
