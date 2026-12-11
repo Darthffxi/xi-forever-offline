@@ -2,6 +2,32 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.22 (next)
+
+### New
+• The Phoenix / LandSandBoat update: a big catch-up with upstream. Among its fixes: Diabolos fights as in retail, Tuchulcha no longer stuck underground, Ronfaure Supplies expire, the era's COR and RNG job adjustments, Azure Lore skillchains and magic bursts kept to the era, retail animations for 219 monster skills, Crystal Bass fishing rank, Bhuj desynthesis and the Skull of Sloth drop.
+• Squadmates V2 by wildcabbagepatch: 18 squad slots for everyone, Squadmate perks on the RULES page (Squadmate comforts, as squad mates have always played, is the default; Normal rules is the other choice), and a Classic / New (test) switch at the top of the Squads menu's Squad tab. New makes your mates real characters in the world: it is a test, so expect rough edges and tell us in #bug-reports.
+• Recruits: Squads menu > Bots tab > Recruit on a bot player in your party makes it yours (up to 18). Recruits pass you their loot and gil, never run out of ammo, ninja tools or cards, earn their own merits at 75 (the Merits button, or the launcher's Squad tab) and travel with you to a friend's world and the hub.
+• Bots: bot players can join Steel and Silver characters, Randomized characters can party with anyone, Level Sync works under level 10, and a bot sent shopping buys the spell scrolls it is missing (SprinklesAK).
+• Smarter squad chat, with ideas from Squad Chatter by Eric Tapia / 35 Mill Interactive: mates talk about your zone, your missions (never one you have not reached) and their own interests, only talk to mates who are out, answer "hey all" one after another, remember the big moments longer than small talk, react when you /wave, /bow or /cheer at them, and call out what to burst after a skillchain. Bot players follow the same rules. Write your own story in squad-chat\story\notes.md and they will bring it up.
+• Squad chat without AI (RULES > World > AI chat, "Squad mates: written lines, no AI"): mates still talk, from their own written lines, with no model and no video memory used. A lighter model, llama3.2:3b (about 2 GB), is in the model list too.
+• Discord Rich Presence by Zadagast: your job, level and zone on your Discord profile (/drp; turn it off in OPTIONS > Addons).
+• Gambits 0.4.32 by wildcabbagepatch: Duplicate in a rule's More list, and the Stock and Basic starters use Enemy with conditions on This mate.
+• Short quest waits now cover Chasing Quotas (DRG AF2) and Smoke on the Mountain.
+
+### Fixes
+• Randomized characters no longer start with 0 MP (a Cassie Earring in the starting set). Thanks Jun.exe and Velderen.
+• New characters get the Anniversary Ring again: updates on Windows no longer move two server files away (SprinklesAK).
+• Squad auto-equip puts an Animator only on a Puppetmaster. Thanks Jaymz and FalconX51.
+• A Summoner mate keeps its avatar out between fights, an imported Rule Set saves after Add rule, and a called mate keeps its preferred weapon skills (wildcabbagepatch).
+• Squad mates' weapon added effects come from the weapon they really wear. Thanks Hexblood and Fishsticks.
+• Black Mage mates no longer nuke a monster with its own element (Fire on Ifrit). Thanks notsensible.
+• The tutorial's guide step finishes with fast travel off, so those characters get the Forever Ring too. Thanks Hexblood and krazy.
+• The controller keeps working after the launcher closes. Thanks Hexblood and Dexee.
+• The DLSS 5 page no longer sticks on "Looking at your graphics card". Thanks Kenny Wong.
+• Server logs over 64 MB are rolled over at start. Thanks Jaymz.
+• The Squads menu shows your mates again when the squad EXP box is loaded.
+
 ## v0.4.20 · 10 December 2026
 
 ### New
