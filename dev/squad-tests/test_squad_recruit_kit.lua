@@ -390,23 +390,25 @@ do
     local me, bot, mate, e = start()
     me.vars = { SQUAD_RANGE_31 = 2 }
     K.pass(bot, me, e, mate, 'apply')
-    check('pass: settings and outfit together', me.vars.SQUAD_RANGE_16000500 == 2 and bot.worn[0] == 16535)
-    me.vars.SQUAD_RANGE_16000500 = 6
+    -- (Squadmates V2 step 3) its settings are read from its card (xi.v2.member.settingsId): nothing is copied
+    check('pass: the outfit on, the settings left on the card', me.vars.SQUAD_RANGE_16000500 == nil and me.vars.SQUAD_RANGE_31 == 2 and
+        bot.worn[0] == 16535)
+    me.vars.SQUAD_RANGE_16000500 = 6 -- (an older server's copy)
     K.leave(bot.id, bot, me, e)
-    check('leave: settings back, gear back', me.vars.SQUAD_RANGE_31 == 6 and me.vars.SQUAD_RANGE_16000500 == nil and
-        bot.worn[0] == nil and bot:getItemCount(16535) == 0)
-    -- a new stay: the mate's side is the record again; a job change in the same stay is not a new stay
-    K.pass(bot, me, e, mate, 'apply')
-    me.vars.SQUAD_RANGE_16000500 = 9 -- (set for the recruit just before a job change)
-    K.pass(bot, me, e, mate, 'apply')
-    check('pass: a job change in the same stay keeps what was set for the recruit', me.vars.SQUAD_RANGE_31 == 9)
+    check('leave: the card keeps its own, nothing under its id, gear back', me.vars.SQUAD_RANGE_31 == 2 and
+        me.vars.SQUAD_RANGE_16000500 == nil and bot.worn[0] == nil and bot:getItemCount(16535) == 0)
+    -- a new stay: what an older server left under its id goes home to the card once (the card's own value wins)
     bot.locals = {} -- (it logged out and in again: a new character object)
-    me.vars.SQUAD_RANGE_16000500 = 1 -- (something stale under its id)
+    me.vars.SQUAD_RANGE_16000500, me.vars.SQUAD_POS_16000500 = 1, 3
     K.pass(bot, me, e, mate, 'apply')
-    check('pass: at a new log in the mate\'s side is written over the character\'s', me.vars.SQUAD_RANGE_16000500 == 9 and me.vars.SQUAD_RANGE_31 == 9)
+    check('pass: at a new log in leftovers go home (the card keeps its own, gets what it lacked)', me.vars.SQUAD_RANGE_31 == 2 and
+        me.vars.SQUAD_POS_31 == 3 and me.vars.SQUAD_RANGE_16000500 == nil and me.vars.SQUAD_POS_16000500 == nil)
+    me.vars.SQUAD_RANGE_16000500 = 9 -- (written under its id within the stay: read by nothing, not copied)
+    K.pass(bot, me, e, mate, 'apply')
+    check('pass: a job change in the same stay copies nothing', me.vars.SQUAD_RANGE_31 == 2)
     -- away at release: nothing stays under its id, its pieces wait on its character
     K.leave(bot.id, nil, me, e)
-    check('leave: while it is away nothing stays under its id', me.vars.SQUAD_RANGE_16000500 == nil and me.vars.SQUAD_RANGE_31 == 9 and bot:getItemCount(16535) == 1)
+    check('leave: while it is away nothing stays under its id', me.vars.SQUAD_RANGE_16000500 == nil and me.vars.SQUAD_RANGE_31 == 2 and bot:getItemCount(16535) == 1)
 end
 
 -----------------------------------
@@ -476,7 +478,7 @@ do
     check('level 3: supplies are bought, an enlisted mate\'s and a recruited bot player\'s', LIVE.supplyMode(bot) == 'stocked' and LIVE.supplyMode(other) == 'stocked')
     me.vars.SQUAD_RANGE_31 = 4
     K.pass(bot, me, e, mate, 'sync')
-    check('level 3: its settings still follow the mate', me.vars.SQUAD_RANGE_16000500 == 4)
+    check('level 3: its settings are the card\'s (read there, not copied)', me.vars.SQUAD_RANGE_16000500 == nil and me.vars.SQUAD_RANGE_31 == 4)
     bot.engaged = true
     three = true
     bot:addItem(12432, 1); bot:setCharVar('[RG]12432', 1)

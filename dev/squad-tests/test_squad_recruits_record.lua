@@ -451,7 +451,9 @@ do
 end
 
 -----------------------------------
--- the record: levels go into the row, and only up
+-- (Squadmates V2 step 3, design 5.1) the row is the one home of its levels: nothing is read back from the character.
+-- Its exp is paid into the row (modules/custom/v2/body.lua) and a fall is charged to it (the server's test_v2_body.lua);
+-- a level the character shows that the row does not have is put back to the row's.
 -----------------------------------
 world()
 do
@@ -460,15 +462,16 @@ do
     LOG = {}
     b.jobs[1], b.lvl = 61, 61
     R.tick(1100)
-    check('record: a level it gained is written at the next look', logged('setsquadjob 31 1 61 0') and mate.jobs[1].level == 61)
+    check('record: a level only the character shows is not written to the row', not logged('setsquadjob') and mate.jobs[1].level == 60)
+    check('record: the character is put back to the row\'s level', b.jobs[1] == 60 and b.lvl == 60, b.jobs[1])
     LOG = {}
-    b.jobs[1], b.lvl = 60, 60
+    b.jobs[1], b.lvl = 59, 59
     R.tick(1200)
-    check('record: a lost level is not written (no BotJobExp here: a loss cannot be told apart)', not logged('setsquadjob') and mate.jobs[1].level == 61)
+    check('record: a level it lost is not written either (a fall is charged to the row when it is noticed)', not logged('setsquadjob') and mate.jobs[1].level == 60)
     b.jobs[1], b.lvl, b.jobs[3] = 63, 63, 41
     LOG = {}
     R.dismiss(me, 'Aldric')
-    check('record: written when it is dismissed', logged('setsquadjob 31 1 63 0') and logged('setsquadjob 31 3 41 0'))
+    check('record: nothing is written when it is dismissed', not logged('setsquadjob'))
 end
 
 world()
@@ -480,7 +483,7 @@ do
     LOG = {}
     R.tick(1100)
     R.tick(1170)
-    check('record: written before it logs out after its owner', logged('setsquadjob 31 1 62 0') and logged('logout ' .. id))
+    check('record: nothing is written before it logs out after its owner (the row has it all)', not logged('setsquadjob') and logged('logout ' .. id))
 end
 
 world()
@@ -530,15 +533,26 @@ do
     check('log in: a job the row raised is raised, with the row\'s exp', b.jobs[3] == 45 and b.exp[3] == 500)
     check('log in: the row\'s main and support job', b.job == 3 and b.sub == 1 and b.lvl == 45)
     check('log in: a job that did not change is left alone', not logged('setlevel ' .. id .. ' 1 '))
-    -- and the other way: the character is above its row (a level gained just before a crash)
+    -- and the other way: the character is above its row. Once, when it first meets a server with one home (a level
+    -- gained on an older server, before the minute's record caught up), the row takes it ([V2]Home); after that the
+    -- character is put back to the row's level
     R.dismiss(me, 'Aldric')
     R.tick(1300); R.tick(1305)
     b.jobs[1] = 64
+    b.getCharVar = function(self, k) return self.vars[k] or 0 end
+    b.vars['[V2]Home'] = 0
     R.call(me, 'Aldric')
     LOG = {}
     R.tick(1400); R.tick(1403); R.tick(1408)
-    check('log in: a character above its row is never lowered', b.jobs[1] == 64)
-    check('log in: and the row catches up', logged('setsquadjob 31 1 64 0'))
+    check('log in: the first time, a character above its row is not lowered', b.jobs[1] == 64)
+    check('log in: ... and the row takes its level, once', logged('setsquadjob 31 1 64 0') and b.vars['[V2]Home'] == 1)
+    R.dismiss(me, 'Aldric')
+    R.tick(1500); R.tick(1505)
+    b.jobs[1] = 66
+    R.call(me, 'Aldric')
+    LOG = {}
+    R.tick(1600); R.tick(1603); R.tick(1608)
+    check('log in: after that the row is its home: put back to it', b.jobs[1] == 64 and not logged('setsquadjob'), b.jobs[1])
 end
 
 world()
@@ -568,7 +582,7 @@ do
     b.jobs[1], b.lvl = 62, 62
     LOG = {}
     check('release: accepted', R.release(me, 'Aldric') == true and said(me, 'is a squad mate again'))
-    check('release: what it gained is in the row', mate.jobs[1].level == 62)
+    check('release: the row keeps its own levels (nothing is read back from the character)', mate.jobs[1].level == 60)
     check('release: what it borrowed went back', b.ws[1] == nil)
     check('release: not in my recruits any more', #R.of(5) == 0 and R.mateOf(id) == nil)
     check('release: the squad calls the mate as before', R.callMate(me, mate) == false)
@@ -729,50 +743,51 @@ do
     BotJobExp = function(id, job) return ENT[id] and (ENT[id].exp[job] or 0) or -1 end
     local b, id = enlisted(me, mate)
     check('exp: built with the row\'s exp', b.exp[1] == 12345)
+    -- (Squadmates V2 step 3) the exp inside a level is the row's alone: the character's exp bar is not read back
     b.exp[1] = 20000
     LOG = {}
     R.tick(1100)
-    check('exp: gained exp is written inside the level', logged('setsquadjob 31 1 60 20000') and mate.jobs[1].exp == 20000)
-    b.exp[1] = 15000 -- (a death)
+    check('exp: the character\'s exp is not written to the row', not logged('setsquadjob') and mate.jobs[1].exp == 12345)
+    b.exp[1] = 15000
     LOG = {}
     R.tick(1200)
-    -- (2026-12-11) written now: before, the next log in put the row's exp back on the character
-    check('exp: lost exp is written', logged('setsquadjob 31 1 60 15000') and mate.jobs[1].exp == 15000)
-    b.jobs[1], b.lvl, b.exp[1] = 61, 61, 250
+    check('exp: nor a loss on the character (a fall is charged when it is noticed)', not logged('setsquadjob') and mate.jobs[1].exp == 12345)
+    mate.jobs[1] = { level = 61, exp = 250 } -- (a kill paid into the row: modules/custom/v2/body.lua)
     LOG = {}
     R.tick(1300)
-    check('exp: a new level is written with its exp', logged('setsquadjob 31 1 61 250'))
+    check('exp: a new level in the row is put on the character', b.jobs[1] == 61 and not logged('setsquadjob'), b.jobs[1])
     -- away; a venture adds exp to its row inside the level
     R.dismiss(me, 'Aldric')
     R.tick(1400); R.tick(1405)
     mate.jobs[1].exp = 9000
     R.call(me, 'Aldric')
     R.tick(1500); R.tick(1503); R.tick(1508)
-    check('exp: a row ahead inside the level is put on the character at its log in', b.exp[1] == 9000 and b.jobs[1] == 61, tostring(b.exp[1]))
+    check('exp: a row ahead inside the level is not put on the character (its exp bar is not used)', b.jobs[1] == 61 and mate.jobs[1].exp == 9000, tostring(b.exp[1]))
     LOG = {}
     R.tick(1600)
     check('exp: and nothing is written back for it', not logged('setsquadjob'))
 end
 
 -----------------------------------
--- (2026-12-11) what the character loses goes into the row, so a log in does not give it back
+-- (Squadmates V2 step 3) a level the character lost is not a level the row lost: with the "keep its level" perk a
+-- fall costs exp, never a level (the fall itself is charged to the row: the server's test_v2_body.lua)
 -----------------------------------
 world()
 do
     local me, mate = squadOfOne()
     BotJobExp = function(id, job) return ENT[id] and (ENT[id].exp[job] or 0) or -1 end
     local b, id = enlisted(me, mate)
-    R.tick(1100) -- (a look: the row and the character stand together)
-    b.jobs[1], b.lvl, b.exp[1] = 59, 59, 58000 -- (a death cost a level)
+    R.tick(1100)
+    b.jobs[1], b.lvl, b.exp[1] = 59, 59, 58000 -- (the game took a level)
     LOG = {}
     R.tick(1200)
-    check('lost level: written to the row', logged('setsquadjob 31 1 59 58000') and mate.jobs[1].level == 59 and mate.jobs[1].exp == 58000)
+    check('lost level: not written to the row', not logged('setsquadjob') and mate.jobs[1].level == 60)
     R.dismiss(me, 'Aldric')
     R.tick(1300); R.tick(1305)
     R.call(me, 'Aldric')
     LOG = {}
     R.tick(1400); R.tick(1403); R.tick(1408)
-    check('lost level: not given back at the next log in', b.jobs[1] == 59 and b.lvl == 59 and not logged('setlevel'))
+    check('lost level: the character is the row\'s level again', b.jobs[1] == 60 and b.lvl == 60)
     check('lost level: the other job is untouched', mate.jobs[3].level == 40 and b.jobs[3] == 40)
 end
 
@@ -786,7 +801,7 @@ do
     b.jobs[1], b.lvl, b.exp[1] = 59, 59, 100
     mate.mjob, mate.sjob = 3, 1
     R.tick(1200)
-    check('lost level + job change: written, not given back', mate.jobs[1].level == 59 and b.jobs[1] == 59 and b.job == 3)
+    check('lost level + job change: the row keeps its level, the new job is put on', mate.jobs[1].level == 60 and b.job == 3)
 end
 
 world()
@@ -1198,7 +1213,7 @@ do
     local settled = {}
     R.kit = { settle = function(botId, owner, mateId) settled[#settled + 1] = botId .. ' ' .. owner:getID() .. ' ' .. mateId end }
     check('card: Dismiss dismisses its recruit', R.dismissMate(me, mate) == true and said(me, 'Aldric'))
-    check('card: what was set for it in its last minute is settled first', settled[1] == id .. ' 5 31', settled[1])
+    check('card: nothing to settle (its settings are read from its card, not copied)', settled[1] == nil, settled[1])
     R.tick(1100); R.tick(1105)
     check('card: it left and logged out', b.party == nil and BOTS[id].online == false and R.mateOut(me, mate) == false)
     R.callMate(me, mate)
@@ -1380,12 +1395,12 @@ do
         not R.isRecruit(16000001))
     leaveParty(host)
 
-    -- it gains a level; its owner logs out to go home: the row has it at once, not a minute later
-    b.jobs[1], b.lvl = 61, 61
+    -- it gains a level (paid into its row as it is earned); its owner logs out to go home: nothing to write back
+    mate.jobs[1].level = 61
     LOG = {}
     me.offline = true
     R.tick(1020)
-    check('travel: its owner leaves the world: what it gained is in the row at the next pass', logged('setsquadjob 31 1 61') and
+    check('travel: its owner leaves the world: nothing is written back, the row has it', not logged('setsquadjob') and
         BOTS[id].online == true, table.concat(LOG, ' / '))
     R.tick(1050)
     check('travel: it stays a minute, as at home', BOTS[id].online == true)
