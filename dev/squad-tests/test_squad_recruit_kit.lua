@@ -440,6 +440,40 @@ do
 end
 
 -----------------------------------
+-- (2026-12-11) world level 3, "nothing is free": nothing is issued, what was issued goes back, supplies are bought
+-----------------------------------
+do
+    local me, bot, mate, e = start()
+    local other = entity(16000001, 'Humef') -- a recruited bot player
+    OWNERS[other.id] = 5
+    check('level 3: no bags module, not level 3', K.levelThree() == false)
+    K.pass(bot, me, e, mate, 'apply')
+    check('level 3: (issued at a free level first)', bot:getItemCount(17188) == 1 and K.issued(bot)[17188] == 1)
+    local three = true
+    package.loaded['modules/custom/lua/squad_bags'] = { worldOn = function() return three end }
+    check('level 3: told by the bags module', K.levelThree() == true)
+    check('level 3: what was issued is taken back', K.pass(bot, me, e, mate, 'sync') == true and next(K.issued(bot)) == nil and
+        bot:getItemCount(17188) == 0 and bot:getItemCount(17320) == 0 and bot:getItemCount(16535) == 0 and bot.worn[0] == nil)
+    check('level 3: nothing is issued again, at a log in either', K.pass(bot, me, e, mate, 'apply') == false and bot:getItemCount(16535) == 0)
+    GR.calls = {}
+    check('level 3: dressed by the bots\' own lists, as any bot player', GR.equipOwned(bot) == 'base' and #GR.calls == 1)
+    check('level 3: supplies are bought, an enlisted mate\'s and a recruited bot player\'s', LIVE.supplyMode(bot) == 'stocked' and LIVE.supplyMode(other) == 'stocked')
+    me.vars.SQUAD_RANGE_31 = 4
+    K.pass(bot, me, e, mate, 'sync')
+    check('level 3: its settings still follow the mate', me.vars.SQUAD_RANGE_16000500 == 4)
+    bot.engaged = true
+    three = true
+    bot:addItem(12432, 1); bot:setCharVar('[RG]12432', 1)
+    check('level 3: not taken back in a fight', K.pass(bot, me, e, mate, 'sync') == false and bot:getItemCount(12432) == 1)
+    bot.engaged = false
+    K.pass(bot, me, e, mate, 'sync')
+    three = false
+    check('levels 1-2 again: the outfit is issued again', K.pass(bot, me, e, mate, 'apply') == true and bot.worn[2] == 17188 and bot.worn[0] == 16535)
+    check('levels 1-2 again: free supplies', LIVE.supplyMode(bot) == 'free')
+    package.loaded['modules/custom/lua/squad_bags'] = nil
+end
+
+-----------------------------------
 -- its automaton
 -----------------------------------
 do

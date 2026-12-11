@@ -327,13 +327,17 @@ do
     check('build: then it joins the party', b.party == me.party and said(me, 'joined your party'))
     check('build: the row was not written', not logged('setsquadjob'))
     check('build: no bot life of its own', #GROWTH.calls == 0)
+    -- (2026-12-11) the mate's row for squad_recruit_kit.lua (its automaton): set below mateRow, so not nil
+    check('kit: the mate\'s row is there for the automaton', type(R.mateRow) == 'function' and (R.mateRow(5, 31) or {}).id == 31)
     restart()
     check('restart: still enlisted and built', R.mateOf(id) == 31 and R.isRecruit(id))
     LOG = {}
     R.tick(2000)
     R.tick(2070)
     check('restart: a built character is not built again', not logged('setlevel') and not logged('changejob'))
-    local text = io.open(STATE, 'r'):read('*a')
+    local f = io.open(STATE, 'r')
+    local text = f:read('*a')
+    f:close() -- (an open file cannot be removed on Windows: the next world() would find this state again)
     check('file: the mate, built and what its rows were', text:find('mate = 31, built = 1, off = 0', 1, true) ~= nil and
         text:find("snap = '1:60:12345;3:40:77'", 1, true) ~= nil)
 end
@@ -460,7 +464,7 @@ do
     LOG = {}
     b.jobs[1], b.lvl = 60, 60
     R.tick(1200)
-    check('record: a lost level is not written', not logged('setsquadjob') and mate.jobs[1].level == 61)
+    check('record: a lost level is not written (no BotJobExp here: a loss cannot be told apart)', not logged('setsquadjob') and mate.jobs[1].level == 61)
     b.jobs[1], b.lvl, b.jobs[3] = 63, 63, 41
     LOG = {}
     R.dismiss(me, 'Aldric')
@@ -585,6 +589,53 @@ do
     check('again: built from the row as it is now', b.jobs[1] == 65 and b.exp[1] == 10 and b.party == me.party)
 end
 
+world()
+do
+    -- (2026-12-11) released while it is away: it logs in once by itself, gives back its issued gear and what it
+    -- borrowed, and logs out
+    local me, mate = squadOfOne()
+    me.ws[1] = true
+    local b, id = enlisted(me, mate)
+    R.tick(1100)
+    check('away release: (it borrowed a weapon skill)', b.ws[1] == true)
+    local stripped, left = {}, {}
+    R.kit = { strip = function(bot) stripped[#stripped + 1] = bot:getID(); return 1 end,
+        leave = function(i, bot) left[#left + 1] = tostring(bot ~= nil) end }
+    R.dismiss(me, 'Aldric')
+    R.tick(1200); R.tick(1205)
+    check('away release: (it is away)', BOTS[id].online == false)
+    LOG = {}
+    check('away release: accepted', R.release(me, 'Aldric') == true and left[1] == 'false')
+    check('away release: not logged in at once', not logged('login'))
+    restart() -- (the flag is kept over a restart)
+    R.kit = { strip = function(bot) stripped[#stripped + 1] = bot:getID(); return 1 end }
+    R.tick(1300)
+    check('away release: it logs in for it', logged('login ' .. id) and BOTS[id].online == true)
+    R.tick(1302)
+    check('away release: not before its log in has settled', #stripped == 0 and b.ws[1] == true)
+    R.tick(1306)
+    check('away release: its issued gear and borrowed weapon skill go back', stripped[1] == id and b.ws[1] == nil)
+    check('away release: then it logs out', logged('logout ' .. id) and BOTS[id].online == false)
+    LOG = {}
+    R.tick(1400); R.tick(1500)
+    restart()
+    R.tick(1600); R.tick(1700)
+    check('away release: once only', #LOG == 0 and #stripped == 1)
+    check('away release: still kept for the next enlistment', R.isRecruit(id) == true and #R.of(5) == 0)
+end
+
+world()
+do
+    -- released while it is in the world: as before, no extra log in
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    R.release(me, 'Aldric')
+    R.tick(1200); R.tick(1205)
+    LOG = {}
+    R.tick(1300); R.tick(1400)
+    check('present release: no log in afterwards', #LOG == 0)
+end
+
 -----------------------------------
 -- its squad mate is deleted, or the squad cannot be read
 -----------------------------------
@@ -685,7 +736,8 @@ do
     b.exp[1] = 15000 -- (a death)
     LOG = {}
     R.tick(1200)
-    check('exp: lost exp is not written', not logged('setsquadjob') and mate.jobs[1].exp == 20000)
+    -- (2026-12-11) written now: before, the next log in put the row's exp back on the character
+    check('exp: lost exp is written', logged('setsquadjob 31 1 60 15000') and mate.jobs[1].exp == 15000)
     b.jobs[1], b.lvl, b.exp[1] = 61, 61, 250
     LOG = {}
     R.tick(1300)
@@ -700,6 +752,66 @@ do
     LOG = {}
     R.tick(1600)
     check('exp: and nothing is written back for it', not logged('setsquadjob'))
+end
+
+-----------------------------------
+-- (2026-12-11) what the character loses goes into the row, so a log in does not give it back
+-----------------------------------
+world()
+do
+    local me, mate = squadOfOne()
+    BotJobExp = function(id, job) return ENT[id] and (ENT[id].exp[job] or 0) or -1 end
+    local b, id = enlisted(me, mate)
+    R.tick(1100) -- (a look: the row and the character stand together)
+    b.jobs[1], b.lvl, b.exp[1] = 59, 59, 58000 -- (a death cost a level)
+    LOG = {}
+    R.tick(1200)
+    check('lost level: written to the row', logged('setsquadjob 31 1 59 58000') and mate.jobs[1].level == 59 and mate.jobs[1].exp == 58000)
+    R.dismiss(me, 'Aldric')
+    R.tick(1300); R.tick(1305)
+    R.call(me, 'Aldric')
+    LOG = {}
+    R.tick(1400); R.tick(1403); R.tick(1408)
+    check('lost level: not given back at the next log in', b.jobs[1] == 59 and b.lvl == 59 and not logged('setlevel'))
+    check('lost level: the other job is untouched', mate.jobs[3].level == 40 and b.jobs[3] == 40)
+end
+
+world()
+do
+    -- a death, then a job change on the mate's card within the minute: the loss is written before the jobs are put on
+    local me, mate = squadOfOne()
+    BotJobExp = function(id, job) return ENT[id] and (ENT[id].exp[job] or 0) or -1 end
+    local b, id = enlisted(me, mate)
+    R.tick(1100)
+    b.jobs[1], b.lvl, b.exp[1] = 59, 59, 100
+    mate.mjob, mate.sjob = 3, 1
+    R.tick(1200)
+    check('lost level + job change: written, not given back', mate.jobs[1].level == 59 and b.jobs[1] == 59 and b.job == 3)
+end
+
+world()
+do
+    -- the row is ahead for another reason while it is out (the launcher): never written down
+    local me, mate = squadOfOne()
+    BotJobExp = function(id, job) return ENT[id] and (ENT[id].exp[job] or 0) or -1 end
+    local b, id = enlisted(me, mate)
+    R.tick(1100)
+    mate.jobs[1] = { level = 62, exp = 0 }
+    LOG = {}
+    R.tick(1200)
+    check('row ahead: not written down', not logged('setsquadjob') and mate.jobs[1].level == 62)
+end
+
+world()
+do
+    -- no BotJobExp (an older map server): a loss cannot be told apart, nothing is written down
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    R.tick(1100)
+    b.jobs[1], b.lvl = 59, 59
+    LOG = {}
+    R.tick(1200)
+    check('lost level without BotJobExp: not written', not logged('setsquadjob') and mate.jobs[1].level == 60)
 end
 
 -----------------------------------

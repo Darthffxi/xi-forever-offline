@@ -50,6 +50,7 @@ local owner = { said = {} }
 local out9 = {}
 local party = { owner, out9 }
 function owner:getID() return 100000 end
+function owner:getName() return 'Hurami' end -- (2026-12-11: the recruits' pass notes its owner's name since travel)
 function owner:getObjType() return 1 end
 function owner:getParty() return party end
 function owner:getPos() return { x = 0, y = 0, z = 0, rot = 0 } end

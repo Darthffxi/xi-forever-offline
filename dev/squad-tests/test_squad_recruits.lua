@@ -430,7 +430,9 @@ do
     check('file: a damaged file is no recruits, and nothing is run', R.isRecruit(12) == false and #R.of(5) == 0)
     local me, b = pair()
     R.add(me, 'Aldric')
-    local text = io.open(STATE, 'r'):read('*a')
+    local f = io.open(STATE, 'r')
+    local text = f:read('*a')
+    f:close() -- (an open file cannot be removed on Windows)
     check('file: written as plain rows', text:find("[16000001] = { owner = 5,", 1, true) ~= nil and text:find("name = 'Aldric'", 1, true) ~= nil)
 end
 

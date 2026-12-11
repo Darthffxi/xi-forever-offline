@@ -50,5 +50,20 @@ with tempfile.TemporaryDirectory() as d:
                 "}\n")
     check("state file: only recruited bot players count", T._recruited_bots(d) == {5: 1}, T._recruited_bots(d))
 check("state file: none there", T._recruited_bots(os.path.join("no", "such", "folder")) == {})
+# (2026-12-11) backup: the recruits' own files go beside the database copy
+with tempfile.TemporaryDirectory() as d:
+    lua = os.path.join(d, "server", "modules", "custom", "lua")
+    os.makedirs(lua)
+    for name, text in (("squad_recruits_state.lua", "return {}\n"), ("squad_recruit_merits_sheet.txt", "E|0\n")):
+        with open(os.path.join(lua, name), "w", encoding="utf-8") as f:
+            f.write(text)
+    dump = os.path.join(d, "backups", "world", "db-by-hand-20261211.sql.gz")
+    folder, copied = T.copy_recruit_files(os.path.join(d, "server"), dump)
+    check("backup: the folder is named after the dump", folder == os.path.join(d, "backups", "world", "db-by-hand-20261211-recruits"), folder)
+    check("backup: the files that exist are copied", copied == ["squad_recruits_state.lua", "squad_recruit_merits_sheet.txt"], copied)
+    with open(os.path.join(folder, "squad_recruits_state.lua"), encoding="utf-8") as f:
+        check("backup: the same text", f.read() == "return {}\n")
+    folder2, copied2 = T.copy_recruit_files(os.path.join(d, "nothing"), os.path.join(d, "x.sql.gz"))
+    check("backup: no files, no folder", copied2 == [] and not os.path.exists(folder2), folder2)
 print("%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)

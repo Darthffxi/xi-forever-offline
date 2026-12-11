@@ -6,8 +6,14 @@ recruit, a real character, the first time it is called. Nothing is moved or dele
 
   python dev\\recruits\\conversion_tools.py check      what it would do with every squad mate of this world (reads only)
   python dev\\recruits\\conversion_tools.py backup     a copy of the whole database that is never tidied away
-                                                      (backups\\world\\db-by-hand-<time>.sql.gz, the launcher's own way)
+                                                      (backups\\world\\db-by-hand-<time>.sql.gz, the launcher's own way),
+                                                      and beside it the recruits' own files (<the same name>-recruits\\)
   (--kit <folder> when the kit is not the folder two above this file)
+
+(2026-12-11) Who owns which recruit is not in the database: the server keeps it in its own files,
+modules\\custom\\lua\\squad_recruits_state.lua (and the merits sheet and wishes beside it). A database copy alone, put
+back after the conversion, would not match them. So backup copies them too; to go back to that copy, put the database
+back and these files into modules\\custom\\lua with the game stopped.
 
 check reads the database and changes nothing. Both need the database running (PLAY, or the launcher open).
 """
@@ -108,6 +114,29 @@ def _recruited_bots(server_dir):
     return out
 
 
+RECRUIT_FILES = ("squad_recruits_state.lua", "squad_recruit_merits_sheet.txt", "squad_recruit_merits_wishes.txt")
+
+
+def copy_recruit_files(server_dir, backup_path):
+    """(2026-12-11) The recruits' own files (who owns which recruit, the merits sheet and wishes; not in the database)
+    copied beside a database backup, into <backup name without .sql.gz>-recruits. -> (that folder, the names copied)"""
+    import shutil
+    base = str(backup_path)
+    for ext in (".gz", ".sql"):
+        if base.endswith(ext):
+            base = base[:-len(ext)]
+    folder = base + "-recruits"
+    source = os.path.join(server_dir or "", "modules", "custom", "lua")
+    copied = []
+    for name in RECRUIT_FILES:
+        path = os.path.join(source, name)
+        if os.path.isfile(path):
+            os.makedirs(folder, exist_ok=True)
+            shutil.copy2(path, os.path.join(folder, name))
+            copied.append(name)
+    return folder, copied
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("what", choices=("check", "backup"))
@@ -124,6 +153,15 @@ def main(argv=None):
             print("No copy was made: %s" % problem)
             return 1
         print("Saved: %s" % path)
+        try:
+            folder, copied = copy_recruit_files(cfg.get("server_dir", ""), path)
+        except OSError as problem:
+            print("The recruits' own files were NOT copied (%s). Copy modules\\custom\\lua\\squad_recruit* by hand." % problem)
+            return 1
+        if copied:
+            print("Recruits' own files (not in the database): %s" % folder)
+        else:
+            print("No recruits' files yet (nobody has a recruit in this world): nothing else to copy.")
         print("Copies made by hand are never removed by the launcher's tidying. Keep this one until the conversion has proven itself.")
         return 0
     import launcher_squad as sq
