@@ -1704,6 +1704,19 @@ do
     g2.labels, g2.log, g2.texts = {}, {}, {}
     ok, err = pcall(M.draw)
     check(ok and balanced(g2) and logHas(g2, 'header Weapon skills (preferred list): '), 'a bot with wspref2: the section too: ' .. tostring(err))
+    -- (0.4.33, Squadmates V2, server cap botsec1) a bot of your party: the gear set too, as a mate-body; you never
+    S.server.caps.botsec1 = true
+    g2.labels, g2.log, g2.texts = {}, {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g2) and logHas(g2, 'header Weapon skills (preferred list, gear set): '), 'a bot with botsec1: the gear set too: ' .. tostring(err))
+    check(M.squad_sections({ kind = 'bot' }) == true and M.squad_sections({ kind = 'mate' }) == true and M.squad_sections({ kind = 'me' }) == false,
+        'botsec1: a bot and a squad mate have the Summoner section and the gear set, your own character never')
+    mate.kind = 'me'
+    g2.labels, g2.log, g2.texts = {}, {}, {}
+    ok, err = pcall(M.draw)
+    check(ok and balanced(g2) and not logHas(g2, 'header Weapon skills (preferred list, gear set): '), 'botsec1: your own character still has no gear set')
+    S.server.caps.botsec1 = nil
+    check(M.squad_sections({ kind = 'bot' }) == false, 'without botsec1 (an older server): not for a bot, as before')
     mate.kind = nil
     S.server.caps = caps
 
