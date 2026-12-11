@@ -1276,6 +1276,46 @@ do
     check('party: and is built', b.lvl == 60 and said(me, 'Aldric is ready'))
 end
 
+-- squad chat: a mate that is out as a recruit is still in the squad's conversation
+world()
+do
+    local me, mate = squadOfOne()
+    local polled = {}
+    xi.squad.chatTickRecruit = function(player) polled[#polled + 1] = player:getID() end
+    local names, chars = R.matesOut(me)
+    check('chat: nobody out', #names == 0 and next(chars) == nil)
+    SV['[Recruit]Enlistment'] = 1
+    REAL_NAMES['Aldric'] = true -- (a character of the world has the name: the recruit is Aldrica)
+    R.enlist(me, '2')
+    local id = NEXT_ID
+    R.tick(1000)
+    names = R.matesOut(me)
+    check('chat: not while it is on its way', #names == 0 and #polled == 0)
+    R.tick(1003); R.tick(1008)
+    names, chars = R.matesOut(me)
+    check('chat: with its owner, it is named as the squad knows it', #names == 1 and names[1] == 'Aldric' and chars['Aldrica'] == true and
+        chars['Aldric'] == nil, names[1])
+    leaveParty(ENT[id])
+    check('chat: in the world but not in the party: not in the conversation', #R.matesOut(me) == 0)
+    joinParty(ENT[id], me)
+    polled = {}
+    R.tick(1009); R.tick(1010)
+    check('chat: the chat helper is polled for its owner at every call, between the passes too', #polled == 2 and polled[1] == 5, #polled)
+    -- a recruited bot player is not a squad mate
+    BOTS[16000001] = { name = 'Humef', online = true, zone = 100 }
+    local free = entity(16000001, 'Humef', 1, 10, 10)
+    joinParty(free, me)
+    R.add(me, 'Humef')
+    names, chars = R.matesOut(me)
+    check('chat: a recruited bot player is not in the squad\'s conversation', #names == 1 and chars['Humef'] == nil)
+    R.dismissMate(me, mate)
+    R.tick(1100); R.tick(1103); R.tick(1106); R.tick(1111)
+    polled = {}
+    R.tick(1112); R.tick(1113)
+    names = R.matesOut(me)
+    check('chat: dismissed, it is out of it and nothing is polled', #names == 0 and #polled == 0, #polled)
+end
+
 -- a state file from before travel: its entries are read and completed
 world()
 do

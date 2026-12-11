@@ -150,6 +150,39 @@ W.clock = W.clock + 11
 H.chatWorld(player)
 check(sentLike('^BOTLEAVE') == 1 and sentLike('^BOTJOIN') == 1, 'nothing twice')
 
+section('a mate that is out as a recruit')
+-- (2026-12-10, recruits) no squad mate is out as a Trust; Momo is out as a recruit, under the character name Momoa
+local partyBefore = player.party
+player.party = {}
+before = #sent
+xi.squad.onPartyChat(player, 'anyone there?')
+check(#sent == before, 'nobody out: a party line is not sent')
+xi.squad.onBotSay(player, 'Humef', 'hello?')
+check(sentLike('^BOTSAY') == 0, 'nobody out: a bot player is not passed on')
+xi.recruits = { matesOut = function(p) return { 'Momo' }, { Momoa = true } end }
+xi.squad.lineTaken = function() return false end -- (squad_requests.lua is not loaded here)
+xi.squad.onPartyChat(player, 'anyone there?')
+check(sentLike('^CHAT\tHurami\tanyone there%?') == 1, 'a mate out as a recruit: the party line goes to the chat helper')
+check(H.chatActiveNames(player) == 'Momo', 'the chat helper is told the mate\'s name, not its character\'s')
+player.party = partyBefore
+check(H.chatActiveNames(player) == 'Momo,Gio,Momo' or H.chatActiveNames(player) == 'Gio,Momo,Momo', 'beside the mates that are out as squad mates')
+player.party = {}
+world.party = { { name = 'Momoa', job = 'WHM', level = 20 }, { name = 'Humef', job = 'WAR', level = 22 } }
+W.clock = W.clock + 60
+local joins = sentLike('^BOTJOIN')
+H.chatWorld(player)
+check(sentLike('^BOTJOIN') == joins + 1 and sentLike('^BOTJOIN\tMomoa') == 0, 'its character is not announced as a bot player who joined')
+check(sentLike('^WORLD\t[^\t]*\t[^\t]*\t[^\t]*\tHumef %(WAR 22%)$') >= 1, 'nor listed among the bot players in the party')
+xi.recruits = { matesOut = function() error('recruits away') end }
+before = #sent
+xi.squad.onPartyChat(player, 'still there?')
+check(#sent == before, 'the recruits module failing: as if nobody were out, no error')
+xi.recruits = nil
+world.party = {}
+W.clock = W.clock + 11
+H.chatWorld(player)
+player.party = partyBefore
+
 section('a bot talks in your party')
 before = #sent
 xi.squad.onBotSay(player, 'Humef', 'how many more?')

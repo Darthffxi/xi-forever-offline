@@ -463,6 +463,161 @@ do
     check('results: the end line still counts right', text:find('\nE|' .. (select(2, text:gsub('\n', '\n')) - 1) .. '\n', 1, true) ~= nil)
 end
 
+-----------------------------------
+-- the merits in the record: an enlisted mate's merits are its owner's variables, and go where the mate goes
+-----------------------------------
+local POINTS_MOST = 30
+-- what the record needs of a character: variables (a prefix search as the database does it: _ is any one letter),
+-- local variables, setMerits (never more than the world's most)
+local function withVars(e)
+    e.vars, e.locals, e.prefixBroken = {}, {}, false
+    function e:getCharVar(k) return self.vars[k] or 0 end
+    function e:setCharVar(k, v) self.vars[k] = (v ~= 0) and v or nil end
+    function e:getCharVarsWithPrefix(prefix)
+        if self.prefixBroken then error('database away') end
+        local pattern = '^' .. prefix:gsub('[%[%]%.%-%+%*%?%^%$%(%)%%]', '%%%0'):gsub('_', '.')
+        local out = {}
+        for k, v in pairs(self.vars) do
+            if k:find(pattern) then out[k] = v end
+        end
+        return out
+    end
+    function e:getLocalVar(k) return self.locals[k] or 0 end
+    function e:setLocalVar(k, v) self.locals[k] = v end
+    function e:setMerits(n) self.points = math.min(n, POINTS_MOST) end
+    return e
+end
+
+local function countVars(e, part)
+    local n = 0
+    for k in pairs(e.vars) do
+        if k:find(part, 1, true) then n = n + 1 end
+    end
+    return n
+end
+
+GROUP_LIMIT = 99
+do
+    local me, bot = world()
+    withVars(me); withVars(bot)
+    local plain = RECRUITS[16000001]
+    plain.mate, plain.built, plain.off = 0, 1, 0
+    bot.points, bot.ups = 7, { [64] = 2 }
+    M.pass(16000001, bot, me, plain, 1000, true)
+    check('record: a recruited bot player has none', next(me.vars) == nil and bot.locals['[RM]in'] == nil)
+
+    -- an enlisted mate (mate 31): the first time, the record is what its character has
+    local e = { owner = 5, name = 'Humef', mate = 31, built = 1, off = 0 }
+    RECRUITS[16000001] = e
+    e.built = 0
+    M.pass(16000001, bot, me, e, 1005, true)
+    check('record: not before its character is built', next(me.vars) == nil)
+    e.built = 1
+    me.vars['SQUAD_RM_310_64'] = 5 -- (another mate's: 310)
+    M.pass(16000001, bot, me, e, 1010, true)
+    check('record: the first time it is written from its character', me.vars['SQUAD_RMS_31'] == 1 and me.vars['SQUAD_RMP_31'] == 7 and
+        me.vars['SQUAD_RM_31_64'] == 2 and countVars(me, 'SQUAD_RM_31_') == 1 and bot.locals['[RM]in'] == 1)
+    check('record: its character is not touched then', bot.points == 7 and bot.ups[64] == 2)
+
+    -- raised in the game: 3 points for the third upgrade, 1 for the first of another
+    bot:raiseMerit(64); bot:raiseMerit(128)
+    M.pass(16000001, bot, me, e, 1015, true)
+    check('record: a raise is in the record at the next pass', me.vars['SQUAD_RM_31_64'] == 3 and me.vars['SQUAD_RM_31_128'] == 1 and
+        me.vars['SQUAD_RMP_31'] == 3, me.vars['SQUAD_RMP_31'])
+    bot.points = bot.points + 1 -- (a merit point earned)
+    M.pass(16000001, bot, me, e, 1020, true)
+    check('record: a point earned too', me.vars['SQUAD_RMP_31'] == 4)
+    bot:raiseMerit(128, true)
+    bot.points = bot.points + 1 -- (the game gives the point back)
+    M.pass(16000001, bot, me, e, 1025, true)
+    check('record: a merit lowered to nothing leaves the record', me.vars['SQUAD_RM_31_128'] == nil and me.vars['SQUAD_RMP_31'] == 5)
+    check('record: another mate\'s is never read or written', me.vars['SQUAD_RM_310_64'] == 5)
+    local calls = 0
+    local plainUp = bot.getMeritUpgrade
+    bot.getMeritUpgrade = function(...) calls = calls + 1 return plainUp(...) end
+    M.pass(16000001, bot, me, e, 1030, true)
+    check('record: nothing changed, nothing is looked at', calls == 0 or me.vars['SQUAD_RMP_31'] == 5)
+    bot.getMeritUpgrade = plainUp
+
+    -- ANOTHER WORLD: the passport brought the owner's variables under the mate's number there (77), and the mate's
+    -- character there is new
+    local away = withVars(entity(9, 'Hurami', 1, 75))
+    away.vars = { SQUAD_RMS_77 = 1, SQUAD_RMP_77 = 5, SQUAD_RM_77_64 = 3 }
+    local there = withVars(entity(16000900, 'Humef', 1, 75))
+    local e2 = { owner = 9, name = 'Humef', mate = 77, built = 1, off = 0 }
+    RECRUITS[16000900] = e2
+    there.engaged = true
+    M.pass(16000900, there, away, e2, 2000, true)
+    check('travel: never in a fight', there.ups[64] == nil and there.locals['[RM]in'] == nil)
+    there.engaged = false
+    away.prefixBroken = true
+    M.pass(16000900, there, away, e2, 2005, true)
+    check('travel: a record that cannot be read changes nothing', there.ups[64] == nil and there.locals['[RM]in'] == nil and away.vars['SQUAD_RMP_77'] == 5)
+    away.prefixBroken = false
+    M.pass(16000900, there, away, e2, 2010, true)
+    check('travel: its character there is brought to the record', there.ups[64] == 3 and there.points == 5 and there.locals['[RM]in'] == 1, there.points)
+    check('travel: the record is as it was', away.vars['SQUAD_RM_77_64'] == 3 and away.vars['SQUAD_RMP_77'] == 5 and countVars(away, 'SQUAD_RM_77_') == 1)
+    check('travel: its sheet shows them at once', fileText(SHEET):find('M|16000900|64|', 1, true) ~= nil)
+    there:raiseMerit(128)
+    M.pass(16000900, there, away, e2, 2015, true)
+    check('travel: what it does there is in the record', away.vars['SQUAD_RM_77_128'] == 1 and away.vars['SQUAD_RMP_77'] == 4)
+
+    -- home again: the passport brought the variables back under its number at home
+    M.pass(16000001, bot, me, e, 2995, true) -- (its sheet is read now, so not again for half a minute)
+    me.vars = { SQUAD_RMS_31 = 1, SQUAD_RMP_31 = 4, SQUAD_RM_31_64 = 3, SQUAD_RM_31_128 = 1, SQUAD_RM_310_66 = 2 }
+    bot.locals = {} -- (it logs in again)
+    M.pass(16000001, bot, me, e, 3000, true)
+    check('home: its character at home has what it did abroad', bot.ups[128] == 1 and bot.ups[64] == 3 and bot.points == 4, bot.points)
+    check('home: another mate\'s record is not this one\'s (mate 310 is not mate 31)', bot.ups[66] == nil and me.vars['SQUAD_RM_31_66'] == nil)
+    check('home: its sheet shows it at once', fileText(SHEET):find('R|16000001|5|Humef|WAR|75|4|', 1, true) ~= nil, fileText(SHEET))
+
+    -- a world with lower limits: it has what that world allows, and the record keeps the rest
+    MAX[64] = 1
+    local low = withVars(entity(11, 'Hurami', 1, 75))
+    low.vars = { SQUAD_RMS_40 = 1, SQUAD_RMP_40 = 4, SQUAD_RM_40_64 = 3, SQUAD_RM_40_128 = 1 }
+    local small = withVars(entity(16000950, 'Humef', 1, 75))
+    local e3 = { owner = 11, name = 'Humef', mate = 40, built = 1, off = 0 }
+    M.pass(16000950, small, low, e3, 4000, true)
+    check('limits: it has what this world allows', small.ups[64] == 1 and small.ups[128] == 1 and small.points == 4)
+    check('limits: the record keeps what the world cannot hold', low.vars['SQUAD_RM_40_64'] == 3)
+    small.points = small.points + 2
+    M.pass(16000950, small, low, e3, 4005, true)
+    check('limits: and still takes what is earned there', low.vars['SQUAD_RMP_40'] == 6 and low.vars['SQUAD_RM_40_64'] == 3)
+    MAX[64] = 8
+
+    -- its character has MORE than the record (the record was lowered elsewhere): it comes down, the points are the record's
+    local home2 = withVars(entity(12, 'Hurami', 1, 75))
+    home2.vars = { SQUAD_RMS_50 = 1, SQUAD_RMP_50 = 9, SQUAD_RM_50_64 = 1 }
+    local big = withVars(entity(16000960, 'Humef', 1, 75))
+    big.points, big.ups = 0, { [64] = 3, [130] = 2 }
+    local e4 = { owner = 12, name = 'Humef', mate = 50, built = 1, off = 0 }
+    M.pass(16000960, big, home2, e4, 5000, true)
+    check('down: a character with more than the record comes down to it', big.ups[64] == 1 and (big.ups[130] or 0) == 0 and big.points == 9, big.points)
+
+    -- a map server without the calls: nothing is touched
+    local old = withVars(entity(16000970, 'Humef', 1, 75))
+    old.setMerits = nil
+    old.points, old.ups = 2, { [64] = 2 }
+    home2.vars = { SQUAD_RMS_50 = 1, SQUAD_RMP_50 = 9, SQUAD_RM_50_64 = 1 }
+    M.pass(16000970, old, home2, e4, 6000, true)
+    check('old server: without setMerits neither side is changed', old.ups[64] == 2 and old.points == 2 and home2.vars['SQUAD_RMP_50'] == 9 and
+        old.locals['[RM]in'] == nil)
+
+    -- a wish from the launcher is carried out on the record's merits, and lands in the record
+    wish('1700000000001|16000001|5|130|+1')
+    M.pass(16000001, bot, me, e, 7000, true)
+    M.pass(16000001, bot, me, e, 7005, true)
+    check('wish: a wish from the launcher is in the record too', bot.ups[130] == 1 and me.vars['SQUAD_RM_31_130'] == 1 and me.vars['SQUAD_RMP_31'] == 3,
+        me.vars['SQUAD_RMP_31'])
+
+    -- released for good and enlisted again: the same record
+    M.forget(16000001)
+    bot.ups, bot.points = {}, 0 -- (say its kept character lost them; it is still in the world)
+    M.pass(16000001, bot, me, e, 1800000000, true) -- (a real time: the old wish is older than this stay)
+    check('again: the record is as it was', me.vars['SQUAD_RM_31_64'] == 3 and me.vars['SQUAD_RM_31_130'] == 1 and me.vars['SQUAD_RMP_31'] == 3)
+    check('again: enlisted again, it has its record', bot.ups[64] == 3 and bot.ups[130] == 1 and bot.points == 3, string.format('%s %s %s %s', tostring(bot.ups[64]), tostring(bot.ups[130]), tostring(bot.points), tostring(bot.locals['[RM]in'])))
+end
+
 os.remove(SHEET)
 os.remove(WISHES)
 print(string.format('%d passed, %d failed', passed, failed))

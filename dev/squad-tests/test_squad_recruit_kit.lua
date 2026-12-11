@@ -172,6 +172,8 @@ start()
 do
     local p, id, tail = K.mateVar('SQUAD_RANGE_31')
     check('var: a plain mate variable', p == 'SQUAD_RANGE_' and id == 31 and tail == '')
+    check('var: the mate\'s merit record is not a setting', K.mateVar('SQUAD_RM_31_64') == nil and K.mateVar('SQUAD_RMS_31') == nil and
+        K.mateVar('SQUAD_RMP_31') == nil and K.mateVar('SQUAD_RMX_31') ~= nil)
     p, id, tail = K.mateVar('SQUAD_RS_31_7')
     check('var: with a job tail', p == 'SQUAD_RS_' and id == 31 and tail == '_7')
     p, id, tail = K.mateVar('SQUAD_BAG_TOLD_31')
