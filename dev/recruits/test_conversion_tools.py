@@ -37,5 +37,18 @@ lines, counts = T.report(taken, [(1, 5, 1, "Bob", 1), (2, 5, 2, "Ann", 1)])
 check("every form taken: it stays a squad mate, and does not use up a place", counts["cannot"] == 1 and counts["plain"] == 1 and "CANNOT become a recruit: its name and every form" in "\n".join(lines))
 check("no mates at all", T.report(chars, []) == ([], {"mates": 0, "plain": 0, "renamed": 0, "story": 0, "cannot": 0, "over": 0, "owners": 0}))
 check("with_letter", T.with_letter("Bob", "a") == "Boba" and T.with_letter("Abcdefghijklmno", "o") == "Abcdefghijklmno"[:14] + "o")
+# recruited bot players counted from the server's state file: not squad mates' characters, not ones set aside
+import tempfile
+with tempfile.TemporaryDirectory() as d:
+    os.makedirs(os.path.join(d, "modules", "custom", "lua"))
+    with open(os.path.join(d, "modules", "custom", "lua", "squad_recruits_state.lua"), "w", encoding="utf-8") as f:
+        f.write("return {\n"
+                "    [16000001] = { owner = 5, at = 1, out = 1, name = 'Humef', mj = 1, ml = 9, sj = 0, sl = 0, ws = '', mate = 0, built = 0, off = 0, snap = '', g = 0, seen = 9, lk = 0, on = 'Hurami', mn = '' },\n"
+                "    [16000002] = { owner = 5, at = 1, out = 0, name = 'Aldric', mj = 1, ml = 9, sj = 0, sl = 0, ws = '', mate = 31, built = 1, off = 0, snap = '', g = 0, seen = 9, lk = 1796, on = 'Hurami', mn = 'Aldric' },\n"
+                "    [16000003] = { owner = 5, at = 1, out = 0, name = 'Borin', mj = 1, ml = 9, sj = 0, sl = 0, ws = '', mate = 0, built = 1, off = 1, snap = '', g = 0, seen = 9, lk = 1796, on = 'Hurami', mn = 'Borin' },\n"
+                "    [16000004] = { owner = 0, at = 1, out = 0, name = 'Free', mj = 1, ml = 9, sj = 0, sl = 0, ws = '3', mate = 0, built = 0, off = 0, snap = '' },\n"
+                "}\n")
+    check("state file: only recruited bot players count", T._recruited_bots(d) == {5: 1}, T._recruited_bots(d))
+check("state file: none there", T._recruited_bots(os.path.join("no", "such", "folder")) == {})
 print("%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)

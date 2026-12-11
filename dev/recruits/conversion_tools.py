@@ -93,14 +93,15 @@ def summary(counts):
 
 
 def _recruited_bots(server_dir):
-    """{owner: how many recruited bot players (no squad mate behind them)} from the server's own state file."""
+    """{owner: how many recruited bot players (no squad mate behind them)} from the server's own state file.
+    (off = 1 with no mate: a character set aside, squad_recruits.lua unlink; it is in nobody's list.)"""
     path = os.path.join(server_dir or "", "modules", "custom", "lua", "squad_recruits_state.lua")
     out = {}
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 found = re.search(r"owner\s*=\s*(\d+).*?\bmate\s*=\s*(\d+)", line)
-                if found and int(found.group(1)) != 0 and int(found.group(2)) == 0:
+                if found and int(found.group(1)) != 0 and int(found.group(2)) == 0 and not re.search(r"\boff\s*=\s*1\b", line):
                     out[int(found.group(1))] = out.get(int(found.group(1)), 0) + 1
     except OSError:
         pass

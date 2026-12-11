@@ -1045,16 +1045,253 @@ do
     check('venture: back, it has the levels the venture gave its row', b.party == me.party and b.lvl == 62, b.lvl)
 end
 
+-----------------------------------
+-- travel: a visitor's squad mates are recruits in a converted world too
+-----------------------------------
+local function stateText()
+    local f = io.open(STATE, 'r')
+    if not f then return '' end
+    local text = f:read('*a')
+    f:close()
+    return text
+end
+
+local function stateLine(id)
+    return stateText():match('%[' .. id .. '%]%s*=%s*{(.-)}') or ''
+end
+
+-- a visitor (character `pid`) with one mate, in a converted world
+local function visitor(pid, name, mateId, mateName)
+    local me = entity(pid, name, 1, 75, 75)
+    local mate = { id = mateId, slot = 2, name = mateName, race = 7, face = 4, nation = 2, mjob = 1, sjob = 3, template = 0,
+        jobs = { [1] = { level = 60, exp = 12345 }, [3] = { level = 40, exp = 77 } }, equip = {} }
+    SQUADS[pid] = { mate }
+    return me, mate
+end
+
+world()
+do
+    SV['[Recruit]Converted'] = 1
+    GUESTS = { [5] = true, [9] = true, [12] = true }
+    xi.coop = { isGuest = function(player) return GUESTS[player:getID()] == true end }
+    local me, mate = visitor(5, 'Hurami', 31, 'Aldric')
+    LOG = {}
+    check('travel: a visitor\'s squad mate is made a recruit in a converted world', R.callMate(me, mate) == true and logged('create Aldric'))
+    local id = NEXT_ID
+    R.tick(1000); R.tick(1003); R.tick(1008)
+    local b = ENT[id]
+    check('travel: it is built from the row that travelled', b.party == me.party and b.lvl == 60 and said(me, 'Aldric is ready: WAR60.'), b.lvl)
+    check('travel: the entry says whose it is and what it was made from',
+        stateLine(id):find("g = 1", 1, true) and stateLine(id):find("on = 'Hurami'", 1, true) and stateLine(id):find("mn = 'Aldric'", 1, true) and
+        stateLine(id):find('lk = ' .. (7 * 256 + 4), 1, true), stateLine(id))
+
+    -- a bot player of the host's world
+    BOTS[16000001] = { name = 'Humef', online = true, zone = 100 }
+    local host = entity(16000001, 'Humef', 1, 10, 10)
+    joinParty(host, me)
+    me.said = {}
+    check('travel: a visitor cannot recruit the world\'s own bot players', R.add(me, 'Humef') == false and said(me, 'a visitor cannot recruit them') and
+        not R.isRecruit(16000001))
+    leaveParty(host)
+
+    -- it gains a level; its owner logs out to go home: the row has it at once, not a minute later
+    b.jobs[1], b.lvl = 61, 61
+    LOG = {}
+    me.offline = true
+    R.tick(1020)
+    check('travel: its owner leaves the world: what it gained is in the row at the next pass', logged('setsquadjob 31 1 61') and
+        BOTS[id].online == true, table.concat(LOG, ' / '))
+    R.tick(1050)
+    check('travel: it stays a minute, as at home', BOTS[id].online == true)
+    -- (the same visitor back within that minute, under new numbers: a character that is online is never taken over)
+    GUESTS[20] = true
+    local quick, mateQ = visitor(20, 'Hurami', 95, 'Aldric')
+    LOG = {}
+    R.callMate(quick, mateQ)
+    check('travel: a character that is still online is not taken over', R.ownerOf(id) == 5 and logged('create Aldrica'), table.concat(LOG, ' / '))
+    ENT[20], SQUADS[20] = nil, nil
+    R.tick(1081)
+    check('travel: then it logs out', BOTS[id].online == false)
+
+    -- the next visit (and a server restart between): the visitor and its squad have new numbers here, the names are the same
+    ENT[5], SQUADS[5] = nil, nil
+    restart()
+    local again, mate2 = visitor(9, 'Hurami', 77, 'Aldric')
+    mate2.jobs[1].level = 63 -- (levelled at home meanwhile)
+    LOG = {}
+    check('travel: the next visit: its mate is called', R.callMate(again, mate2) == true)
+    check('travel: no new character: the one of the last visit serves again', not logged('create') and R.ownerOf(id) == 9 and R.mateOf(id) == 77)
+    R.tick(2000); R.tick(2003); R.tick(2008)
+    check('travel: it is built again from the row as it is now', b.party == again.party and b.lvl == 63 and said(again, 'Aldric is ready: WAR63.'), b.lvl)
+    check('travel: one recruit, not two', #R.of(9) == 1 and #R.of(5) == 0)
+    -- a second mate, another name: never the first one's character
+    SQUADS[9][2] = { id = 78, slot = 3, name = 'Borin', race = 3, face = 1, nation = 0, mjob = 4, sjob = 0, template = 0,
+        jobs = { [4] = { level = 20, exp = 0 } }, equip = {} }
+    R.dismissMate(again, mate2)
+    R.tick(2100); R.tick(2103); R.tick(2106)
+    check('travel: dismissed, it is off', BOTS[id].online == false)
+    LOG = {}
+    R.callMate(again, SQUADS[9][2])
+    check('travel: a mate of another name gets a character of its own', logged('create Borin') and R.mateOf(id) == 77 and #R.of(9) == 2)
+
+    -- another visitor whose mate has the same name, while the first one is here: a character of its own
+    local other, mate3 = visitor(12, 'Dan', 80, 'Aldric')
+    LOG = {}
+    R.callMate(other, mate3)
+    check('travel: another visitor\'s mate of the same name is not that character', logged('create Aldrico') and
+        not logged('DELETED') and R.ownerOf(id) == 9 and R.ownerOf(NEXT_ID) == 12, table.concat(LOG, ' / '))
+    local otherId = NEXT_ID
+
+    -- the same visitor name, but its owner is in the world: never taken from under it
+    GUESTS[14] = true
+    local twin, mate4 = visitor(14, 'Hurami', 90, 'Borin')
+    local borinId = nil
+    for _, rid in ipairs(R.of(9)) do
+        if R.mateOf(rid) == 78 then borinId = rid end
+    end
+    LOG = {}
+    R.callMate(twin, mate4)
+    check('travel: a character whose owner is in the world is never taken over', borinId ~= nil and R.ownerOf(borinId) == 9 and
+        BOTS[borinId].online == false and logged('create Borina'), table.concat(LOG, ' / '))
+
+    -- however long ago it was made: while its owner is in the world its name is its own
+    R.GUEST_KEEP_S = -1
+    GUESTS[15] = true
+    local eve, mate5 = visitor(15, 'Eve', 91, 'Aldric')
+    LOG = {}
+    R.callMate(eve, mate5)
+    local function loggedLine(line)
+        for _, l in ipairs(LOG) do
+            if l == line then return true end
+        end
+        return false
+    end
+    -- (Aldrica is the leftover of the visit that came and went within a minute: its owner is gone, so its name is free)
+    check('travel: no character is given away while its owner is in the world', not loggedLine('DELETED Aldric') and R.ownerOf(id) == 9 and
+        loggedLine('create Aldrica') and loggedLine('DELETED Aldrica'), table.concat(LOG, ' / '))
+    R.GUEST_KEEP_S = 100 * 86400
+end
+
+-- a resident never takes a visitor's character over, and a visitor's long gone gives its name back
+world()
+do
+    SV['[Recruit]Converted'] = 1
+    GUESTS = { [5] = true, [8] = true }
+    xi.coop = { isGuest = function(player) return GUESTS[player:getID()] == true end }
+    local me, mate = visitor(5, 'Hurami', 31, 'Aldric')
+    R.callMate(me, mate)
+    local id = NEXT_ID
+    R.tick(1000); R.tick(1003); R.tick(1008)
+    me.offline = true
+    R.tick(1100); R.tick(1170)
+    check('gone: its owner left, it is off', BOTS[id].online == false)
+    ENT[5], SQUADS[5] = nil, nil
+
+    -- a resident with the same two names
+    local home, mate2 = visitor(7, 'Hurami', 55, 'Aldric')
+    LOG = {}
+    R.callMate(home, mate2)
+    check('gone: a resident with the same names gets a character of its own', logged('create Aldrica') and R.ownerOf(id) == 5 and not logged('DELETED'))
+    check('gone: a resident\'s entry is not a visitor\'s', stateLine(NEXT_ID):find('g = 0', 1, true) ~= nil, stateLine(NEXT_ID))
+
+    -- long after the visitor was last seen: its character's name is free again
+    local late, mate3 = visitor(8, 'Dan', 60, 'Aldric')
+    LOG = {}
+    R.GUEST_KEEP_S = -1
+    R.callMate(late, mate3)
+    check('gone: a visitor not seen for a long time: its character gives its name to a new one', logged('create Aldric') and logged('DELETED Aldric') and
+        not logged('create Aldrico') and R.isRecruit(id) == false and stateLine(id) == '', table.concat(LOG, ' / '))
+    local residentId = NEXT_ID - 1
+    check('gone: the resident still has its own', R.ownerOf(residentId) == 7)
+    home.offline = true
+    GUESTS[10] = true
+    local eve, mate4 = visitor(10, 'Eve', 61, 'Aldrica')
+    LOG = {}
+    R.callMate(eve, mate4)
+    check('gone: a resident\'s character is never given away, however long its owner is off', R.ownerOf(residentId) == 7 and
+        not logged('DELETED') and logged('create Aldricaa'), table.concat(LOG, ' / '))
+    R.GUEST_KEEP_S = 100 * 86400
+end
+
+-- the same number, another mate (a squad put back slot by slot), and a mate that was only renamed
 world()
 do
     local me, mate = squadOfOne()
-    SV['[Recruit]Converted'] = 1
-    xi.coop = { isGuest = function(player) return player:getID() == 5 end }
+    local b, id = enlisted(me, mate)
+    check('same: the entry knows its mate', stateLine(id):find("mn = 'Aldric'", 1, true) ~= nil)
+    mate.name = 'Aldo' -- (!squad rename: the same race and face)
     LOG = {}
-    check('guest: a visitor\'s squad mate is not made a recruit in the host\'s world', R.callMate(me, mate) == false and not logged('create'))
-    check('guest: nor by the command', R.enlist(me, '2') == false and said(me, 'in your own world only') and not logged('create'))
-    xi.coop = nil
-    check('guest: at home it is', R.callMate(me, mate) == true and logged('create Aldric'))
+    R.dismissMate(me, mate)
+    R.tick(1100); R.tick(1103); R.tick(1106)
+    check('same: a renamed mate is still its recruit', BOTS[id].online == false and R.mateOf(id) == 31 and not logged('create'))
+    R.callMate(me, mate)
+    R.tick(1200); R.tick(1203); R.tick(1208)
+    check('same: and comes when called, under the name its character has', b.party == me.party and R.mateOut(me, mate) == true and
+        stateLine(id):find("mn = 'Aldo'", 1, true) ~= nil, stateLine(id))
+    restart() -- (what it was made from is in the file, not only in memory)
+
+    -- now number 31 is another mate
+    SQUADS[5][1] = { id = 31, slot = 2, name = 'Borin', race = 3, face = 1, nation = 0, mjob = 4, sjob = 0, template = 0,
+        jobs = { [4] = { level = 20, exp = 0 } }, equip = {} }
+    local borin = SQUADS[5][1]
+    me.said = {}
+    LOG = {}
+    R.tick(1300)
+    check('same: another mate under its number: the character is set aside', said(me, 'it is set aside') and R.mateOf(id) == nil and
+        not logged('setsquadjob'), table.concat(LOG, ' / '))
+    R.tick(1305); R.tick(1310); R.tick(1315)
+    check('same: it left and logged out, with nothing written to the other mate\'s row', BOTS[id].online == false and borin.jobs[4].level == 20 and
+        borin.jobs[1] == nil)
+    check('same: it is not in the list any more', #R.of(5) == 0 and R.mateOut(me, borin) == false)
+    SV['[Recruit]Converted'] = 1
+    LOG = {}
+    R.callMate(me, borin)
+    check('same: the new mate gets a character of its own', logged('create Borin') and not logged('login ' .. id))
+    SQUADS[5][2] = { id = 32, slot = 3, name = 'Aldric', race = 7, face = 4, nation = 2, mjob = 1, sjob = 0, template = 0,
+        jobs = { [1] = { level = 5, exp = 0 } }, equip = {} }
+    LOG = {}
+    R.callMate(me, SQUADS[5][2])
+    check('same: the name of the character set aside is free', logged('create Aldric') and logged('DELETED Aldric') and not logged('create Aldrica') and
+        stateLine(id) == '', table.concat(LOG, ' / '))
+end
+
+-- two players in one party: the member's recruit joins through the leader
+world()
+do
+    local me, mate = squadOfOne()
+    local friend = entity(6, 'Dan', 1, 75, 75)
+    joinParty(me, friend)
+    local plainJoin = BotJoinParty
+    BotJoinParty = function(id, pid)
+        -- as bots.cpp: only through the leader of the party
+        if ENT[pid].party and ENT[pid].party.leader ~= ENT[pid] then
+            LOG[#LOG + 1] = 'join refused ' .. id
+            return false
+        end
+        return plainJoin(id, pid)
+    end
+    local b, id = enlisted(me, mate)
+    check('party: a member\'s recruit joins the party it is in, through its leader', b.party == friend.party and b.party == me.party and
+        not logged('join refused'), table.concat(LOG, ' / '))
+    check('party: and is built', b.lvl == 60 and said(me, 'Aldric is ready'))
+end
+
+-- a state file from before travel: its entries are read and completed
+world()
+do
+    local me, mate = squadOfOne()
+    local b, id = enlisted(me, mate)
+    local old = stateText():gsub(", g = %d+, seen = %d+, lk = %d+, on = '%a*', mn = '%a*'", '')
+    check('old file: the travel fields are cut for this test', not old:find('mn =', 1, true) and old:find('built = 1', 1, true) ~= nil)
+    local f = io.open(STATE, 'w')
+    f:write(old)
+    f:close()
+    restart()
+    check('old file: the recruit is still this player\'s, with its mate', R.ownerOf(id) == 5 and R.mateOf(id) == 31)
+    LOG = {}
+    R.tick(3000); R.tick(3100)
+    check('old file: its owner\'s and its mate\'s names are noted', stateLine(id):find("on = 'Hurami'", 1, true) and
+        stateLine(id):find("mn = 'Aldric'", 1, true) and not logged('create') and R.mateOf(id) == 31, stateLine(id))
 end
 
 os.remove(STATE)
