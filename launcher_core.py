@@ -476,7 +476,7 @@ def list_plugins(ashita_dir):
 # ---------- what an addon or plugin is (for the Addons page) ----------
 OWN_ADDONS = {"gambits", "autobox", "followme", "servermenu", "squadpanel", "crystalboy", "tetramaster", "stinkshell", "autora", "vanasync",
               "gambitsrevamped", "squadsrevamped", "hcicons", "squadexp", "weather", "squadtrade", "squadpass", "craftzilla", "xitrove",
-              "worldmonitor"}
+              "worldmonitor", "discordpresence"}
 PLUGIN_NOTES = {"addons": "Runs Lua addons (keep this on).", "thirdparty": "Lets third-party plugins load.",
                 "screenshot": "Screenshots without the interface.", "minimap": "A minimap on screen.",
                 "hardwaremouse": "Hardware mouse cursor.", "toon": "Cel-shaded look.", "winefix": "Fixes for Wine (Linux).",
