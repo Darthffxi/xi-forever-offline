@@ -1,0 +1,41 @@
+"""python test_conversion_tools.py : the conversion's dry run report (conversion_tools.report), without a database."""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import conversion_tools as T
+
+passed = failed = 0
+def check(name, cond, detail=None):
+    global passed, failed
+    if cond: passed += 1
+    else:
+        failed += 1
+        print("FAIL ", name, "" if detail is None else "  -- %r" % (detail,))
+
+chars = [(5, 1000, "Hurami"), (6, 1000, "Kurami"), (16000001, 21000001, "Aldric"), (16000002, 21000002, "Mira"), (7, 1001, "Volker")]
+mates = [(31, 5, 2, "Aldric", 7), (32, 5, 1, "Ayame", 0), (33, 5, 3, "Volker", 1), (34, 6, 1, "Ayame", 3), (35, 6, 2, "X2", 1),
+         (36, 6, 3, "Abcdefghijklmno", 1), (37, 6, 4, "Zed", 1)]
+lines, counts = T.report(chars + [(8, 1002, "Abcdefghijklmno")], mates)
+text = "\n".join(lines)
+check("owners by name, mates by slot", lines[0] == "Hurami (character 5): 3 squad mates" and lines[1].startswith("  slot 1 Ayame") and lines[4] == "Kurami (character 6): 4 squad mates", lines[:5])
+check("a free name: plain", "  slot 4 Zed: becomes a recruit when it is called" in lines)
+check("a story look becomes a Hume", "  slot 1 Ayame: becomes a recruit when it is called (it has a story character's look: as a recruit it is a Hume)" in lines)
+check("a bot player has the name: a letter", "  slot 2 Aldric: becomes a recruit when it is called (as Aldrica: a bot player has the name Aldric)" in lines, text)
+check("a real character has the name: a letter", "as Volkera: a character has the name Volker" in text)
+check("two mates of the same name: the second gets a letter", "  slot 1 Ayame: becomes a recruit when it is called (as Ayamea: a recruit has the name Ayame)" in lines, text)
+check("a name that is no character's name", "  slot 2 X2: CANNOT become a recruit: a character's name is 3 to 15 letters. It stays a squad mate; rename it first." in lines)
+check("15 letters: the last one is replaced", "as Abcdefghijklmna: a character has the name Abcdefghijklmno" in text, text)
+check("counts", counts == {"mates": 7, "plain": 2, "renamed": 4, "story": 1, "cannot": 1, "over": 0, "owners": 2}, counts)
+s = T.summary(counts)
+check("summary", s[1] == "7 squad mates of 2 characters." and "  4 become recruits with a letter added to the name" in s and "  1 CANNOT become recruits as they are (see above)" in s and s[-1] == "Nothing was changed.", s)
+# the limit of eighteen recruits, with recruited bot players counted
+many = [(100 + i, 5, i, "Mate" + chr(96 + i), 1) for i in range(1, 19)]
+lines, counts = T.report([(5, 1000, "Hurami")], many, {5: 2})
+check("the limit: recruited bot players count", counts["over"] == 2 and counts["plain"] == 16 and "  slot 17 Mateq: stays a squad mate (its owner would have more than 18 recruits)" in lines, counts)
+# every form of a name taken
+taken = [(5, 1000, "Hurami")] + [(200 + i, 1000, n) for i, n in enumerate(["Bob", "Boba", "Bobo", "Bobe", "Bobi", "Bobu"])]
+lines, counts = T.report(taken, [(1, 5, 1, "Bob", 1), (2, 5, 2, "Ann", 1)])
+check("every form taken: it stays a squad mate, and does not use up a place", counts["cannot"] == 1 and counts["plain"] == 1 and "CANNOT become a recruit: its name and every form" in "\n".join(lines))
+check("no mates at all", T.report(chars, []) == ([], {"mates": 0, "plain": 0, "renamed": 0, "story": 0, "cannot": 0, "over": 0, "owners": 0}))
+check("with_letter", T.with_letter("Bob", "a") == "Boba" and T.with_letter("Abcdefghijklmno", "o") == "Abcdefghijklmno"[:14] + "o")
+print("%d passed, %d failed" % (passed, failed))
+sys.exit(1 if failed else 0)

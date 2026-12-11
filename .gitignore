@@ -18,6 +18,9 @@
 # (2026-12-03) the Squad tab's Automaton page: a squad Puppetmaster's frame, head, attachments and maneuvers
 !/launcher_puppet.py
 !/launcher_puppet_gui.py
+# (2026-12-10) recruits' merits: the Squad tab's window, and the files it shares with the server (squad_recruit_merits.lua)
+!/launcher_recruit_merits.py
+!/launcher_recruit_merits_gui.py
 # (2026-12-03) the Squad tab's Cipher look: a mate drawn as a story character of its own race (the list is the server's squad_ciphers.lua)
 !/launcher_cipher.py
 !/launcher_era_shift.py

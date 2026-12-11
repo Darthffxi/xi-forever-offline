@@ -38,6 +38,10 @@ try:
 except Exception:  # the Squad tab still works, without the Automaton page
     puppetgui = None
 try:
+    import launcher_recruit_merits_gui as recmeritsgui     # (2026-12-10) the Squad tab's "Recruits' merits" window
+except Exception:  # the Squad tab still works, without that button
+    recmeritsgui = None
+try:
     import launcher_cipher as cipher            # (2026-12-03) the Look page's Cipher look: a mate drawn as a story character
 except Exception:  # the Squad tab still works, without the Cipher row
     cipher = None
@@ -735,6 +739,12 @@ class SquadTab(tk.Frame):
         bar2.pack()
         tk.Button(bar2, text="Back up squad", command=self.backup_squad, bg=PANEL, fg=FG, relief="flat", padx=8).pack(side="left", padx=3)
         tk.Button(bar2, text="Restore...", command=self.restore_squad, bg=PANEL, fg=FG, relief="flat", padx=8).pack(side="left", padx=3)
+        # (2026-12-10) recruits (bot players that belong to this character): their own merit points and merits
+        # (launcher_recruit_merits_gui.py; the game carries the changes out)
+        if recmeritsgui is not None:
+            bar3 = tk.Frame(left, bg=BG)
+            bar3.pack(pady=(6, 0))
+            tk.Button(bar3, text="Recruits' merits...", command=self.recruit_merits, bg=PANEL, fg=FG, relief="flat", padx=8).pack(side="left", padx=3)
 
         pages = ttk.Notebook(body)
         pages.pack(side="left", fill="both", expand=True, padx=(10, 0))
@@ -1369,6 +1379,17 @@ class SquadTab(tk.Frame):
         self.guard(lambda: (sq.delete_mate(self.conn, self.mate["id"]), self.load_squad()))
 
     # ----- squad backup and restore (2026-11-24) -----
+    def recruit_merits(self):
+        charid = self.charid()
+        if charid is None or recmeritsgui is None:
+            self.say("Pick a character first.")
+            return
+        try:
+            recmeritsgui.open_dialog(self, dict(BG=BG, PANEL=PANEL, PANEL2=PANEL2, FG=FG, DIM=DIM, GOLD=GOLD, ACCENT=ACCENT, UI_FONT=UI_FONT),
+                                     self.cfg.get("server_dir", ""), charid, self.char_var.get())
+        except Exception as problem:
+            self.say("The recruits' merits could not be opened: %s" % problem)
+
     def backup_squad(self):
         charid = self.charid()
         if charid is None or self.conn is None:

@@ -46,6 +46,11 @@ try:                                        # (2026-11-25) Ventures: squad mates
 except Exception as _e:                     # (the rest of the armory keeps working without it)
     ventures_hub = None
     print("ventures off:", _e, flush=True)
+try:                                        # (2026-12-10) recruits' merits, set from the app
+    import recruit_merits_hub
+except Exception as _e:                     # (the rest of the armory keeps working without it)
+    recruit_merits_hub = None
+    print("recruits' merits off:", _e, flush=True)
 try:                                        # (2026-11-25) Tetra Master PvP in the app
     import tetra_hub
 except Exception as _e:
@@ -378,6 +383,7 @@ class Armory:
         self.folder = folder
         self.lock = threading.RLock()
         self.ventures = ventures_hub.Ventures(folder, self.lock) if ventures_hub else None
+        self.recruits = recruit_merits_hub.RecruitMerits(folder, self.lock) if recruit_merits_hub else None
         self.tetra = None
         os.makedirs(os.path.join(folder, "cards"), exist_ok=True)
         os.makedirs(os.path.join(folder, "market"), exist_ok=True)
@@ -1074,6 +1080,15 @@ def make_handler(arm, static):
                 if not owner:
                     return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
                 return self.reply(200, arm.me(owner))
+            if path == "/armory/api/recruits":
+                # (2026-12-10) recruits' merits for the paired phone: what the launcher last sent, and what waits
+                if not arm.recruits:
+                    return self.reply(503, {"error": "Recruits' merits are not running on this server yet."})
+                phone = self.phone()
+                owner = phone and arm.owner_of_phone(phone)
+                if not owner:
+                    return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
+                return self.reply(200, arm.recruits.phone(owner))
             if path in ("/armory/api/ventures", "/armory/api/ventures/launcher", "/armory/api/ventures/game"):
                 if not arm.ventures:
                     return self.reply(503, {"error": "Ventures are not running on this server yet."})
@@ -1124,6 +1139,24 @@ def make_handler(arm, static):
                 if path == "/armory/api/tm/move":
                     return self.reply(200, arm.tetra.move(phone, body))
                 return self.reply(200, arm.tetra.leave(phone, body))
+            if path.startswith("/armory/api/recruits/"):
+                # (2026-12-10) recruits' merits: the launcher sends the sheets and takes the wishes (its key); the
+                # paired phone makes a wish. The game itself carries a wish out (recruit_merits_hub.py).
+                if not arm.recruits:
+                    return self.reply(503, {"error": "Recruits' merits are not running on this server yet."})
+                what = path[len("/armory/api/recruits/"):]
+                if what in ("sheet", "taken"):
+                    owner = self.owner()
+                    if not owner:
+                        return self.reply(403, {"error": "no key"})
+                    return self.reply(200, arm.recruits.sheet(owner, body) if what == "sheet" else arm.recruits.taken(owner, body))
+                if what == "wish":
+                    phone = self.phone()
+                    owner = phone and arm.owner_of_phone(phone)
+                    if not owner:
+                        return self.reply(403, {"error": "This phone is not paired."})
+                    return self.reply(200, arm.recruits.wish(owner, body))
+                return self.reply(404, {"error": "unknown"})
             if path.startswith("/armory/api/ventures/"):
                 if not arm.ventures:
                     return self.reply(503, {"error": "Ventures are not running on this server yet."})

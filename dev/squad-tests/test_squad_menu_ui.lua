@@ -2464,5 +2464,162 @@ do
     O.close()
 end
 
+-- ================================================================= 23. (1.69) recruits
+section('23. (1.69) Bots tab: your recruits (cap3 recruits, the server\'s squad_recruits.lua, !recruit)')
+do
+    -- a server that never says "recruits": nothing is asked, nothing is shown
+    local O = world()
+    O.command('/menu squad'); O.frame(); feed(O); O.frame()
+    O.command('/menu bots'); O.frame(); for _ = 1, 4 do O.frame(2.5) end
+    O.line('squadpanel:botopt|Kelric|0|0'); O.line('squadpanel:botp|Kelric|WHM|30|BLM|15|0|'); O.line('squadpanel:botend|1'); O.frame(); O.frame()
+    check(O.said('!recruit') == 0, 'a server without cap recruits: !recruit is never said')
+    check(O.text('Recruits') == nil and O.button('Recruit##recadd1') == nil, '... no Recruits list and no Recruit button')
+    O.close()
+
+    local W = world()
+    W.command('/menu squad'); W.frame(); feed(W, { extra = { 'squadpanel:cap3|foodforget,recruits' } }); W.frame()
+    W.command('/menu bots'); W.frame(); for _ = 1, 4 do W.frame(2.5) end
+    check(W.said('/say !recruit panel') >= 1, 'with cap3 recruits the Bots tab asks: !recruit panel')
+    W.line('squadpanel:recend|0|9'); W.frame()
+    check(W.text('Recruits') ~= nil and W.text('0 of 9') ~= nil, 'no recruits yet: the list says 0 of 9')
+    check(W.text('A recruit is a bot player that belongs to you') ~= nil, '... and what a recruit is')
+    W.line('squadpanel:rec|16000001|Aldric|WHM|38|BLM|19|0')
+    W.line('squadpanel:rec|16000002|Humef|WAR|40|-|0|1')
+    W.line('squadpanel:rec|16000003|Lost|THF|12|-|0|3')
+    W.line('squadpanel:recend|3|9'); W.frame(); W.frame()
+    check(W.text('3 of 9') ~= nil, 'three recruits: 3 of 9')
+    check(W.text('WHM 38 / BLM 19   Away') ~= nil, 'an away recruit: its jobs and "Away"')
+    check(W.text('WAR 40   With you') ~= nil, 'a recruit in the party: "With you"')
+    check(W.text('Not in this world any more') ~= nil, 'a recruit whose character is gone says so')
+    check(W.button('Call##reccall1') ~= nil and W.button('Dismiss##recdis1') == nil, 'away: Call, no Dismiss')
+    check(W.button('Dismiss##recdis2') ~= nil and W.button('Call##reccall2') == nil, 'with you: Dismiss, no Call')
+    check(W.button('Call##reccall3') == nil and W.button('Dismiss##recdis3') == nil and W.button('Release##recrel3') ~= nil,
+        'gone: only Release')
+    local from = #W.sent + 1
+    W.click('Call##reccall1')
+    check(W.said('/say !recruit call Aldric panel', from) == 1, 'Call says !recruit call Aldric panel')
+    from = #W.sent + 1
+    W.click('Dismiss##recdis2')
+    check(W.said('/say !recruit dismiss Humef panel', from) == 1, 'Dismiss says !recruit dismiss Humef panel')
+    -- Release asks first
+    from = #W.sent + 1
+    W.click('Release##recrel1', 0); W.frame()
+    check(W.said('!recruit release', from) == 0 and W.button('Sure?##recrel1') ~= nil, 'Release: nothing is sent at the first press, the button asks "Sure?"')
+    W.click('Sure?##recrel1')
+    check(W.said('/say !recruit release Aldric panel', from) == 1, 'the second press says !recruit release Aldric panel')
+    from = #W.sent + 1
+    W.click('Release##recrel2', 0)
+    for _ = 1, 4 do W.frame(2.5) end
+    check(W.button('Release##recrel2') ~= nil and W.button('Sure?##recrel2') == nil and W.said('!recruit release', from) == 0,
+        'a Release that is not pressed again within a few seconds is forgotten')
+    -- the bots in the party: Recruit, or "Your recruit"
+    W.line('squadpanel:botopt|Humef|0|0'); W.line('squadpanel:botp|Humef|WAR|40|-|0|0|')
+    W.line('squadpanel:botopt|Kelric|0|0'); W.line('squadpanel:botp|Kelric|WHM|30|BLM|15|0|')
+    W.line('squadpanel:botend|2'); W.frame(); W.frame()
+    check(W.button('Recruit##recadd2') ~= nil and W.button('Recruit##recadd1') == nil, 'a party bot that is not a recruit has a Recruit button')
+    check(W.text('Your recruit') ~= nil, 'a party bot that is one says "Your recruit"')
+    from = #W.sent + 1
+    W.click('Recruit##recadd2')
+    check(W.said('/say !recruit add Kelric panel', from) == 1, 'Recruit says !recruit add Kelric panel')
+    -- an answer cut off before its end line is not added to the next one
+    W.line('squadpanel:rec|16000009|Stale|WAR|1|-|0|0'); W.frame(4)
+    W.line('squadpanel:rec|16000001|Aldric|WHM|38|BLM|19|1'); W.line('squadpanel:recend|1|9'); W.frame(); W.frame()
+    check(W.text('1 of 9') ~= nil and W.button('Dismiss##recdis1') ~= nil and W.button('Release##recrel2') == nil,
+        'rows of an answer that never ended are dropped')
+    check(W.colors == 0 and W.vars == 0 and W.begins == W.ends, 'the Recruits list pops what it pushes')
+    W.close()
+end
+
+-- ================================================================= 24. (1.70) a recruit's merits
+section('24. (1.70) Bots tab: a recruit\'s merits (cap3 recmerits, the server\'s squad_recruit_merits.lua)')
+do
+    local function recruits(W)
+        W.line('squadpanel:rec|16000001|Aldric|WHM|75|BLM|37|1')
+        W.line('squadpanel:rec|16000002|Humef|WAR|40|-|0|0')
+        W.line('squadpanel:recend|2|9'); W.frame(); W.frame()
+    end
+    -- a server with recruits but without their merits: no Merits button
+    local O = world()
+    O.command('/menu squad'); O.frame(); feed(O, { extra = { 'squadpanel:cap3|foodforget,recruits' } }); O.frame()
+    O.command('/menu bots'); O.frame(); for _ = 1, 4 do O.frame(2.5) end
+    recruits(O)
+    check(O.button('Merits##recmer1') == nil and O.said('!recruit merits') == 0, 'a server without cap recmerits: no Merits button, nothing asked')
+    O.close()
+
+    local W = world()
+    W.command('/menu squad'); W.frame(); feed(W, { extra = { 'squadpanel:cap3|foodforget,recruits,recmerits' } }); W.frame()
+    W.command('/menu bots'); W.frame(); for _ = 1, 4 do W.frame(2.5) end
+    recruits(W)
+    check(W.button('Merits##recmer1') ~= nil and W.button('Merits##recmer2') ~= nil, 'with cap3 recmerits every recruit has a Merits button')
+    check(W.said('!recruit merits') == 0 and W.text('Merit points') == nil, 'nothing is asked or shown before it is pressed')
+    local from = #W.sent + 1
+    W.click('Merits##recmer1')
+    check(W.said('/say !recruit merits Aldric panel', from) == 1, 'Merits says !recruit merits Aldric panel')
+    check(W.text('Asking the server for its merits') ~= nil, '... and says it is asking')
+    local function sheet(points, hp, limit, mode)
+        W.line(string.format('squadpanel:recm|16000001|Aldric|%d|30|%d|%d|WHM|75|1', points, limit or 4200, mode or 1))
+        W.line(string.format('squadpanel:recmi|16000001|64|hp|MAX_HP|%d|8|%d', hp, hp + 1))
+        W.line('squadpanel:recmi|16000001|66|hp|MAX_MP|8|8|9')
+        W.line('squadpanel:recmi|16000001|128|attributes|STR|0|5|1')
+        W.line('squadpanel:recmi|16000001|512|job1|DIVINE_SEAL_RECAST|1|5|2')
+        W.line('squadpanel:recmend|16000001|4'); W.frame(); W.frame()
+    end
+    sheet(3, 2)
+    check(W.text('Merit points: 3 of 30') ~= nil, 'the page: its merit points and the most it can hold')
+    check(W.text('Limit points: 4200 / 10000') ~= nil and W.text('Earning limit points, as you are.') ~= nil, '... its limit points and what it is earning')
+    check(W.text('Max hp') ~= nil and W.text('2 / 8') ~= nil and W.text('Max mp') ~= nil, 'the first group: HP and MP with their upgrades')
+    check(W.text('Str') == nil and W.text('Divine seal recast') == nil, '... and not the other groups\' merits')
+    from = #W.sent + 1
+    W.click('+##recmu1_64')
+    check(W.said('/say !recruit merit Aldric 64 panel', from) == 1, '+ says !recruit merit Aldric 64 panel')
+    sheet(0, 3)
+    check(W.text('Merit points: 0 of 30') ~= nil and W.text('3 / 8') ~= nil, 'the answer is the page with the new numbers')
+    from = #W.sent + 1
+    W.click('+##recmu1_64')
+    check(W.said('!recruit merit ', from) == 0, '+ does nothing when the points do not reach')
+    W.click('+##recmu1_66')
+    check(W.said('!recruit merit ', from) == 0, '+ does nothing at the maximum')
+    -- lowering asks first
+    W.click('-##recmd1_64', 0); W.frame()
+    check(W.said('!recruit merit ', from) == 0 and W.button('?##recmd1_64') ~= nil, '-: nothing is sent at the first press, the button asks')
+    W.click('?##recmd1_64')
+    check(W.said('/say !recruit merit Aldric 64 down panel', from) == 1, 'the second press says !recruit merit Aldric 64 down panel')
+    -- the groups
+    W.click('Attributes##recmg1_2'); W.frame()
+    check(W.text('Str') ~= nil and W.text('0 / 5') ~= nil and W.text('Max hp') == nil, 'a group button shows that group')
+    from = #W.sent + 1
+    W.click('-##recmd1_128', 0); W.frame()
+    check(W.button('?##recmd1_128') == nil and W.said('!recruit merit ', from) == 0, '- does nothing when there is nothing to lower')
+    W.click('Job 1##recmg1_6'); W.frame()
+    check(W.text('Divine seal recast') ~= nil, 'its job\'s own group')
+    W.click('Magic##recmg1_4'); W.frame()
+    check(W.text('None in this group for its job in this world.') ~= nil, 'an empty group says so')
+    W.click('HP / MP##recmg1_1'); W.frame()
+    -- it keeps asking now and then while it is open
+    from = #W.sent + 1
+    for _ = 1, 12 do W.frame(2.5) end
+    check(W.said('/say !recruit merits Aldric panel', from) >= 1, 'while it is open the page is asked again now and then')
+    -- an answer whose lines did not all arrive is not shown
+    W.line('squadpanel:recm|16000001|Aldric|9|30|0|0|WHM|75|1')
+    W.line('squadpanel:recmi|16000001|64|hp|MAX_HP|7|8|8')
+    W.line('squadpanel:recmend|16000001|4'); W.frame(); W.frame()
+    check(W.text('Merit points: 0 of 30') ~= nil and W.text('7 / 8') == nil, 'an answer with lines missing is not shown')
+    sheet(20, 3)
+    from = #W.sent + 1
+    W.click('+##recmu1_66')
+    check(W.said('!recruit merit ', from) == 0, '+ does nothing at the maximum, whatever points it has')
+    sheet(5, 3, -1, 0)
+    check(W.text('Limit points') == nil and W.text('Earning exp, as you are') ~= nil, 'no limit points line on a server that cannot read them; "earning exp"')
+    -- the other recruit is away
+    W.click('Merits##recmer2')
+    W.line('squadpanel:recm|16000002|Humef|0|0|-1|-1|-|0|0'); W.line('squadpanel:recmend|16000002|0'); W.frame(); W.frame()
+    check(W.text('Humef is away. Call it to see and set its merits.') ~= nil, 'an away recruit: call it first')
+    check(W.text('Merit points: 5 of 30') == nil, 'only one page is open at a time')
+    W.click('Merits##recmer2'); W.frame()
+    check(W.text('Humef is away. Call it') == nil, 'the button closes the page again')
+    check(W.colors == 0 and W.vars == 0 and W.begins == W.ends, 'the merits page pops what it pushes')
+    W.close()
+end
+
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

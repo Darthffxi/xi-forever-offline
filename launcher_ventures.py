@@ -40,6 +40,11 @@ import time
 
 import launcher_armory as A
 
+try:                                 # (2026-12-10) recruits' merits for the paired app (launcher_recruit_merits.py)
+    import launcher_recruit_merits as RM
+except Exception:                    # (Ventures go on without it)
+    RM = None
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SENDER = "Venture"
 ROSTER_EVERY = 600                 # the squads to the hub
@@ -52,6 +57,8 @@ TICK = 1                           # how often the window's requests are read
 STATE_EVERY = 300                  # the hub's full list at least this often (it is asked sooner when something changed)
 KEEP_PAST = 20                     # finished ventures a character keeps in the window's album
 HUB_RETRY = 45                     # after the hub could not be reached: leave it alone this long
+MERITS_RETRY = 600                 # a hub that does not know recruits' merits yet is asked again after this long
+NAMES_EVERY = 300                  # the characters' names (for the app's recruits) are read again after this long
 ALIVE_EVERY = 5                    # the window is told this often that the launcher is running
 LOCAL = "local"                    # the owner name this launcher's own planner files things under
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")      # a request's name (the file's name) and a venture's id
@@ -487,6 +494,9 @@ class Relay:
         self.camps_key, self.camps_seq = None, 0
         self.ev_written = {}               # venture id -> the stamp of its timeline file
         self.said = {}                     # the same trouble is logged once in ten minutes, not at every look
+        self.merits_down_until = 0         # (2026-12-10) recruits' merits: the hub did not know them; no try before this
+        self.merits_sent = False           # ... the hub holds recruits of ours (so "none any more" is told too)
+        self.names, self.names_at = {}, -1e9
         try:
             st = self.state()
             self.hub_bare = list(st.get("hubAway") or [])
@@ -670,7 +680,43 @@ class Relay:
             self._hub("/armory/api/ventures/applied", {"ids": finished["hub"]})
         if finished[LOCAL] and self.local is not None:
             self.local.applied(LOCAL, finished[LOCAL])
+        self.recruit_merits()
         self.publish()
+
+    # ---------------------------------------------------------------- recruits' merits for the paired app
+    def _char_names(self):
+        """{character id: name}, read from the game's database now and then."""
+        if self.now() - self.names_at >= NAMES_EVERY:
+            conn = self.connect()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT charid, charname FROM chars")
+                self.names = {int(cid): str(name) for cid, name in cur.fetchall()}
+                self.names_at = self.now()
+            finally:
+                conn.close()
+        return self.names
+
+    def recruit_merits(self):
+        """(2026-12-10) What the game wrote down about every recruit's merits goes to the hub for the paired app, and
+        the changes made in the app come back into the game's wishes file (launcher_recruit_merits.relay_once). The
+        game carries them out. Never in the way of Ventures: any trouble here is logged and left."""
+        if RM is None or not self.paired() or self.now() < self.merits_down_until:
+            return None
+        try:
+            out = RM.relay_once(self.cfg.get("server_dir", ""), self._hub, self._char_names, send_empty=self.merits_sent)
+        except Exception as e:
+            self.trouble(f"Recruits' merits: {e}")
+            return None
+        if out is None:
+            if self.hub_ok:                # (it answered, but not these pages: an older hub)
+                self.merits_down_until = self.now() + MERITS_RETRY
+            return None
+        taken, sent = out
+        self.merits_sent = sent > 0
+        if taken:
+            self.log(f"Recruits' merits: {taken} change(s) from the XIFO app passed on to the game.")
+        return out
 
     def _settle_doubles(self, hub, local):
         """The same mate out twice (sent in game while the hub could not be reached, and from the app): the venture

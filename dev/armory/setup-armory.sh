@@ -16,6 +16,7 @@ install -m 644 "$HERE/update_app_web.py" /opt/xifo-armory/update_app_web.py
 # (2026-11-25) Ventures: the simulation and the camps built from the server's data (dev/ventures/build_venture_data.py)
 install -m 644 "$HERE/ventures.py" /opt/xifo-armory/ventures.py
 install -m 644 "$HERE/ventures_hub.py" /opt/xifo-armory/ventures_hub.py
+install -m 644 "$HERE/recruit_merits_hub.py" /opt/xifo-armory/recruit_merits_hub.py      # (2026-12-10) recruits' merits from the app
 install -m 644 "$HERE/tetra_rules.py" /opt/xifo-armory/tetra_rules.py      # (2026-11-25) Tetra Master PvP
 install -m 644 "$HERE/tetra_hub.py" /opt/xifo-armory/tetra_hub.py
 install -m 644 "$HERE/tetra_cards.json" /opt/xifo-armory/tetra_cards.json
