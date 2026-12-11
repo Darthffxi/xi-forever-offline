@@ -1110,7 +1110,7 @@ check(#Ed.templates_for('SMN') == 0, 'without pact1: no Summoner Rule Set templa
 ES.server.caps.pact1 = true
 local tpl = Ed.templates_for('SMN')[1]
 check(tpl and tpl.name == 'Basic Summoner' and tpl.rules[1].kind == 'pact' and tpl.rules[1].name == 'HASTEGA'
-    and tpl.rules[2].name == 'CLAW' and tpl.rules[2].target == 'TRIGGER_SELF_ACTION_TARGET', 'with pact1: Basic Summoner = Hastega + Claw')
+    and tpl.rules[2].name == 'CLAW' and tpl.rules[2].target == 'TARGET' and tpl.rules[2].of1 == 'SELF', 'with pact1: Basic Summoner = Hastega + Claw (on the enemy, by its own MP: 0.4.31)')
 local line = Ed.encode_rule({ on = true, target = 'TRIGGER_SELF_ACTION_TARGET', cond = 'MPP_GTE', arg = '60', kind = 'pact', name = 'CLAW' })
 local back = line and Ed.decode_rule(line)
 check(line ~= nil and line:find(',p,CLAW', 1, true) ~= nil and back and back.kind == 'pact' and back.name == 'CLAW',
@@ -1207,8 +1207,8 @@ local copied, prot = Ed.smn_rules_to_ruleset({
 check(#copied == 5 and prot == 1, 'copy: 4 rules -> 5 Rule Set rules ("both" becomes two); 1 protected rule noted')
 check(copied[1].target == 'MASTER' and copied[1].cond == 'NOT_STATUS' and copied[1].arg == 'HASTE' and copied[1].kind == 'pact'
     and copied[1].name == 'HASTEGA', 'copy: Hastega on you when you lack Haste')
-check(copied[2].target == 'TRIGGER_SELF_ACTION_TARGET' and copied[2].cond == 'MPP_GTE' and copied[2].arg == '60',
-    'copy: Claw on the enemy while the Summoner has 60% MP -> Check Self -> Act on Enemy')
+check(copied[2].target == 'TARGET' and copied[2].cond == 'MPP_GTE' and copied[2].arg == '60' and copied[2].of1 == 'SELF',
+    'copy: Claw on the enemy while the Summoner has 60% MP -> Enemy, MP on This mate (0.4.31; was the old Check Self -> Act on Enemy)')
 check(copied[3].of1 == 'SELF' and copied[3].cond == 'MPP_GTE' and copied[3].cond2 == nil and copied[4].cond2 == 'OUT_OF_COMBAT',
     'copy: "both" = in a fight + out of combat, the Summoner\'s MP as subject Self')
 check(copied[5].on == false and copied[5].cond == 'HPP_LT' and copied[5].cond2 == 'OUT_OF_COMBAT', 'copy: out of combat only, off stays off')

@@ -1002,8 +1002,21 @@ do
           and nin[2].name == 'UTSUSEMI_ICHI' and nin[3].on == false and nin[3].name == 'PROVOKE',
           'Basic Ninja: Ni below 2 shadows, Ichi at none, Provoke there but switched off')
     local blm = M.TEMPLATES.BLM[1].rules
-    check(blm[1].cond == 'MB_AVAILABLE' and blm[1].kind == 'burst' and blm[2].target == 'TRIGGER_SELF_ACTION_TARGET' and blm[4].kind == 'nuke',
+    check(blm[1].cond == 'MB_AVAILABLE' and blm[1].kind == 'burst' and blm[2].target == 'TARGET' and blm[2].of1 == 'SELF' and blm[4].kind == 'nuke',
           'Basic Black Mage: magic burst first, Aspir by its own MP, nuke last')
+    -- (0.4.31, 2026-12-11, Discord Jaymz) no starter uses the old "Enemy, checked on this mate" target any more: Enemy with
+    -- its own conditions on This mate (of1 / of2 SELF) does the same
+    local oldTarget = {}
+    for _, group in ipairs({ M.TEMPLATES, M.STOCK_TEMPLATES }) do
+        for job, list in pairs(group) do
+            for _, t in ipairs(list.rules and { list } or list) do
+                for i, r in ipairs(t.rules or {}) do
+                    if r.target == 'TRIGGER_SELF_ACTION_TARGET' then oldTarget[#oldTarget + 1] = job .. ' ' .. tostring(t.name) .. ' row ' .. i end
+                end
+            end
+        end
+    end
+    check(#oldTarget == 0, 'no Basic or Stock starter uses the old target (' .. table.concat(oldTarget, ', ') .. ')')
     check(#M.templates_for('SMN') == 0 and #M.templates_for('PUP') == 0, 'no SMN or PUP template (see the report)')
 
     -- an older server (no TRIGGER_SELF_ACTION_TARGET, no MOD_LT): the rules it cannot hold are left out, never changed
