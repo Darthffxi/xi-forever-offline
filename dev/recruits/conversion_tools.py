@@ -10,10 +10,11 @@ recruit, a real character, the first time it is called. Nothing is moved or dele
                                                       and beside it the recruits' own files (<the same name>-recruits\\)
   (--kit <folder> when the kit is not the folder two above this file)
 
-(2026-12-11) Who owns which recruit is not in the database: the server keeps it in its own files,
-modules\\custom\\lua\\squad_recruits_state.lua (and the merits sheet and wishes beside it). A database copy alone, put
-back after the conversion, would not match them. So backup copies them too; to go back to that copy, put the database
-back and these files into modules\\custom\\lua with the game stopped.
+(2026-12-11) Who owns which recruit: on a map server with Squadmates V2 it is the database table squad_body (so the
+database copy holds it; the old file modules\\custom\\lua\\squad_recruits_state.lua is read into it once and renamed
+*.imported). On an older map server it is that file. The merits sheet and wishes are files beside it either way. So
+backup copies those files too; to go back to that copy, put the database back and these files into modules\\custom\\lua
+with the game stopped.
 
 check reads the database and changes nothing. Both need the database running (PLAY, or the launcher open).
 """
@@ -32,15 +33,17 @@ def with_letter(name, letter):
     return (name[:14] if len(name) >= 15 else name) + letter
 
 
-def report(chars, mates, recruits=None):
+def report(chars, mates, recruits=None, linked=None):
     """chars: [(charid, accid, name)], mates: [(id, charid, slot, name, race)], recruits: {owner charid: how many
-    recruited bot players it has} (optional). -> (lines, counts)"""
+    recruited bot players it has with no squad row} (optional), linked: {squad_mate ids that are a recruit's row
+    already} (optional; Squadmates V2: a recruited bot player has a row too). -> (lines, counts)"""
     recruits = recruits or {}
+    linked = linked or set()
     names = {}
     for charid, accid, name in chars:
         names[str(name).lower()] = "a bot player" if int(accid) >= BOT_ACCOUNTS else "a character"
     owner_names = {int(charid): str(name) for charid, accid, name in chars}
-    lines, counts = [], {"mates": 0, "plain": 0, "renamed": 0, "story": 0, "cannot": 0, "over": 0, "owners": 0}
+    lines, counts = [], {"mates": 0, "plain": 0, "renamed": 0, "story": 0, "cannot": 0, "over": 0, "owners": 0, "already": 0}
     taken = dict(names)
     by_owner = {}
     for mate in sorted(mates, key=lambda m: (int(m[1]), int(m[2]))):
@@ -48,11 +51,15 @@ def report(chars, mates, recruits=None):
     for owner, list_ in sorted(by_owner.items(), key=lambda kv: owner_names.get(kv[0], "").lower()):
         counts["owners"] += 1
         lines.append("%s (character %d): %d squad mate%s" % (owner_names.get(owner, "?"), owner, len(list_), "" if len(list_) == 1 else "s"))
-        room = MAX_RECRUITS - int(recruits.get(owner, 0))
+        room = MAX_RECRUITS - int(recruits.get(owner, 0)) - sum(1 for m in list_ if int(m[0]) in linked)
         for mate_id, _charid, slot, name, race in list_:
             counts["mates"] += 1
             name = str(name)
             notes = []
+            if int(mate_id) in linked:
+                counts["already"] += 1
+                lines.append("  slot %s %s: is a recruit already" % (slot, name))
+                continue
             if room <= 0:
                 counts["over"] += 1
                 lines.append("  slot %s %s: stays a squad mate (its owner would have more than %d recruits)" % (slot, name, MAX_RECRUITS))
@@ -85,6 +92,8 @@ def report(chars, mates, recruits=None):
 def summary(counts):
     out = ["", "%d squad mate%s of %d character%s." % (counts["mates"], "" if counts["mates"] == 1 else "s", counts["owners"],
                                                     "" if counts["owners"] == 1 else "s")]
+    if counts.get("already"):
+        out.append("  %d are recruits already" % counts["already"])
     out.append("  %d become recruits under their own name" % counts["plain"])
     if counts["renamed"]:
         out.append("  %d become recruits with a letter added to the name" % counts["renamed"])
@@ -112,6 +121,26 @@ def _recruited_bots(server_dir):
     except OSError:
         pass
     return out
+
+
+def recruits_from_table(cur):
+    """(2026-12-11, Squadmates V2) from the table squad_body: ({owner: recruited bot players with no squad row},
+    {squad_mate ids that are a recruit's row}). None when the world has no such table (an older map server)."""
+    try:
+        cur.execute("SELECT owner_charid, mate_id, set_aside FROM squad_body")
+        rows = cur.fetchall()
+    except Exception:
+        return None
+    no_row, linked = {}, set()
+    for owner, mate_id, set_aside in rows:
+        owner, mate_id = int(owner or 0), int(mate_id or 0)
+        if owner == 0 or int(set_aside or 0) == 1:
+            continue
+        if mate_id == 0:
+            no_row[owner] = no_row.get(owner, 0) + 1
+        else:
+            linked.add(mate_id)
+    return no_row, linked
 
 
 RECRUIT_FILES = ("squad_recruits_state.lua", "squad_recruit_merits_sheet.txt", "squad_recruit_merits_wishes.txt")
@@ -176,9 +205,13 @@ def main(argv=None):
         chars = cur.fetchall()
         cur.execute("SELECT id, charid, slot, name, race FROM squad_mate")
         mates = cur.fetchall()
+        table = recruits_from_table(cur)
     finally:
         conn.close()
-    lines, counts = report(chars, mates, _recruited_bots(cfg.get("server_dir", "")))
+    if table is None:
+        lines, counts = report(chars, mates, _recruited_bots(cfg.get("server_dir", "")))
+    else:
+        lines, counts = report(chars, mates, table[0], table[1])
     print("\n".join(lines + summary(counts)))
     return 0
 

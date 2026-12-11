@@ -24,7 +24,7 @@ check("a real character has the name: a letter", "as Volkera: a character has th
 check("two mates of the same name: the second gets a letter", "  slot 1 Ayame: becomes a recruit when it is called (as Ayamea: a recruit has the name Ayame)" in lines, text)
 check("a name that is no character's name", "  slot 2 X2: CANNOT become a recruit: a character's name is 3 to 15 letters. It stays a squad mate; rename it first." in lines)
 check("15 letters: the last one is replaced", "as Abcdefghijklmna: a character has the name Abcdefghijklmno" in text, text)
-check("counts", counts == {"mates": 7, "plain": 2, "renamed": 4, "story": 1, "cannot": 1, "over": 0, "owners": 2}, counts)
+check("counts", counts == {"mates": 7, "plain": 2, "renamed": 4, "story": 1, "cannot": 1, "over": 0, "owners": 2, "already": 0}, counts)
 s = T.summary(counts)
 check("summary", s[1] == "7 squad mates of 2 characters." and "  4 become recruits with a letter added to the name" in s and "  1 CANNOT become recruits as they are (see above)" in s and s[-1] == "Nothing was changed.", s)
 # the limit of eighteen recruits, with recruited bot players counted
@@ -35,7 +35,7 @@ check("the limit: recruited bot players count", counts["over"] == 2 and counts["
 taken = [(5, 1000, "Hurami")] + [(200 + i, 1000, n) for i, n in enumerate(["Bob", "Boba", "Bobo", "Bobe", "Bobi", "Bobu"])]
 lines, counts = T.report(taken, [(1, 5, 1, "Bob", 1), (2, 5, 2, "Ann", 1)])
 check("every form taken: it stays a squad mate, and does not use up a place", counts["cannot"] == 1 and counts["plain"] == 1 and "CANNOT become a recruit: its name and every form" in "\n".join(lines))
-check("no mates at all", T.report(chars, []) == ([], {"mates": 0, "plain": 0, "renamed": 0, "story": 0, "cannot": 0, "over": 0, "owners": 0}))
+check("no mates at all", T.report(chars, []) == ([], {"mates": 0, "plain": 0, "renamed": 0, "story": 0, "cannot": 0, "over": 0, "owners": 0, "already": 0}))
 check("with_letter", T.with_letter("Bob", "a") == "Boba" and T.with_letter("Abcdefghijklmno", "o") == "Abcdefghijklmno"[:14] + "o")
 # recruited bot players counted from the server's state file: not squad mates' characters, not ones set aside
 import tempfile
@@ -65,5 +65,25 @@ with tempfile.TemporaryDirectory() as d:
         check("backup: the same text", f.read() == "return {}\n")
     folder2, copied2 = T.copy_recruit_files(os.path.join(d, "nothing"), os.path.join(d, "x.sql.gz"))
     check("backup: no files, no folder", copied2 == [] and not os.path.exists(folder2), folder2)
+
+# (2026-12-11, Squadmates V2) the table squad_body: recruits with a squad row are recruits already
+class FakeCursor:
+    def __init__(self, rows, fails=False):
+        self.rows, self.fails = rows, fails
+    def execute(self, sql, params=()):
+        if self.fails:
+            raise RuntimeError("Table 'xidb.squad_body' doesn't exist")
+    def fetchall(self):
+        return self.rows
+
+check("table: none in an older world", T.recruits_from_table(FakeCursor([], fails=True)) is None)
+no_row, linked = T.recruits_from_table(FakeCursor([(5, 0, 0), (5, 33, 0), (5, 0, 1), (0, 0, 0), (6, 0, 0)]))
+check("table: recruits with no row per owner (not the set aside, not the released)", no_row == {5: 1, 6: 1}, no_row)
+check("table: the rows that are recruits", linked == {33}, linked)
+lines, counts = T.report(chars, mates, no_row, linked)
+check("table: a recruit's row is a recruit already", "  slot 3 Volker: is a recruit already" in lines and counts["already"] == 1, lines)
+check("table: it is not counted as a new recruit", counts["plain"] + counts["renamed"] + counts["cannot"] + counts["over"] + counts["already"] == counts["mates"], counts)
+check("table: the summary says so", "  1 are recruits already" in T.summary(counts))
+
 print("%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
