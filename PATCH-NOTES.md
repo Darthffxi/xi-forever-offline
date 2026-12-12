@@ -2,7 +2,7 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.23 (next)
+## v0.4.23 · 11 December 2026
 
 ### New
 • Hardcore and Randomized characters are played from their own card only: press the character's card and PLAY, and that session runs on its mode's rules. Logging one in after a plain PLAY, or a regular character in a hardcore session, shows a message and takes you back out. Visiting the hub or a friend's world works as before.
