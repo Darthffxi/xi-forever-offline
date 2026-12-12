@@ -9,7 +9,7 @@ aloud; there are no characters chat programs turn into formatting. The payload i
     job (5 bits), name (text), rule count (6 bits), the name pool, the rules, a check number (32 bits)
 
 Each rule: on (1 bit), target, role filter (1 bit + 4 + 4 bits: included / excluded roles), condition and its value,
-second condition and its value, action kind (3 bits), action name, wait, level, id. A field is a token: 0 = empty,
+second condition and its value, action kind (3 bits; 5 in format 6), action name, wait, level, id. A field is a token: 0 = empty,
 1 = a whole number (then its value), 2.. = a word of the fixed VOCABULARY below (targets and conditions), then the name
 pool - every other text (spell, ability, family and effect names, "MARCH.2", rule ids) written once in the pool, so a
 name used by several rules costs its letters once. Texts use 6 bits a character (A-Z 0-9 _ . - space a-w), anything
@@ -24,7 +24,7 @@ VOCABULARY (format 1) must never be reordered or shortened: new words go to a ne
 
 local C = {}
 C.PREFIX = 'GS'
-C.VERSION = 5       -- the newest format this file writes and reads (it reads 1-4 too); 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
+C.VERSION = 6       -- the newest format this file writes and reads (it reads 1-5 too); 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
 C.MAX_CODE = 6000   -- characters of one code (32 of the longest rules are far below this)
 C.MAX_RULES = 32
 
@@ -40,6 +40,13 @@ C.OR_KEYS = { 'or2', 'or3', 'or4' }
 C.JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN', 'BLU',
            'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' }
 C.KINDS = { 'family', 'spell', 'ja', 'ranged', 'nuke', 'burst', 'burstcap' } -- (burstcap: format 2 only)
+-- (format 6, 2026-12-12, Discord) the action kinds added since: the kind takes 5 bits instead of 3. Only a set with one of
+-- these is written as format 6; the others keep their older code, byte for byte. Never reorder; new kinds go last, and a new
+-- kind needs a new format version (an older Gambits must say "update", not "unknown action").
+C.KINDS_OLD = #C.KINDS -- (how many a format 1-5 code can name)
+for _, kind in ipairs({ 'ws', 'curefit', 'cleanse', 'erase', 'pact', 'pet', 'item', 'gaweak', 'enweak', 'shot' }) do
+    C.KINDS[#C.KINDS + 1] = kind
+end
 C.ROLES = { 'TANK', 'MELEE', 'CASTER', 'RANGED' }
 C.VOCABULARY = {
     -- targets
@@ -342,7 +349,12 @@ function C.encode(d)
 
         -- (format 5, 2026-12-08) Refresh early: one more bit after the Also out of combat bit
         if r.early == true then
-            version = 5
+            version = math.max(version, 5)
+        end
+
+        -- (format 6) an action kind the 3 kind bits cannot name
+        if (KIND_IX[r.kind or ''] or 0) > C.KINDS_OLD then
+            version = math.max(version, 6)
         end
     end
 
@@ -423,7 +435,7 @@ function C.encode(d)
             token(r[key])
         end
 
-        w.bits(3, KIND_IX[r.kind] - 1)
+        w.bits(version >= 6 and 5 or 3, KIND_IX[r.kind] - 1)
         token(r.name)
         token(r.retry)
         token(r.level)
@@ -586,7 +598,8 @@ function C.decode(text)
                 row[key] = token()
             end
 
-            row.kind = C.KINDS[r.bits(3) + 1]
+            local kindIx = r.bits(format >= 6 and 5 or 3) + 1
+            row.kind = (format >= 6 or kindIx <= C.KINDS_OLD) and C.KINDS[kindIx] or nil
             if row.kind == nil or (row.kind == 'burstcap' and format < 2) then
                 error('unknown action kind in rule ' .. i, 0)
             end

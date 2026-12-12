@@ -1752,5 +1752,49 @@ do
     check(ok and logHas(g3, 'header Weapon skill gear set: ') and not hasText(g3, 'Preferred weapon skills'), 'without wspref1: the section is the gear set only, as before: ' .. tostring(err))
     S.wsOpen = false
 end
+-- (0.4.34, Squadmates V2, server cap items2) "Use item": the items unlocked for the squad (request itl), with their targets
+do
+    local list, why = M.parse_itl({ { 'GSQ', '1', 'itl', '5261:BOTTLE_OF_PSYCHOANIMA:e,4202:DAEDALUS_WING:sp' } })
+    check(list ~= nil and #list == 2 and list[1].id == 5261 and list[1].enemy and not list[1].self, 'itl: an Anima, on an enemy: ' .. tostring(why))
+    check(list and list[2].self and list[2].party and not list[2].enemy, 'itl: Daedalus Wing, itself or a party member')
+    check(M.parse_itl({ { 'GSQ', '1', 'itl', '5261:BOTTLE_OF_PSYCHOANIMA:e,5261:BOTTLE_OF_PSYCHOANIMA:e' } }) == nil, 'itl: a repeated item = a cut or changed list')
+    check(M.parse_itl({ { 'GSQ', '1', 'wsl', '1:X' } }) == nil, 'itl: another kind of line is refused')
+    S.items = { list = list, by = { BOTTLE_OF_PSYCHOANIMA = list[1], DAEDALUS_WING = list[2] } }
+    check(M.item_target_ok('ECHO_DROPS', 'SELF') and not M.item_target_ok('ECHO_DROPS', 'TARGET'), 'a Classic item: itself only')
+    check(M.item_target_ok('BOTTLE_OF_PSYCHOANIMA', 'TARGET') and not M.item_target_ok('BOTTLE_OF_PSYCHOANIMA', 'SELF'), 'an Anima: the enemy, not itself')
+    check(M.item_target_ok('DAEDALUS_WING', 'TANK') and not M.item_target_ok('DAEDALUS_WING', 'TARGET'), 'Daedalus Wing: a party member, not an enemy')
+    local caps = S.server.caps
+    S.server.caps = { items2 = true }
+    local before = #sent
+    S.items = nil
+    M.items_load()
+    check(S.items and S.items.loading == true, 'with items2: the list is asked for (itl, queued behind the request in flight)')
+    S.server.caps = {}
+    S.items = nil
+    before = #sent
+    M.items_load()
+    check(#sent == before and S.items == nil, 'without items2: nothing is asked')
+    S.server.caps, S.items = caps, nil
+end
+-- (0.4.35, Squadmates V2, server cap shot1) "Ranged attack with ...": the ammunition chosen in the rule (request aml)
+do
+    local list, why = M.parse_aml({ { 'GSQ', '1', 'aml', '18149:SLEEP_BOLT,18148:ACID_BOLT' } })
+    check(list ~= nil and #list == 2 and list[1].name == 'ACID_BOLT' and list[2].id == 18149, 'aml: two kinds, by name: ' .. tostring(why))
+    check(M.parse_aml({ { 'GSQ', '1', 'aml', '18149:SLEEP_BOLT,18149:SLEEP_BOLT' } }) == nil and M.parse_aml({ { 'GSQ', '1', 'itl', '1:X' } }) == nil, 'aml: a repeated or foreign entry is refused')
+    local r = { on = true, target = 'SELF', cond = 'ALWAYS', kind = 'ranged' }
+    M.set_action(r, 'shot', 'SLEEP_BOLT')
+    check(r.kind == 'shot' and r.name == 'SLEEP_BOLT' and r.target == 'TARGET', 'choosing it: the target becomes the enemy')
+    M.set_action(r, 'ranged')
+    check(r.kind == 'ranged' and r.name == nil, 'back to a plain ranged attack: no name left')
+    check(M.CAP_KINDS.shot == 'shot1' and M.NAMED_KINDS.shot and M.KIND_HELP.shot ~= nil and M.KIND_LABELS.shot ~= nil, 'offered only with the cap, with a label and help')
+    local caps, ammo, slot = S.server.caps, S.ammo, S.mateSlot
+    S.server.caps, S.ammo, S.mateSlot = { shot1 = true }, nil, 3
+    M.ammo_load()
+    check(S.ammo and S.ammo.slot == 3 and S.ammo.loading, 'with shot1: asked for the mate shown')
+    S.server.caps, S.ammo = {}, nil
+    M.ammo_load()
+    check(S.ammo == nil, 'without shot1: nothing is asked')
+    S.server.caps, S.ammo, S.mateSlot = caps, ammo, slot
+end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

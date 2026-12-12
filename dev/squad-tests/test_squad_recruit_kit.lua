@@ -302,6 +302,19 @@ do
     for _, it in ipairs(bot.bag) do if it.id == 17320 then it.qty = 49 end end
     K.pass(bot, me, e, mate, 'sync')
     check('ammo: filled up to a stack when it runs low', bot:getItemCount(17320) == 99, bot:getItemCount(17320))
+    -- (2026-12-12) a full bag: the game never adds to a stack, so it needs the slot the old arrows lie in
+    for _ = 1, 50 do
+        if bot:getItemCount(17320) > 7 then
+            for _, it in ipairs(bot.bag) do if it.id == 17320 then it.qty = it.slot and 7 or 0 end end
+        end
+    end
+    for i = #bot.bag, 1, -1 do if bot.bag[i].qty == 0 then table.remove(bot.bag, i) end end
+    local size = bot.size
+    bot.size = size - bot:getFreeSlotsCount()
+    local _, short = K.outfit(bot, mate, false)
+    check('ammo: filled up with a full bag too, and worn', bot:getFreeSlotsCount() == 0 and bot:getItemCount(17320) == 99 and bot.worn[3] == 17320 and (short or 0) == 0,
+        bot:getItemCount(17320) .. ' ' .. tostring(bot.worn[3]))
+    bot.size = size
 
     -- a piece fell off (the server took it off at a level sync)
     bot:unequipItem(4)
