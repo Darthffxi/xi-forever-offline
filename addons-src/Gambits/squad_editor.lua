@@ -1532,6 +1532,14 @@ function M.not_mate(m)
     return kind ~= nil and kind ~= 'mate'
 end
 
+-- (0.4.33, Squadmates V2; server capability botsec1) the Summoner section and the WS gear set: a squad mate's (a trust or a
+-- mate-body), and a bot of your party's too (the owner: invited bots have the same Gambits functions as a mate-body).
+-- Never yours: your own character.
+function M.squad_sections(m)
+    local kind = M.kind_of(m)
+    return kind == nil or kind == 'mate' or (kind == 'bot' and M.cap('botsec1'))
+end
+
 local function parse_sets(items)
     local sets = {}
     for _, f in ipairs(items) do
@@ -8338,7 +8346,7 @@ local function sets_panel(mate, panelH)
 
         -- (2026-12-06, r65) Stock Summoner: its Summoner settings are offered for this mate (put on only with the button)
         local t = M.starters_for(mate.job)[i]
-        S.smnPreset = (made ~= nil and t and t.smnSettings and mate.job == 'SMN' and M.cap('smn') and not M.not_mate(mate))
+        S.smnPreset = (made ~= nil and t and t.smnSettings and mate.job == 'SMN' and M.cap('smn') and M.squad_sections(mate))
             and { slot = mate.slot, name = t.name, preset = t.smnSettings } or nil
         S.sel = 1
     end
@@ -8370,7 +8378,7 @@ local function sets_panel(mate, panelH)
         end
 
         tooltip('A starting point for a new ' .. mate.job .. ' Rule Set (' .. #tpls .. ' to choose from).' .. starterNote)
-    elseif mate.job == 'SMN' and M.cap('smn') and M.SMN_STARTERS[1] and not M.not_mate(mate) then
+    elseif mate.job == 'SMN' and M.cap('smn') and M.SMN_STARTERS[1] and M.squad_sections(mate) then
         -- (F13) a Summoner's starter: avatar settings and pact rules (a Rule Set has no pet actions), shown in the Summoner
         -- section below as an unsaved starter. Saving it is your choice; Rule Sets and assignments are never touched.
         same_if_fits(s(170))
@@ -9148,7 +9156,8 @@ local function ws_section(mate)
         local hasPref = M.cap('wspref1')
         -- (0.4.30, Discord blitz: "Preferred List is not available for player gambits"; server capability wspref2) you and
         -- the bots have the preferred list too; the gear set stays a squad mate's (they wear their own gear)
-        local notMate = M.not_mate(mate)
+        -- (0.4.33, botsec1) a bot of your party has the gear set too (worn from what it carries); you never
+        local notMate = not M.squad_sections(mate)
         if notMate then
             hasPref = hasPref and M.cap('wspref2')
             if not hasPref then
@@ -9620,7 +9629,8 @@ end
 function M.wx_block(mate)
     -- (unified gambits, 2026-12-07 manual test) you (slot 99) and bots (slot = the character id) wear their own gear: the
     -- squad mates' gear collection this set is picked from is not theirs, so the block is left out for them
-    if not M.cap('wsset') or M.not_mate(mate) then
+    -- (0.4.33, botsec1) a bot of your party has it too: worn from what it carries (the server names a piece it does not)
+    if not M.cap('wsset') or not M.squad_sections(mate) then
         return
     end
 
@@ -10583,7 +10593,8 @@ M.smn_panel = smn_panel
 
 local function smn_section(mate)
     -- (0.4.19, review #55 K1) never for you or a bot: the section's avatar switch would dismiss a real character's avatar
-    if not M.cap('smn') or mate.job ~= 'SMN' or M.not_mate(mate) then
+    -- (0.4.33, botsec1) a bot of your party has it too (its avatar is changed by the bot code, never the trust switch)
+    if not M.cap('smn') or mate.job ~= 'SMN' or not M.squad_sections(mate) then
         return
     end
 

@@ -353,6 +353,66 @@ do
     check('strip: nothing is written down any more', next(K.issued(bot)) == nil)
 end
 
+-- (Squadmates V2, 2026-12-11, Gambits on bot bodies B) the WS gear set's pieces are issued with the outfit, not worn
+-- (modules/custom/v2/wsset.lua puts them on for the weapon skill). squad_wsset.lua stands in: the set as the player keeps
+-- it (SQUAD_WSX_<mate>_<job>_<slot>), every piece passing its rules unless named in WS_REFUSED.
+local WS_REFUSED = {}
+package.loaded['modules/custom/lua/squad_wsset'] = {
+    get = function(player, mateId, job)
+        local set = {}
+        for slot = 4, 15 do
+            local id = player:getCharVar(string.format('SQUAD_WSX_%d_%d_%d', mateId, job, slot))
+            if id > 0 then
+                set[slot] = id
+            end
+        end
+
+        return set
+    end,
+    check = function(_, _, set)
+        local keep = {}
+        for slot, id in pairs(set) do
+            if not WS_REFUSED[id] then
+                keep[slot] = id
+            end
+        end
+
+        return keep, {}
+    end,
+}
+do
+    local me, bot, mate, e = start()
+    me.vars['SQUAD_WSX_31_11_4'] = 12500  -- (a head piece for the weapon skill)
+    me.vars['SQUAD_WSX_31_11_13'] = 13515 -- (another ring)
+    me.vars['SQUAD_WSX_31_11_14'] = 13514 -- (the same ring the outfit wears twice: no third copy)
+    me.vars['SQUAD_WSX_31_11_15'] = 12999 -- (a piece that fails the set's rules now)
+    me.vars['SQUAD_WSX_31_1_4'] = 12501   -- (the Warrior's set: not while it is a Ranger)
+    WS_REFUSED[12999] = true
+    K.pass(bot, me, e, mate, 'apply')
+    check('ws set: its pieces are issued with the outfit', bot:getItemCount(12500) == 1 and bot:getItemCount(13515) == 1)
+    check('ws set: ... but not worn (the outfit is)', bot.worn[4] == 12432 and bot.worn[13] == 13514 and bot.worn[14] == 13514)
+    check('ws set: no extra copy of a piece the outfit already has enough of', bot:getItemCount(13514) == 2)
+    check('ws set: a piece that fails the set\'s rules and another job\'s set are not issued', bot:getItemCount(12999) == 0 and bot:getItemCount(12501) == 0)
+    local issued = K.issued(bot)
+    check('ws set: written down as issued (taken back at release)', issued[12500] == 1 and issued[13515] == 1)
+    LOG = {}
+    check('ws set: nothing to do the next time', K.pass(bot, me, e, mate, 'sync') == false)
+
+    -- a piece taken out of the set goes back
+    me.vars['SQUAD_WSX_31_11_13'] = nil
+    K.pass(bot, me, e, mate, 'sync')
+    check('ws set: a piece taken out of the set is taken back', bot:getItemCount(13515) == 0 and bot:getItemCount(12500) == 1)
+
+    -- a job change: the new job's set
+    mate.mjob = 1
+    K.pass(bot, me, e, mate, 'sync')
+    check('ws set: a job change takes the old set back and issues the new one', bot:getItemCount(12500) == 0 and bot:getItemCount(12501) == 1 and
+        bot.worn[4] ~= 12501)
+    check('ws set: release takes it back', K.strip(bot) >= 1 and bot:getItemCount(12501) == 0)
+    WS_REFUSED = {}
+end
+package.loaded['modules/custom/lua/squad_wsset'] = nil
+
 -- ammunition that is not used up, an odd stack, a full bag
 do
     local me, bot, mate, e = start()
