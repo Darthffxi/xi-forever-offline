@@ -1614,7 +1614,7 @@ CLAIM_SHIELD_ENTRY = "custom/lua/claim_shield.lua"
 WEDDING_ENTRY = "wedding"            # modules/wedding: the 2009 wedding NPCs and the Matrimony ring recipes
 WEDDING_COMMENT = "# Weddings (2009 wedding service, out of era on purpose; ported from KiplingFFXI). Dev launcher: Era > Out-of-era content"
 PANKRATION_ENTRY = "pankration"      # modules/pankration: the Pit door in Whitegate, Zandjarl's jettons (Sept 2007, in era)
-PANKRATION_COMMENT = "# Pankration (Sept 2007, in era): the Pit door in Whitegate, Zandjarl at retail rates and !coins. Launcher: Rules > Expansions"
+PANKRATION_COMMENT = "# Pankration (Sept 2007, in era): The Colosseum's Pit (modules/pankration/README.md). Launcher: Rules > Expansions"
 
 
 def set_module(server_dir, entry, enabled):
