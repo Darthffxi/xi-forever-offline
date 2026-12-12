@@ -818,6 +818,24 @@ class ScriptManager:
                 kept.insert(first, "/load addons")
         self._write(kept)
 
+    def keep_after(self, kind, name, other):
+        """Moves name's load line to right behind other's when it stands before it (Ashita runs add-ons in the order
+        they were loaded). Nothing is written when either is off or the order is right. -> True when it was moved."""
+        rx = self._regex(kind)
+        lines = self._lines()
+
+        def spots(wanted):
+            return [i for i, line in enumerate(lines) if (m := rx.match(line)) and m.group(1).lower() == wanted.lower()]
+
+        mine, others = spots(name), spots(other)
+        if not mine or not others or mine[0] > others[-1]:
+            return False
+        moved = lines[mine[0]]
+        kept = [line for i, line in enumerate(lines) if i not in mine]
+        kept.insert(others[-1] + 1 - sum(1 for i in mine if i < others[-1]), moved)
+        self._write(kept)
+        return True
+
 
 # ---------- draw distance (2026-11-23, Dugahst; the user: yes) ----------
 # Ashita's stock drawdistance addon sets the game's world and entity draw distances (multipliers on the game's own,

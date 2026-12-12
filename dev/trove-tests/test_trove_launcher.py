@@ -349,6 +349,47 @@ class Addon(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    # (2026-12-12, Jaymz: "Trove generates a lot of spam") FancyChat shows XITrove's own chat lines when it loads before it
+    def test_fancychat_is_kept_behind_xitrove(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            ashita, manager = self.make_ashita(tmp)
+
+            def write(text):
+                with open(manager.path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+
+            def loads():
+                with open(manager.path, encoding="utf-8") as handle:
+                    return handle.read().splitlines()
+
+            said = []
+            # Trove is switched on while FancyChat is already there: its line comes last, so FancyChat has to move
+            write("/load addons\n/addon load FancyChat\n/addon load servermenu\n/wait 3\n/ambient\n")
+            self.assertEqual(trove.sync_addon(manager, ashita, True, log=said.append), "added")
+            right = ["/load addons", "/addon load servermenu", "/wait 3", "/ambient", "/addon load XITrove", "/addon load FancyChat"]
+            self.assertEqual(loads(), right)
+            self.assertEqual(len(said), 2)
+            self.assertIsNone(trove.sync_addon(manager, ashita, True, log=said.append))       # a second PLAY: nothing to do
+            self.assertEqual((loads(), len(said)), (right, 2))
+
+            # both already on, in the wrong order, FancyChat twice: one line, right behind XITrove, the rest as it was
+            write("/load addons\n/addon load fancychat\n/addon load fancychat\n/addon load XITrove\n/wait 3\n/addon load xiui\n")
+            self.assertIsNone(trove.sync_addon(manager, ashita, True, log=said.append))
+            self.assertEqual(loads(), ["/load addons", "/addon load XITrove", "/addon load fancychat", "/wait 3", "/addon load xiui"])
+
+            # left alone: FancyChat further down, switched off (a comment), not there, or XITrove off
+            for on, text in ((True, "/load addons\n/addon load XITrove\n/addon load xiui\n/addon load fancychat\n"),
+                             (True, "/load addons\n# /addon load fancychat\n/addon load XITrove\n"),
+                             (True, "/load addons\n/addon load XITrove\n"),
+                             (False, "/load addons\n/addon load fancychat\n/addon load servermenu\n")):
+                write(text)
+                before = len(said)
+                self.assertIsNone(trove.sync_addon(manager, ashita, on, log=said.append))
+                self.assertEqual((loads(), len(said)), (text.splitlines(), before))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_a_broken_script_never_stops_play(self):
         class Broken:
             def enabled(self, kind):
