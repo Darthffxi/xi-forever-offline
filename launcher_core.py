@@ -996,6 +996,8 @@ RATE_FIELDS = [
     ("main.SQUAD_UNLIMITED_JUICE",      "main.lua", "SQUAD_UNLIMITED_JUICE",       "Squad mates: unlimited juice (1 = on)", 0, 0, 1, "int"),
     # (2026-11-23, Meli; the user: mates can be raised) server: trust_entity.cpp Die, squad.lua xi.squad.onRaised
     ("main.SQUAD_FALLEN_RECALL",        "main.lua", "SQUAD_FALLEN_RECALL",         "Call fallen squad mates anytime (1 = on)", 0, 0, 1, "int"),
+    # (2026-12-11, Tetsu) server: squad.lua xi.squad.quiet (squad lines) and xi.squad.quietBots (BotChat, BotEmote)
+    ("main.QUIET_CHATTER",              "main.lua", "QUIET_CHATTER",               "No squad or bot chatter (1 = on)", 0, 0, 1, "int"),
     ("main.SQUAD_MATES_RAISABLE",       "main.lua", "SQUAD_MATES_RAISABLE",        "Fallen squad mates can be Raised (1 = on)", 1, 0, 1, "int"),
     ("main.MOUNTS",                     "main.lua", "MOUNTS",                      "Mounts: earned in classic content, ridden with /mount (1 = on)", 1, 0, 1, "int"),
     ("main.CHOCOBO_RAISING_PACE",       "main.lua", "CHOCOBO_RAISING_PACE",        "Chocobo raising pace (0 = the era: a real day, 1 = a Vana'diel week, 2 = a Vana'diel day)", 0, 0, 2, "int"),
@@ -1140,6 +1142,8 @@ def needs_ai(rates):
     chat_ai = rates.get("crowds_chat_ai", True) and (rates.get("crowds", True) or rates.get("bots", True))
     # (2026-12-11) squad mates on written lines need no model (squad_chat.py --stub)
     squad_ai = rates.get("squad_chat", True) and not rates.get("squad_chat_written", False)
+    if int(rates.get("main.QUIET_CHATTER", 0) or 0) == 1:      # (2026-12-11) nobody in the squad talks: no model for it
+        squad_ai = False
     return bool(squad_ai or chat_ai)
 
 

@@ -227,6 +227,11 @@ S("main.SQUAD_FALLEN_RECALL", "rules", "Comforts", FLAG, "Call fallen mates anyt
   tip="On = a squad mate that fell can be called back right away, even in the middle of a fight (how it worked "
       "before v0.4.19). Off = the default: a fallen mate can't be called back until the fight is over and a short "
       "wait has passed; a Raise still brings it back at once. Iron, Steel and Silver characters always wait.")
+S("main.QUIET_CHATTER", "rules", "Comforts", FLAG, "No squad or bot chatter",
+  tip="On = squad mates and bot players stay silent: no greetings when called, no fight, idle or camp lines, no AI "
+      "chat, and bot players neither talk (say, shout, party, linkshell) nor emote. They play exactly as before. A "
+      "bot still answers a /tell, and what the puller is waiting for is in the Squads menu. Off = the default. "
+      "Town crowds have their own switch (WORLD > Town crowds > Crowd chat). (Tetsu)")
 S("main.DYNAMIS_LOCKOUT", "rules", "Comforts", FLAG, "Dynamis wait",
   tip="On = 72 hours between Dynamis runs after you register an hourglass, as on Phoenix (the default). Off = no wait.")
 S("fast_travel", "rules", "Travel", SWITCH, "Fast travel", keys=("main.HOMEPOINT_TELEPORT", "main.ENABLE_SURVIVAL_GUIDE"),

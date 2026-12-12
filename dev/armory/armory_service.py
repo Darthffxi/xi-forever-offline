@@ -184,7 +184,29 @@ def clean_market(raw):
             "fees": {k: float(fees[k]) for k in ("AH_BASE_FEE_SINGLE", "AH_BASE_FEE_STACKS", "AH_TAX_RATE_SINGLE",
                                                    "AH_TAX_RATE_STACKS", "AH_MAX_FEE", "AH_LIST_LIMIT")
                      if isinstance(fees.get(k), (int, float))},
-            "items": items, "names": names}
+            "items": items, "names": names, **_market_details(raw)}
+
+
+def _market_details(raw):
+    """(2026-12-11, Dragus: the app's auction house by category) info[id] = [AH category, level, jobs as bits], hist =
+    the last sales [item, stack, price, when], stats[id] = one line for gear. A launcher from before sends none: the
+    keys are then left out, and the app lists as before."""
+    out = {}
+    info = {}
+    for k, v in list((raw.get("info") or {}).items())[:MARKET_LINES] if isinstance(raw.get("info"), dict) else []:
+        if str(k).isdigit() and isinstance(v, list) and len(v) == 3:
+            info[str(int(k))] = [num(v[0], 0, 255), num(v[1], 0, 99), num(v[2], 0, 2 ** 22 - 1)]
+    if info:
+        out["info"] = info
+    hist = [[num(x, 0, 10 ** 10) for x in r] for r in (raw.get("hist") or [])[:MARKET_LINES * 2]
+            if isinstance(r, list) and len(r) == 4] if isinstance(raw.get("hist"), list) else []
+    if hist:
+        out["hist"] = hist
+    stats = {str(int(k)): clean_text(v, 160) for k, v in list((raw.get("stats") or {}).items())[:MARKET_LINES]
+             if str(k).isdigit()} if isinstance(raw.get("stats"), dict) else {}
+    if stats:
+        out["stats"] = stats
+    return out
 
 
 def clean_market_orders(raw):

@@ -680,7 +680,8 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
             cur = conn.cursor()
             try:
                 bag_ids = {r[0] for c in cards for b in c.get("bags") or [] for r in b["items"]}
-                market = mk.snapshot(cur, home_characters(conn), lambda ids: item_names(cur, ids), market_fees(), bag_ids)
+                market = mk.snapshot(cur, home_characters(conn), lambda ids: item_names(cur, ids), market_fees(), bag_ids,
+                                     mods=mk.mod_names(cfg.get("server_dir")))
                 market["news"] = data.get("market_news", [])[-60:]
             finally:
                 cur.close()

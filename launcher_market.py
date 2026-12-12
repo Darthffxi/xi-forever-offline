@@ -17,6 +17,7 @@ characters are logged out (apply()), with the game's own rules:
     auction house), more than the gil the character has.
 Every order gets a line back ("Bought Distilled Water x12 for 1,200 gil.") that the phone shows.
 """
+import os
 import re
 import time
 
@@ -64,8 +65,59 @@ def _median(values):
     return v[len(v) // 2] if v else 0
 
 
-def snapshot(cur, chars, names_of, fees, extra_ids=(), now=None):
-    """The world's auction house for the app. chars: [(charid, name)] of this world's own players."""
+# (2026-12-11, Dragus: "menus like the in game ah ... click on something, and maybe it shows the history and stats")
+STAT_MODS = 8              # most bonuses named in one stats line
+_MOD_NAMES = {}
+
+
+def mod_names(server_dir):
+    """{mod id: 'STR'} from the server's data/enums/mod.yaml ({} when it cannot be read: stats then show no bonuses)."""
+    path = os.path.join(server_dir or "", "data", "enums", "mod.yaml")
+    if path not in _MOD_NAMES:
+        found = {}
+        try:
+            with open(path, encoding="utf-8") as handle:
+                for line in handle:
+                    m = re.match(r"\s+([a-z0-9_]+):\s+(\d+)\b", line)
+                    if m and int(m.group(2)) not in found:
+                        found[int(m.group(2))] = m.group(1).upper().replace("_", " ")
+        except OSError:
+            pass
+        _MOD_NAMES[path] = found
+    return _MOD_NAMES[path]
+
+
+def gear_details(cur, ids, mods=None):
+    """(info, stats) for the app's auction house menus: info[id] = [the game's AH category, level, jobs as bits] for
+    every item; stats[id] = one line for a weapon or a piece of armor ("DMG 29 Delay 366 · MP+50 · CURE POTENCY+10")."""
+    ids = sorted({int(i) for i in ids})
+    info, stats = {}, {}
+    if not ids:
+        return info, stats
+    marks = ",".join("?" * len(ids))
+    for itemid, cat in _all(cur, f"SELECT itemid, aH FROM item_basic WHERE itemid IN ({marks})", ids):
+        info[int(itemid)] = [int(cat or 0), 0, 0]
+    for itemid, level, jobs in _all(cur, f"SELECT itemId, level, jobs FROM item_equipment WHERE itemId IN ({marks})", ids):
+        if int(itemid) in info:
+            info[int(itemid)][1:] = [int(level or 0), int(jobs or 0)]
+    parts = {}
+    for itemid, dmg, delay in _all(cur, f"SELECT itemId, dmg, delay FROM item_weapon WHERE itemId IN ({marks})", ids):
+        if int(dmg or 0) > 0:
+            parts.setdefault(int(itemid), []).append(f"DMG {int(dmg)} Delay {int(delay or 0)}")
+    names = mods or {}
+    for itemid, mod, value in _all(cur, f"SELECT itemId, modId, value FROM item_mods WHERE itemId IN ({marks}) ORDER BY itemId, modId", ids):
+        name = names.get(int(mod))
+        line = parts.setdefault(int(itemid), [])
+        if name and int(value or 0) and len(line) < STAT_MODS and int(itemid) in info and info[int(itemid)][1]:
+            line.append(f"{name} {int(value)}" if name == "DEF" else f"{name}{int(value):+d}")
+    for itemid, line in parts.items():
+        if line:
+            stats[str(itemid)] = " · ".join(line)[:160]
+    return {str(k): v for k, v in info.items()}, stats
+
+
+def snapshot(cur, chars, names_of, fees, extra_ids=(), now=None, mods=None):
+    """The world's auction house for the app. chars: [(charid, name)] of this world's own players. mods: mod_names()."""
     now = int(now or time.time())
     on = _all(cur, "SELECT itemid, stack, MIN(price), COUNT(*) FROM auction_house WHERE sale = 0 AND buyer_name IS NULL "
                    "GROUP BY itemid, stack ORDER BY COUNT(*) DESC LIMIT %d" % LISTINGS)
@@ -100,7 +152,20 @@ def snapshot(cur, chars, names_of, fees, extra_ids=(), now=None):
         "sold": [[k[0], k[1], _median([p for p, _w in v]), v[0][1]] for k, v in sold.items()],
         "items": items, "names": {str(k): v for k, v in names.items()},
         "mine": mine, "sales": sales,
+        # (2026-12-11, Dragus) for the app's menus: the category, level and jobs of what is for sale, the last sales of
+        # each line (5 at most) and a stats line for gear. An older hub drops these three; the app then lists as before.
+        **_details(cur, [int(r[0]) for r in on], sold, mods),
     }
+
+
+def _details(cur, on_ids, sold, mods):
+    try:
+        info, stats = gear_details(cur, on_ids, mods)
+    except Exception:
+        info, stats = {}, {}
+    wanted = set(on_ids)
+    hist = [[k[0], k[1], p, w] for k, v in sold.items() if k[0] in wanted for p, w in v]
+    return {"info": info, "hist": hist[:HISTORY], "stats": stats}
 
 
 def clean_orders(raw):
