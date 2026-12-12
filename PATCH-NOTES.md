@@ -4,6 +4,10 @@ Newest first. The launcher shows this file on SYSTEM > Patch notes; the same not
 
 ## v0.4.23 (next)
 
+### New
+• Hardcore and Randomized characters are played from their own card only: press the character's card and PLAY, and that session runs on its mode's rules. Logging one in after a plain PLAY, or a regular character in a hardcore session, shows a message and takes you back out. Visiting the hub or a friend's world works as before.
+• Hardcore rules cover the newer settings too. In every mode: era crystal drops and monster respawns, era page EXP and merit caps, no gear scaling under sync, Squadmate comforts, and the Jeuno outpost warper on. Fallen mates wait (Iron, Steel, Silver and Randomized permadeath), and the shorter AF and relic +1 wait is on for all but Iron. Thanks Zerikferil.
+
 ### Fixes
 • Squadmates V2 by SprinklesAK and wildcabbagepatch, from your reports: drops go straight to you once every squad mate has passed, a fallen mate you may call comes back up, a mate that levels under Level Sync stays synced, mates get and eat their free food, !squad attack holds while you fight something else (even petrified), and the Profile, equipment sheet, live stats and Camp puller find a mate that is out as a character. Doors, Home Point healing and artifact quest help count those mates too. Thanks Dragus, blitz, Xen Light and tealeah_.
 • Gambits 0.4.33 by wildcabbagepatch: squad mates out as characters play their own Rule Sets like a Trust does, and invited bots get the Summoner section and the WS gear set. Thanks blitz and Syfin.

@@ -76,7 +76,7 @@ def before_play(app, rates):
     app.hardcore_mode, app.hardcore_perma = 0, False
     try:
         is_open, name = _world(app)
-        for problem in hc.write_server_files(HERE, app.cfg.get("server_dir"), is_open, name):
+        for problem in hc.write_server_files(HERE, app.cfg.get("server_dir"), is_open, name, session=mode):
             app.say(f"Hardcore: {problem}")
     except Exception as problem:
         app.say(f"Hardcore: the server's hardcore files could not be written ({problem}).")

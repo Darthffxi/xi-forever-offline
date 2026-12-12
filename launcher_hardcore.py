@@ -64,6 +64,20 @@ CHAR_RULES = ("spell_scrolls",)
 FIXED = {2: {"main.HOMEPOINT_TELEPORT": 0, "main.ENABLE_SURVIVAL_GUIDE": 0},
          3: {"main.HOMEPOINT_TELEPORT": 0, "main.ENABLE_SURVIVAL_GUIDE": 0}}
 
+# (2026-12-11, Hurami) settings added to the launcher after the mode profiles were built, so no profile names them and
+# a PLAY HARDCORE session kept the player's own value. Decided per mode; a key not listed for a mode stays the player's
+# choice there (XITrove and squad bags, squad chat without AI; for Randomized also calling fallen mates and Dynamis
+# currency on the auction house). "perma" = a Randomized character with permadeath.
+SESSION_EXTRAS = {
+    "all": {"map.CRYSTAL_DROP_RATE": 1.0, "main.MOB_RESPAWN_RATE": 1.0, "main.FOV_RETAIL_EXP": 0, "map.MERIT_CAPS_EXPANDED": 0,
+            "gear_scaling_sync": False, "main.JEUNO_OP_WARP": 1, "squad_perks": "comforts"},
+    1: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 0, "dyna_currency_ah": False},
+    2: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1, "dyna_currency_ah": False},
+    3: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1, "dyna_currency_ah": False},
+    4: {"main.AF_UPGRADE_MIDNIGHT": 1},
+    "perma": {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1},
+}
+
 RULES = {
     1: ["Rates locked to the Iron profile (1x experience), in every world", "No auction house, bazaars, trades or deliveries from other characters",
         "Parties with anyone, bot players too", "A cosmetic reward every 10 levels", "Can step down to a regular character"],
@@ -146,6 +160,11 @@ def session_rates(kit, rates, mode, perma=False):
     for key, value in profile.items():
         if key not in OWN_CHOICES and key not in CHAR_RULES:
             out[key] = value
+    # (2026-12-11, Hurami) the rules added after the profiles were made, decided per mode (SESSION_EXTRAS)
+    for key, value in SESSION_EXTRAS["all"].items():
+        out[key] = value
+    for key, value in SESSION_EXTRAS.get("perma" if (mode == 4 and perma) else mode, {}).items():
+        out[key] = value
     if mode in HARDCORE:
         out["ah_sim"] = False                 # nobody here may use the auction house anyway (Randomized may: it keeps it)
     return out
@@ -187,10 +206,13 @@ def _lua_string(text):
     return "'" + str(text).replace("\\", "").replace("'", "\\'").replace("\n", " ") + "'"
 
 
-def world_lua(kit, is_open=False, world_name=""):
+def world_lua(kit, is_open=False, world_name="", session=0):
+    """session (2026-12-11, Hurami): the mode this PLAY was started for from a character's card (0 = plain PLAY). The
+    server lets a hardcore or Randomized character in only in a session of its own mode, and nobody else in that one."""
     s = settings(kit)
     return ("-- Written by the XI: Forever Offline launcher (HARDCORE menu) at every PLAY. Do not edit.\n"
-            f"return {{ hardcore_only = {_lua_value(bool(s['hardcore_only']))}, hub = {_lua_value(bool(is_open))}, "
+            f"return {{ session = {int(session) if session in MODES else 0}, "
+            f"hardcore_only = {_lua_value(bool(s['hardcore_only']))}, hub = {_lua_value(bool(is_open))}, "
             f"share = {_lua_value(bool(s['share']))}, visitor_rates = {_lua_value(bool(s['visitor_rates']) and bool(is_open))}, "
             f"world = {_lua_string(world_name)} }}\n")
 
@@ -210,13 +232,20 @@ def _module_dir(server_dir):
     return os.path.join(server_dir, "modules", "custom", "lua")
 
 
-def write_server_files(kit, server_dir, is_open=False, world_name=""):
+_SESSION = [0]       # the mode of the session PLAY last started (kept when the menu writes the files again mid-session)
+
+
+def write_server_files(kit, server_dir, is_open=False, world_name="", session=None):
     """hardcore_profiles.lua, hardcore_world.lua and hardcore_pending.lua for the server. Returns a list of problems."""
     problems = []
     if not server_dir:
         return ["no server folder"]
+    if session is None:
+        session = _SESSION[0]
+    else:
+        _SESSION[0] = session
     folder = _module_dir(server_dir)
-    for name, text in (("hardcore_profiles.lua", profiles_lua(kit)), ("hardcore_world.lua", world_lua(kit, is_open, world_name)),
+    for name, text in (("hardcore_profiles.lua", profiles_lua(kit)), ("hardcore_world.lua", world_lua(kit, is_open, world_name, session)),
                        ("hardcore_pending.lua", pending_lua(kit))):
         try:
             os.makedirs(folder, exist_ok=True)
