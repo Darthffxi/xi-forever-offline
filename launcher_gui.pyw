@@ -1858,6 +1858,7 @@ class RatesTab(tk.Frame):
             row=R[40], column=1, padx=6, pady=2)
         # (2026-12-11, Squadmates V2 step 5) shown on the Rules page (launcher_settings.py squad_perks), kept here
         self.squad_perks = tk.StringVar(value=rates.get("squad_perks") if rates.get("squad_perks") in core.SQUAD_PERKS else "comforts")
+        self.squad_aggro = tk.BooleanVar(value=bool(rates.get("squad_aggro", False)))   # (2026-12-11) monsters notice squad mates
         # One time per server: once a PLAY has used it, the switch is gone for good
         self.head_start_done = bool(rates.get("bots_head_start_done", False))
         self.bots_head_start = tk.BooleanVar(value=bool(rates.get("bots_head_start", False)) and not self.head_start_done)
@@ -2166,6 +2167,7 @@ class RatesTab(tk.Frame):
         rates["buff_range"] = buff if buff in core.BUFF_RANGES else "retail"
         perks = self.squad_perks.get()
         rates["squad_perks"] = perks if perks in core.SQUAD_PERKS else "comforts"
+        rates["squad_aggro"] = bool(self.squad_aggro.get())
         for key, var, lo, hi, default in (("bots_roster", self.bots_roster, 0, core.BOTS_ROSTER_MAX, 100),
                                           ("bots_online", self.bots_online, 0, core.BOTS_ONLINE_MAX, 50)):
             try:

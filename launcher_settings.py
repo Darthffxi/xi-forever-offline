@@ -437,6 +437,12 @@ S("squad_perks", "rules", "Squad", CHOICE, "Squadmate perks",
       "no share of gil and drops, your limit breaks and weapon skills, job changes anywhere. Normal rules: none of these, "
       "they play by the same rules as a bot player you invite. For the whole world; from the next PLAY. A GM can set one "
       "perk apart in game: !recruit perks.")
+# (2026-12-11, Hurami: "aggro off by default and the slider will turn it on") SprinklesAK's perk "Monsters don't notice it"
+S("squad_aggro", "rules", "Squad", SWITCH, "Monsters notice squad mates",
+  tip="For squad mates that come as characters of their own (Squadmates New). Off (the default) = monsters never start "
+      "a fight with your squad mates on their own, as with the classic squad; once a fight is on they take part as "
+      "always. On = monsters notice them by sight, sound and magic like any player, so a puller has to mind what it "
+      "walks past. With \"Normal rules\" above, monsters always notice them. For the whole world; from the next PLAY.")
 S("buff_range", "rules", "Party buffs", CHOICE, "Buff range",
   options=(("retail", "Retail (recommended)"), ("extended", "Extended")),
   tip="Retail: trusts, squad mates and pets are covered by party buffs (Protectra, Curaga, songs, rolls, Warcry) only inside "

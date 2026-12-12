@@ -39,7 +39,7 @@ def written(value):
 for value, wanted in (("comforts", "comforts"), ("normal", "normal"), (None, "comforts"), ("bogus", "comforts"),
                       ("normal'; os.execute('x", "comforts")):
     text = written(value)
-    ok("return { preset = '%s' }\n" % wanted in text, f"squad_perks {value!r}: preset {wanted} in perks_config.lua ({text!r})")
+    ok("return { preset = '%s', notice = false }\n" % wanted in text, f"squad_perks {value!r}: preset {wanted} in perks_config.lua ({text!r})")
     ok(text.startswith("-- Written by the XI: Forever Offline launcher"), "the file says the launcher writes it")
 
 ok(core.RATE_DEFAULTS["squad_perks"] == "comforts", "the default is Squadmate comforts (design 3.3)")

@@ -1062,6 +1062,7 @@ RATE_DEFAULTS.update({"buff_range": "retail"})   # map.lua TRUST_AOE_RANGE (newe
 # modules/custom/lua/perks_config.lua, read by modules/custom/v2/member.lua (an older server ignores the file).
 SQUAD_PERKS = ("comforts", "normal")
 RATE_DEFAULTS.update({"squad_perks": "comforts"})
+RATE_DEFAULTS.update({"squad_aggro": False})   # (2026-12-11, Hurami) on = monsters notice squad mates that are characters
 RATE_DEFAULTS.update({"bots_head_start": False, "bots_head_start_done": False})   # one-time bot head start (bots_growth.lua)
 RATE_DEFAULTS.update({"squad_all_gear": False})   # (Yache) every piece of gear counts as given to the squad (squad.lua squadAllGear)
 RATE_DEFAULTS.update({"bots_pass_loot": True})   # (delukard) bot players in your party pass every drop at once (bots.cpp)
@@ -1273,7 +1274,9 @@ def write_crowds_config(server_dir, rates):
     with open(os.path.join(module_dir, "perks_config.lua"), "w", encoding="utf-8", newline="\n") as f:
         perks = rates.get("squad_perks", "comforts")
         f.write("-- Written by the XI: Forever Offline launcher (Rules page). Do not edit: it is rewritten every launch.\n")
-        f.write("return { preset = '%s' }\n" % (perks if perks in SQUAD_PERKS else "comforts"))
+        # (2026-12-11, Hurami) notice = true: the perk "Monsters don't notice it" is off whatever the preset says
+        f.write("return { preset = '%s', notice = %s }\n" % (perks if perks in SQUAD_PERKS else "comforts",
+                                                             "true" if rates.get("squad_aggro", False) else "false"))
     with open(os.path.join(module_dir, "storage_config.lua"), "w", encoding="utf-8", newline="\n") as f:
         f.write("-- Written by the XI: Forever Offline launcher (Rates tab). Do not edit: it is rewritten every launch.\n")
         f.write("return { full_bags = %s }\n" % ("true" if rates.get("full_bags", True) else "false"))
