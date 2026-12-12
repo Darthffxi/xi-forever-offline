@@ -109,7 +109,7 @@ class Ventures:
             if not name:
                 continue
             mates = []
-            for m in (ch.get("mates") or [])[:12]:
+            for m in (ch.get("mates") or [])[:18]:   # (2026-12-11, Pochy) 18 squad slots since v0.4.22
                 mname = str((m or {}).get("name", ""))[:20]
                 if not mname:
                     continue

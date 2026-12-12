@@ -282,7 +282,7 @@ def clean_card(raw):
         card["hardcore"] = {"mode": num(hc.get("mode"), 1, 4), "dead": bool(hc.get("dead")),
                             "deaths": num(hc.get("deaths"), 0, 9999), "resets": num(hc.get("resets"), 0, 9999),
                             "start": num(hc.get("start"), 0, 4 * 10 ** 9)}
-    for m in (raw.get("squad") or [])[:12]:
+    for m in (raw.get("squad") or [])[:18]:   # (2026-12-11) 18 squad slots since v0.4.22
         if not isinstance(m, dict):
             continue
         card["squad"].append({
