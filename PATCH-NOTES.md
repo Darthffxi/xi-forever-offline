@@ -2,7 +2,7 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.22 (next)
+## v0.4.22 · 11 December 2026
 
 ### New
 • The Phoenix / LandSandBoat update: a big catch-up with upstream. Among its fixes: Diabolos fights as in retail, Tuchulcha no longer stuck underground, Ronfaure Supplies expire, the era's COR and RNG job adjustments, Azure Lore skillchains and magic bursts kept to the era, retail animations for 219 monster skills, Crystal Bass fishing rank, Bhuj desynthesis and the Skull of Sloth drop.
