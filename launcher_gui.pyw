@@ -2194,6 +2194,7 @@ class RatesTab(tk.Frame):
         rates["gear_scaling_sync"] = bool(self.gear_scaling_sync.get())
         rates["dyna_currency_ah"] = bool(self.dyna_currency_ah.get())
         rates["weddings"] = bool(self.weddings.get())
+        rates["pankration"] = bool(self.rates.get("pankration", True))   # (2026-12-12) set on the Rules page; this tab keeps the saved value
         rates["events"] = self.events_value()
         for k in ("event_harvest", "event_starlight", "event_egg_hunt", "event_horro", "event_doll"):
             rates[k] = bool(getattr(self, k).get())

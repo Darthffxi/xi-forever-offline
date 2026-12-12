@@ -1076,6 +1076,7 @@ RATE_DEFAULTS.update({"training_dummies": False, "training_dummies_explicit": Fa
 RATE_DEFAULTS.update({"squad_keep_gear": False})   # gear given to the squad is unlocked and you keep the piece (squad.lua squadKeepGear)
 RATE_DEFAULTS.update({"spell_scrolls": False})  # squad mates need scrolls for spells of level 18+ (blue magic from monsters) (squad.lua)
 RATE_DEFAULTS.update({"weddings": True})   # (2026-11-27) the 2009 wedding service (modules/wedding, from KiplingFFXI); dev-only switch on the Era page
+RATE_DEFAULTS.update({"pankration": True})   # (2026-12-12) Pankration (modules/pankration, Sept 2007, in era); Rules > Expansions
 RATE_DEFAULTS.update({"short_quest_waits": True})   # Chocobo's Wounds 1 minute, Forge Your Destiny 1 hour (late/quest_waits.lua)
 RATE_DEFAULTS.update({"dyna_currency_ah": False})   # (2026-12-08, Torvo) on = Dynamis currency can go on the auction house (dyna_ah.py clears NoAuction in the game's item file)
 RATE_DEFAULTS.update({"gear_scaling_sync": False})   # (2026-12-07, UnNamedKiller) on = gear above your synced level stays on, its stats scaled down (map.DISABLE_GEAR_SCALING false)
@@ -1452,6 +1453,8 @@ def load_rates(here):
             rates["gear_scaling_sync"] = bool(saved["gear_scaling_sync"])
         if "weddings" in saved:
             rates["weddings"] = bool(saved["weddings"])
+        if "pankration" in saved:
+            rates["pankration"] = bool(saved["pankration"])
         if "events" in saved:
             rates["events"] = clean_events(saved["events"])
         for k in ("event_harvest", "event_starlight", "event_egg_hunt", "event_horro", "event_doll"):
@@ -1565,7 +1568,7 @@ def apply_preset(rates, name):
                          ("squad_call_cooldown", 5), ("full_bags", True), ("modern_stacks", True), ("spell_scrolls", False), ("squad_keep_gear", False), ("training_dummies", False), ("training_dummies_explicit", False), ("bots_pass_loot", True), ("squad_all_gear", False),
                          ("xitrove", False),      # (a preset never switches XITrove on or off: it keeps what this PC has)
                          ("xitrove_squad_bags", False),
-                         ("short_quest_waits", True), ("gear_scaling_sync", False), ("dyna_currency_ah", False), ("weddings", True), ("events", "date"), ("event_harvest", True), ("event_starlight", True), ("event_egg_hunt", True), ("event_horro", True), ("event_doll", True)):
+                         ("short_quest_waits", True), ("gear_scaling_sync", False), ("dyna_currency_ah", False), ("weddings", True), ("pankration", True), ("events", "date"), ("event_harvest", True), ("event_starlight", True), ("event_egg_hunt", True), ("event_horro", True), ("event_doll", True)):
         out[key] = rates.get(key, default)
     out["crowds_per_zone"] = rates.get("crowds_per_zone", 15)
     if out["buff_range"] not in BUFF_RANGES:
@@ -1610,6 +1613,8 @@ def _format_number(value, kind):
 CLAIM_SHIELD_ENTRY = "custom/lua/claim_shield.lua"
 WEDDING_ENTRY = "wedding"            # modules/wedding: the 2009 wedding NPCs and the Matrimony ring recipes
 WEDDING_COMMENT = "# Weddings (2009 wedding service, out of era on purpose; ported from KiplingFFXI). Dev launcher: Era > Out-of-era content"
+PANKRATION_ENTRY = "pankration"      # modules/pankration: the Pit door in Whitegate, Zandjarl's jettons (Sept 2007, in era)
+PANKRATION_COMMENT = "# Pankration (Sept 2007, in era): the Pit door in Whitegate, Zandjarl at retail rates and !coins. Launcher: Rules > Expansions"
 
 
 def set_module(server_dir, entry, enabled):
@@ -1635,12 +1640,13 @@ def set_module(server_dir, entry, enabled):
     return f"{entry}: switched {'on' if enabled else 'off'}"
 
 
-def ensure_weddings(server_dir, enabled):
-    """Weddings on or off (modules/init.txt). An init.txt without the line (an older server) gets it, above the
-    "Loaded LAST" block, when weddings are on. Returns a message when something changed, else None."""
-    if not os.path.isdir(os.path.join(server_dir, "modules", WEDDING_ENTRY)):
+def ensure_listed_module(server_dir, entry, comment, enabled):
+    """A module folder on or off (modules/init.txt). An init.txt without the line (an older server, or one whose init.txt
+    git leaves alone) gets it, above the "Loaded LAST" block, when the module is on. Returns a message when something
+    changed, else None."""
+    if not os.path.isdir(os.path.join(server_dir, "modules", entry)):
         return None                                                     # a server without the module: nothing to switch
-    note = set_module(server_dir, WEDDING_ENTRY, enabled)
+    note = set_module(server_dir, entry, enabled)
     if not (note and "was not found" in note):
         return note
     if not enabled:
@@ -1651,10 +1657,21 @@ def ensure_weddings(server_dir, enabled):
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.splitlines()
     at = next((i for i, l in enumerate(lines) if l.strip().startswith("# Loaded LAST")), len(lines))
-    lines[at:at] = [WEDDING_COMMENT, WEDDING_ENTRY, ""]
+    lines[at:at] = [comment, entry, ""]
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(newline.join(lines) + newline)
-    return "weddings: added to modules/init.txt"
+    return f"{entry}: added to modules/init.txt"
+
+
+def ensure_weddings(server_dir, enabled):
+    """Weddings on or off (modules/init.txt), added when missing and on."""
+    return ensure_listed_module(server_dir, WEDDING_ENTRY, WEDDING_COMMENT, enabled)
+
+
+def ensure_pankration(server_dir, enabled):
+    """Pankration on or off (modules/init.txt). On by default: only a player who turns it off loses the line (commented
+    out), and an init.txt without it gets it."""
+    return ensure_listed_module(server_dir, PANKRATION_ENTRY, PANKRATION_COMMENT, enabled)
 
 
 FAST_TRAVEL_DIR_ENTRY = "custom/late"
@@ -1899,6 +1916,13 @@ def apply_rates(server_dir, rates):
             messages.append(note)
     except OSError as problem:
         messages.append(f"weddings: modules/init.txt could not be changed ({problem})")
+    # Pankration (Sept 2007, in era): on unless the player turns it off (Rules > Expansions)
+    try:
+        note = ensure_pankration(server_dir, bool(rates.get("pankration", True)))
+        if note:
+            messages.append(note)
+    except OSError as problem:
+        messages.append(f"pankration: modules/init.txt could not be changed ({problem})")
     return messages
 
 

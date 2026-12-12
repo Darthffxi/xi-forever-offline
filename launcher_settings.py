@@ -189,6 +189,10 @@ S("main.BLUE_POWER", "rules", "Damage", RATE, "You deal: blue magic",
   tip="Damage of blue magic. 1x = the era.")
 S("main.ENABLE_COP", "rules", "Expansions", FLAG, "Chains of Promathia")
 S("main.ENABLE_TOAU", "rules", "Expansions", FLAG, "Treasures of Aht Urhgan")
+S("pankration", "rules", "Expansions", SWITCH, "Pankration",
+  tip="The Pit in The Colosseum (Aht Urhgan Whitegate, Sept 2007): its door opens and Zandjarl trades Imperial coins "
+      "for jettons at the era's rates. More of Pankration comes in later updates. On by default; off closes the door "
+      "again. Applied at server start.")
 S("map.DROP_RATE_MULTIPLIER", "rules", "Loot and gil", RATE, "Monster item drops")
 S("map.CRYSTAL_DROP_RATE", "rules", "Loot and gil", RATE, "Elemental crystals",
   tip="How often monsters drop elemental crystals (you still need Signet, or Sanction and Sigil where those apply). "
