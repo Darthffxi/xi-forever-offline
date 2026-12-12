@@ -28,6 +28,7 @@ M.ROWS_SHOWN   = 14
 M.NAME_MAX     = 24
 M.APPLY_RECALL = 4.0     -- squad.lua: RECALL_WAIT_MS 4000, then CALL_GAP_MS 1500 per further mate
 M.APPLY_GAP    = 1.5
+M.APPLY_STAY   = 2.5     -- (0.4.36) a member that stays builds its rules again at its next look (about once a second)
 
 local api = {}          -- given by GambitsV2.lua: now, input_open, queue_command, log, root, writefile, imgui, s ...
 local T                 -- transport.lua
@@ -1438,6 +1439,7 @@ local function parse_mates(items)
         -- (0.4.19, server cap members1) fields 18-19: mate / me / bot, and out / off / away
         if f[18] == 'mate' or f[18] == 'me' or f[18] == 'bot' then
             mates[#mates].kind, mates[#mates].presence = f[18], f[19]
+            mates[#mates].stays = f[20] == '1' -- (0.4.36) it builds its rules again where it stands, it is never called again
         end
     end
 
@@ -3607,7 +3609,8 @@ function M.assign(slot, num, thenApply)
                 elseif thenApply then
                     say(string.format('%s now uses %s (server confirmed). %s is not summoned: it applies when called.', m.name, what, m.name))
                 else
-                    say(string.format('%s now uses %s (server confirmed). It applies when %s is called again.', m.name, what, m.name))
+                    say(string.format('%s now uses %s (server confirmed). %s', m.name, what,
+                        M.stays(m) and 'It takes it at once.' or ('It applies when ' .. m.name .. ' is called again.')))
                 end
             elseif rounds < 2 then
                 assign_round()
@@ -3657,6 +3660,12 @@ function M.assign_apply(slot, num)
     return M.assign(slot, num, true)
 end
 
+-- (0.4.36, 2026-12-12, Discord Dragus) a member that stays for an Apply: a squad mate that is a character (the server says
+-- so), a bot, you. It takes its new rules where it stands, so nobody waits for it to leave and come back.
+function M.stays(m)
+    return m ~= nil and (m.stays == true or m.kind == 'bot' or m.kind == 'me')
+end
+
 -- Apply: "!squad reapply" sends the mates that are out away and calls them again (it must not run twice, so it is sent
 -- again only when the game client refused it). Confirmed by reading back that they left and came back.
 -- (0.3.4) opts.slot: the mate the Apply is for. When the server said it can (capability reapply1) only that mate is
@@ -3703,14 +3712,27 @@ function M.apply(opts)
             end
         end
 
-        S.progress = single and ('Applying: sending ' .. one.name .. ' off...') or 'Applying: sending the squad off...'
+        -- (0.4.36) those that are called again, and those that take it where they stand. A squad-wide Apply reaches your squad
+        -- mates only, never you or the bots
+        local leave, stay = {}, {}
+        for _, m in ipairs(gone) do
+            if not M.stays(m) then
+                leave[#leave + 1] = m
+            elseif m.kind == nil or m.kind == 'mate' or m == one then
+                stay[#stay + 1] = m
+            end
+        end
+
+        S.progress = #leave == 0 and 'Applying: new rules, nobody has to leave...'
+            or single and ('Applying: sending ' .. one.name .. ' off...') or 'Applying: sending the squad off...'
         M.enqueue({
             id = 'apply', noreply = true, idempotent = false,
             lines = { single and string.format('/say !squad reapply %d', one.slot) or '/say !squad reapply' },
             on_done = function()
                 local t = now()
-                S.apply = { phase = 1, at = t + 1.0, out = gone, others = others, single = single, target = one, sentAt = t, tries = 0,
-                            back = t + M.APPLY_RECALL + M.APPLY_GAP * (#gone - 1) + 2.0 }
+                S.apply = { phase = #leave > 0 and 1 or 2, at = t + (#leave > 0 and 1.0 or M.APPLY_STAY), out = leave, stay = stay,
+                            others = others, single = single, target = one, sentAt = t, tries = 0,
+                            back = t + M.APPLY_RECALL + M.APPLY_GAP * (#leave - 1) + 2.0 }
             end,
             on_fail = function(why, kind)
                 S.progress = nil
@@ -3864,6 +3886,15 @@ local function apply_tick()
     M.read_mates(function(mates)
         a.reading = false
         local still, missing = {}, {}
+        -- (0.4.36) who stayed and still reports the rules from before
+        local waiting = {}
+        for _, m in ipairs(a.stay or {}) do
+            local cur = mate_by_slot(mates, m.slot)
+            if cur and cur.out and cur.live and cur.live.state == 'pending' then
+                waiting[#waiting + 1] = m
+            end
+        end
+
         for _, m in ipairs(a.out) do
             local cur = mate_by_slot(mates, m.slot)
             if cur and cur.out then
@@ -3895,14 +3926,26 @@ local function apply_tick()
                     say('Apply NOT confirmed: ' .. names(still) .. ' did not leave. Press Refresh before you try again.', 'warn')
                 end
             end
+        elseif #missing == 0 and #waiting > 0 then
+            if a.tries < 3 then
+                a.tries, a.at = a.tries + 1, now() + 3.0
+                S.progress = 'Applying: waiting for ' .. names(waiting) .. ' to take the new rules...'
+            else
+                S.apply, S.progress = nil, nil
+                say('Apply NOT confirmed: the server still reports the earlier rules for ' .. names(waiting) .. '. Press Refresh in a moment.', 'warn')
+            end
         elseif #missing == 0 then
             S.apply, S.progress = nil, nil
-            for _, m in ipairs(a.out) do
-                S.needApply[m.slot] = nil
+            for _, list in ipairs({ a.out, a.stay or {} }) do
+                for _, m in ipairs(list) do
+                    S.needApply[m.slot] = nil
+                end
             end
 
             local scope = ''
-            if a.single and not a.wide then
+            if #a.out == 0 then
+                scope = '' -- (nobody was called again)
+            elseif a.single and not a.wide then
                 scope = #a.others > 0 and ' The other mates stayed out.' or ''
             elseif a.single and a.wide then
                 scope = ' The other mates left as well: the whole squad was called again.'
@@ -3915,7 +3958,16 @@ local function apply_tick()
             if text then
                 say('Applied: ' .. text .. scope, ok == true and true or 'warn')
             else
-                say('Applied: ' .. names(a.out) .. ' called again with the chosen Rule Sets (server confirmed).' .. scope)
+                local done = {}
+                if #a.out > 0 then
+                    done[1] = names(a.out) .. ' called again with the chosen Rule Sets'
+                end
+
+                if #(a.stay or {}) > 0 then
+                    done[#done + 1] = names(a.stay) .. (#a.stay == 1 and ' takes its' or ' take their') .. ' new rules'
+                end
+
+                say('Applied: ' .. table.concat(done, '; ') .. ' (server confirmed).' .. scope)
             end
         elseif a.tries < 2 then
             a.tries, a.at = a.tries + 1, now() + 3.0
@@ -8614,14 +8666,19 @@ local function sets_panel(mate, panelH)
         if button('Keep editing##gsq-confirm-keep') then M.confirm_open(false) end
     end
 
+    -- (0.4.36, 2026-12-12, Discord) it was called "Copy" and stood right under the Export box: it was taken for "copy the share
+    -- code" and made one Rule Set after another. Not shown while Export or Import is open
     if sel then
-        same_if_fits(s(60))
-        if button('Copy##gsq-copy') then
-            M.open_set(sel.num, true)
-            S.sel = 1
+        if S.ioOpen == nil then
+            same_if_fits(s(110))
+            if button('Duplicate set##gsq-copy') then
+                M.open_set(sel.num, true)
+                S.sel = 1
+            end
+
+            tooltip('A new set of your own with the same rules (not saved until you press Save). To share this set, use Export.')
         end
 
-        tooltip('A new set of your own with the same rules.')
         if string.find(sel.flags, 'o', 1, true) and not string.find(sel.flags, 'r', 1, true) then
             same_if_fits(s(110))
             if S.confirmDelete == sel.num then
@@ -8903,7 +8960,8 @@ function M.bar_state(d, m)
     local jobOk = d.job == m.job
     local live = m.live
     -- what an Apply does on this server: one mate when the server said it can, else every mate that is out
-    local reach = M.cap('reapply1') and string.format('calls %s out again (about 4 seconds); the other mates stay out', m.name)
+    local reach = M.stays(m) and string.format('gives %s its new rules where it stands (nobody leaves the party)', m.name)
+        or M.cap('reapply1') and string.format('calls %s out again (about 4 seconds); the other mates stay out', m.name)
         or 'calls every mate that is out again (this server cannot call one mate alone)'
 
     if d.dirty and editable then

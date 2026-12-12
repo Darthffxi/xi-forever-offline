@@ -736,8 +736,38 @@ do
     refused(code:sub(1, #code - 5), 'check number', 'cut at the end')
     refused(code:sub(1, 10), 'check number', 'only the start')
     refused('GS1', 'too short', 'the prefix alone')
-    refused(code:gsub('^GS1', 'GS6'), 'newer Gambits',
-        'an unknown format version (GS6; GS2 is the F22 format since 0.4.0, GS3 and/or since 0.4.11, GS4 Also out of combat since 0.4.17, GS5 Refresh early since 0.4.25)')
+    -- (0.4.36, 2026-12-12, Discord: "rule 2 cannot be shared exactly") every action of the editor has a code; format 6 only then
+    do
+        local NAME = { family = 'CURE', spell = 'CURE_II', ja = 'BERSERK', burstcap = '4', ws = 'RAGING_AXE', cleanse = '21', erase = '3', pact = 'PREDATOR_CLAWS',
+                       pet = 'FIGHT', item = 'FLASK_OF_ECHO_DROPS', shot = 'SLEEP_BOLT' }
+        local n, missing = 0, {}
+        for kind in pairs(M.NAMED_KINDS) do if not NAME[kind] then missing[#missing + 1] = kind end end
+        check(#missing == 0, 'the test names every kind with a name: ' .. table.concat(missing, ','))
+        for i, kind in ipairs(SC.KINDS) do
+            local r = row({ target = 'TARGET', cond = 'HPP_LT', arg = '50', kind = kind, name = NAME[kind], retry = '30' })
+            local c, why = SC.encode({ job = 'WAR', name = 'Kinds', rules = { r, row({ target = 'SELF', cond = 'ALWAYS', kind = 'ja', name = 'BERSERK' }) } })
+            local back = c and SC.decode(c)
+            local ok = back and M.encode_rule(back.rules[1]) == M.encode_rule(r) and back.rules[2].name == 'BERSERK'
+            check(ok and (c:sub(1, 3) == 'GS6') == (i > 7), 'action "' .. kind .. '" survives the code: ' .. tostring(c and c:sub(1, 3) or why))
+            n = n + 1
+        end
+        check(n == 17, 'all 17 kinds: ' .. n)
+        -- every kind the editor can save is in the list
+        for _, code2 in ipairs({ 'f', 'j', 's', 'r', 'n', 'b', 'c', 'g', 'p', 'e', 'i', 't', 'w', 'h', 'a', 'z', 'x' }) do
+            local r = M.decode_rule('1,TARGET,ALWAYS,,,,' .. code2 .. ',4,') or M.decode_rule('1,TARGET,ALWAYS,,,,' .. code2 .. ',,')
+            local known = false
+            for _, kind in ipairs(SC.KINDS) do known = known or (r ~= nil and r.kind == kind) end
+            check(known, 'the editor\'s action code ' .. code2 .. ' can be shared: ' .. tostring(r and r.kind))
+        end
+        -- with everything the later formats added
+        local r = row({ target = 'TARGET', cond = 'TP_GTE', arg = '1000', cond2 = 'HPP_LT', arg2 = '50', of2 = 'SELF', or2 = true, ooc = true, kind = 'ws', name = 'RAGING_AXE' })
+        local back = assert(SC.decode(assert(SC.encode({ job = 'WAR', name = 'x', rules = { r } }))))
+        check(M.encode_rule(back.rules[1]) == M.encode_rule(r) and back.rules[1].or2 == true and back.rules[1].ooc == true, 'with "or", a subject and Also out of combat')
+        -- the codes written before are the same, and are still read
+        check(code:sub(1, 3) == 'GS1', 'a set without the newer actions keeps its format 1 code')
+    end
+    refused(code:gsub('^GS1', 'GS7'), 'newer Gambits',
+        'an unknown format version (GS7; GS2 is the F22 format since 0.4.0, GS3 and/or since 0.4.11, GS4 Also out of combat since 0.4.17, GS5 Refresh early since 0.4.25, GS6 the newer actions since 0.4.36)')
     refused(code:sub(1, 30) .. '0' .. code:sub(31), 'never has', 'a character outside Base58 (0)')
     refused('GS1' .. string.rep('z', SC.MAX_CODE), 'longer than any Rule Set code', 'oversized')
     refused('hello there', 'not a Gambits share code', 'random text')

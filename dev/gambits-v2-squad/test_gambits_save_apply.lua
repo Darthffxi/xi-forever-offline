@@ -334,6 +334,84 @@ check(sends('!squad reapply 1$', from) == 1 and S.message:find('the whole squad 
       'the others left too: the message says so: ' .. tostring(S.message))
 hello(true)
 
+-- ---------------------------------------------------------------- 7b. a squad mate that is a character (0.4.36, Discord Dragus)
+section('7b. a squad mate that is a character takes its rules where it stands: nobody waits for it to leave')
+do
+    local real = squad_command
+    local wait, never = 1.5, false
+    local function make_body(t)
+        t.getObjType = function() return xi.objType.PC end
+        t.getID = function() return 21000001 end
+        t.getZoneID = function() return 100 end
+        return t
+    end
+    -- (as the server finds it: a character of the party that plays the card, custom/v2/member.lua)
+    local keep = { party = player.getParty, zone = player.getZoneID, v2 = xi.v2 }
+    player.getParty = function() return game.party end
+    player.getZoneID = function() return 100 end
+    xi.v2 = { member = { settingsId = function(m) return m:getLocalVar('SQUAD_ID') end } }
+    xi.squad.extraMembers = function() return {} end -- (gambits_member.lua is loaded: cap members1)
+    hello(true)
+    local _, body = out_of(MIRA.id)
+    make_body(body)
+    local rebuilt = 0
+    squad_command = function(text)
+        if text:match('^reapply') and (text == 'reapply' or text == 'reapply 1') then
+            rebuilt = rebuilt + 1
+            if not never then
+                game.timers = { at = clock + wait, fn = function() R.markLive(body, player, MIRA.id, MIRA.mjob, R.resolve(player, MIRA.id, MIRA.mjob, R.load()), 0, 0) end }
+            end
+            if text == 'reapply 1' then return end
+            -- squad-wide: the Trusts leave and come back as before
+            local at = out_of(BRAN.id)
+            local keep = game.timers
+            table.remove(game.party, at)
+            game.timers = { at = clock + 4.0, fn = function() if keep then keep.fn() end call(BRAN) end }
+            return
+        end
+        return real(text)
+    end
+    refresh_mates()
+    check(mate(1).stays == true and mate(2).stays == false, 'the server says who stays: Mira (a character), not Bran (a Trust)')
+    check(Ed.bar_state({ num = 0, job = 'WHM', name = 'x', flags = 'o', rules = {}, dirty = true }, mate(1)).actions[2].tip:find('nobody leaves the party', 1, true),
+        'the tooltip says that nobody leaves')
+    Ed.switch_mate(1); settle(); Ed.select_set(NUM); settle()
+    if mate(1).chosen ~= NUM then real('ruleset 1 ' .. NUM); refresh_mates() end
+    R.markLive(body, player, MIRA.id, MIRA.mjob, R.resolve(player, MIRA.id, MIRA.mjob, R.load()), 0, 0)
+    refresh_mates()
+    S.draft.rules[1].arg = '71'; S.draft.dirty = true
+    local from = #game.sends + 1
+    local before = clock
+    Ed.bar_do('save_apply', S.draft, Ed.mate())
+    settle(90)
+    check(rebuilt == 1 and sends('!squad reapply 1$', from) == 1 and select(2, out_of(MIRA.id)) == body, 'one Apply line; Mira never left')
+    check(S.messageOk and S.message:find('Applied: Mira now runs', 1, true) ~= nil and not S.message:find('NOT confirmed', 1, true), 'applied, by the server\'s own word: ' .. tostring(S.message))
+    check(mate(1).live.state == 'set', 'and it runs the saved rules')
+    -- slower than the first look: asked again
+    wait = 5
+    S.draft.rules[1].arg = '72'; S.draft.dirty = true
+    Ed.bar_do('save_apply', S.draft, Ed.mate()); settle(90)
+    check(S.message:find('Applied: Mira now runs', 1, true) ~= nil, 'it took five seconds: waited for: ' .. tostring(S.message))
+    -- it never takes them: said so, not claimed
+    never = true
+    S.draft.rules[1].arg = '73'; S.draft.dirty = true
+    Ed.bar_do('save_apply', S.draft, Ed.mate()); settle(120)
+    check(S.messageWarn and S.message:find('still reports the earlier rules for Mira', 1, true) ~= nil and S.apply == nil, 'it never took them: "Apply NOT confirmed", and the editor is free again: ' .. tostring(S.message))
+    never, wait = false, 1
+    -- everyone: a character and a Trust
+    from = #game.sends + 1
+    Ed.apply({}); settle(120)
+    check(sends('!squad reapply$', from) == 1 and S.message:find('Bran called again', 1, true) ~= nil and S.message:find('Mira takes its new rules', 1, true) ~= nil,
+        'both kinds at once: ' .. tostring(S.message))
+    -- back to a Trust for what follows
+    squad_command = real
+    player.getParty, player.getZoneID, xi.v2, xi.squad.extraMembers = keep.party, keep.zone, keep.v2, nil
+    hello(true)
+    table.remove(game.party, (out_of(MIRA.id))); call(MIRA)
+    refresh_mates()
+    check(not mate(1).stays, 'a Trust again: it leaves and comes back, as before')
+end
+
 -- ---------------------------------------------------------------- 8. caches
 section('8. a set opened before and a mate seen before are not asked for again')
 do
