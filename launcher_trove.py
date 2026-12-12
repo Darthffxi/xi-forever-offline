@@ -818,6 +818,9 @@ def lift_deleted_locks(cfg, locked, kit=None, log=print, run=subprocess.run, run
 
 
 ADDON_NAME = "XITrove"
+# (2026-12-12, Jaymz: "Trove generates a lot of spam") FancyChat copies every chat line into its own window unless an add-on
+# loaded before it has hidden the line already. Loaded before XITrove it shows all of XITrove's own lines (!trove, XT1|).
+LOADS_AFTER = ("fancychat",)
 
 
 def sync_addon(scripts, ashita_dir, on, log=print):
@@ -825,23 +828,29 @@ def sync_addon(scripts, ashita_dir, on, log=print):
     loads with the game while XITrove is on for this session (levels 2 and 3), and its line leaves the main start script
     while it is off (level 1, or the check kept it off). Until then (M3) the add-on was copied but never started.
     scripts = the launcher's core.ScriptManager for the main window (None: nothing to do). Only an add-on that is in
-    Ashita's addons folder is loaded. Returns 'added', 'removed' or None. A failure here never stops PLAY."""
+    Ashita's addons folder is loaded. While it is on, the add-ons in LOADS_AFTER are kept behind it in the script.
+    Returns 'added', 'removed' or None. A failure here never stops PLAY."""
     if scripts is None:
         return None
+    done = None
     try:
         loaded = ADDON_NAME.lower() in scripts.enabled("addon")
         present = bool(ashita_dir) and os.path.isfile(os.path.join(ashita_dir, "addons", ADDON_NAME, ADDON_NAME + ".lua"))
         if on and not loaded and present:
             scripts.set("addon", ADDON_NAME, True)
             log("XITrove: its add-on now loads with the game (/trove).")
-            return "added"
+            done = "added"
         if not on and loaded:
             scripts.set("addon", ADDON_NAME, False)
             log("XITrove is off: its add-on no longer loads with the game.")
-            return "removed"
+            done = "removed"
+        if on:
+            for name in LOADS_AFTER:
+                if scripts.keep_after("addon", name, ADDON_NAME):
+                    log(f"XITrove: {name} now loads after it, so its chat window does not show XITrove's own lines.")
     except Exception as e:
         log(f"XITrove: the add-on's load line could not be set ({str(e)[:120] or type(e).__name__}).")
-    return None
+    return done
 
 
 def finish_restore(cfg, kit=None, log=print):
