@@ -399,6 +399,7 @@ local function harness(sv, opts)
         },
         item_name = function(id) return 'item' .. id end,
         -- how many of an item one stack holds, as the game's item data says (opts.stack; opts.noStack: not known)
+        is_weapon = function(id) return id == 16535 or id == 19102 end,
         stack_size = (not opts.noStack) and function() return opts.stack or 12 end or nil,
         -- the item's flags, as the game's item data has them (opts.flags = { [item id] = flags })
         item_flags = function(id) return (opts.flags or {})[id] or 0 end,
@@ -2708,6 +2709,96 @@ do
     check(h.client.deposit() == false and h.client.S.armed == nil, 'no press is taken while a transfer is under way')
     h.settle()
     check(sv.applied == 1 and sv.inv[2] ~= nil, 'one transfer')
+end
+
+section('(0.5.5) items whose data the server rewrites on the way to the game')
+do
+    local function u32(n)
+        local out = ''
+        for _ = 1, 4 do
+            out = out .. string.format('%02x', n % 256)
+            n = math.floor(n / 256)
+        end
+
+        return out
+    end
+
+    -- what the game is given for an item with charges (src/map/packets/s2c/0x020_item_attr.cpp): byte 0 = 01, byte 3 =
+    -- flags; while it waits, bytes 4-7 = next use and 8-11 = now + use delay
+    local function packet(held, max, waits)
+        local left = tonumber(string.sub(held, 3, 4), 16)
+        local flags = 0x80 + (left < max and 0x10 or 0) + ((left > 0 and not waits) and 0x40 or 0) + (left == 0 and 0x20 or 0)
+        local times = (left > 0 and waits) and (u32(700007200) .. u32(700000005)) or string.sub(held, 9, 24)
+        return '01' .. string.sub(held, 3, 6) .. string.format('%02x', flags) .. times .. string.sub(held, 25)
+    end
+
+    local SIG = '54657374' .. string.rep('00', 8)
+    local OTHER = '58657374' .. string.rep('00', 8)
+    local NONE = string.rep('00', 12)
+    local function held(charges, last, tail)
+        return '00' .. charges .. '0000' .. (last and u32(700000000) or '00000000') .. '00000000' .. (tail or NONE)
+    end
+
+    local function try(id, server_data, shown)
+        local sv, h = direct12(45)
+        sv.inv[1] = { id = id, count = 1, extra = server_data }
+        h.shown = { [1] = { id = id, count = 1, extra = shown } }
+        h.client.select_inventory(1)
+        h.settle()
+        local verdict = h.client.check_deposit()
+        h.client.deposit()
+        h.settle()
+        return verdict, sv.applied, h.sent('put')
+    end
+
+    check(#packet(held('01'), 1) == 48 and string.sub(packet(held('01'), 1), 1, 8) == '010100c0', 'fixture: ' .. packet(held('01'), 1))
+    for name, c in pairs({
+        ['never used (Echad Ring 1 / 1)'] = { held('01'), packet(held('01'), 1) },
+        ['never used, flags without "ready"'] = { held('01'), packet(held('01'), 1, true) },
+        ['used, waiting'] = { held('03', true), packet(held('03', true), 5, true) },
+        ['used, ready again'] = { held('03', true), packet(held('03', true), 5) },
+        ['no charges left'] = { held('00', true), packet(held('00', true), 5) },
+        ['signed'] = { held('02', false, SIG), packet(held('02', false, SIG), 5) },
+    }) do
+        local verdict, applied, puts = try(27556, c[1], c[2])
+        check(verdict == 'ok' and applied == 1 and puts == 1, 'charges, ' .. name .. ': ' .. verdict .. ' / ' .. applied)
+    end
+
+    for name, c in pairs({
+        ['another number of charges'] = { 27556, held('03'), packet(held('02'), 5) },
+        ['another signature'] = { 27556, held('03', false, SIG), packet(held('03', false, OTHER), 5) },
+        ['another byte 2'] = { 27556, '00030100' .. string.rep('00', 20), packet(held('03'), 5) },
+        ['another augment'] = { 16535, '0203' .. string.rep('00', 22), '0204' .. string.rep('00', 22) },
+        ['a weapon, more than the points differ'] = { 19102, 'f401' .. string.rep('00', 22), '000001' .. string.rep('00', 21) },
+    }) do
+        local verdict, applied, puts = try(c[1], c[2], c[3])
+        check(verdict == 'mismatch' and applied == 0 and puts == 0, name .. ' is refused: ' .. verdict .. ' / ' .. applied)
+    end
+
+    -- weapon skill points (500), the game shows none. As plain as it looks it goes directly, the server refuses that
+    -- as "stale" (its data differs), and from then on it is asked about first and goes in
+    local sv, h = direct12(45)
+    local HELD = 'f401' .. string.rep('00', 22)
+    sv.inv[1] = { id = 19102, count = 1, extra = HELD }
+    h.shown = { [1] = { id = 19102, count = 1, extra = EXTRA } }
+    h.client.select_inventory(1)
+    h.client.deposit()
+    h.settle()
+    check(sv.applied == 0, 'the first press: the server sees other data')
+    h.client.select_inventory(1)
+    h.settle()
+    check(h.client.check_deposit() == 'ok', 'a weapon with points: ' .. h.client.check_deposit())
+    h.client.deposit()
+    h.settle()
+    check(sv.applied == 1, 'a weapon with points is stored')
+
+    -- the same zeroed bytes on anything but a weapon: a real difference
+    sv, h = direct12(45, { config = { direct = false } })
+    sv.inv[1] = { id = 4098, count = 1, extra = HELD }
+    h.shown = { [1] = { id = 4098, count = 1, extra = EXTRA } }
+    h.client.select_inventory(1)
+    h.settle()
+    check(h.client.check_deposit() == 'mismatch', 'not a weapon: ' .. h.client.check_deposit())
 end
 
 section('(responsiveness) what is recorded about a line the game refuses')

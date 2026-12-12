@@ -2,6 +2,15 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.24 (next)
+
+### New
+• XITrove 0.5.6 by wildcabbagepatch: store straight from your Mog Satchel, Mog Sack or Mog Case (pick the bag above the left list), and Store all puts every stack of an item into the trove in one go, then merges them into full stacks. Thanks Minx and Akiraheaven.
+• XITrove now stores fish, shells and everything else that can be fished up (also Silver Rings, Copper Rings and Mythril Swords), weapons that teach a weapon skill (Main Gauche, Elder Staff, Killer Bow...) and furniture (not mannequins). Fish entered in a fishing contest stay out. Thanks Jaymz and Fishsticks.
+
+### Fixes
+• XITrove 0.5.5 by wildcabbagepatch: items with charges (Echad Ring, Empress Band and so on) can be stored in the trove and in squad bags. The window took the game's own view of them for a mismatch. Thanks Dugahst.
+
 ## v0.4.23 · 11 December 2026
 
 ### New
