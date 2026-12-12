@@ -535,20 +535,38 @@ def folder_size(path):
     return total
 
 
-def copy_install(ffxi_dir, viewer_dir, dest_root, log=print, free=None):
-    """Copies PlayOnline and FFXI into dest_root (see game_paths). Files already copied (same size) are skipped, so
-    it can be run again after a stop. Returns the new paths."""
+def copy_install(ffxi_dir, viewer_dir, dest_root, log=print, free=None, kit=None):
+    """Copies PlayOnline and FFXI into dest_root (see game_paths). Files already copied are skipped when they are the
+    same size and not older than the original, so it can be run again after a stop, and after an official update.
+    (2026-12-11, Emi42: "Run setup again" compared sizes only, and 192 files an update had changed stayed old.) As in
+    refresh_copy, the Era-DATs are left in place: a replaced file's saved original in dat-backup is refreshed instead,
+    and files the Era-DATs added are not touched. Returns the new paths."""
     paths = game_paths(dest_root)
-    jobs = [(viewer_dir, paths["viewer"]), (ffxi_dir, paths["ffxi"])]
+    jobs = [(viewer_dir, paths["viewer"], False), (ffxi_dir, paths["ffxi"], True)]
+    backup = os.path.join(kit or os.path.dirname(os.path.abspath(dest_root)), "dat-backup")
+    added = set()
+    try:
+        with open(os.path.join(backup, "new-files.txt"), encoding="utf-8") as handle:
+            added = {os.path.normcase(os.path.normpath(line.strip())) for line in handle if line.strip()}
+    except OSError:
+        pass
     todo = []
-    for src, dst in jobs:
+    for src, dst, is_game in jobs:
         for root, _dirs, files in os.walk(src):
             for name in files:
                 s = os.path.join(root, name)
-                d = os.path.join(dst, os.path.relpath(s, src))
-                size = os.path.getsize(s)
-                if not (os.path.exists(d) and os.path.getsize(d) == size):
-                    todo.append((s, d, size))
+                rel = os.path.relpath(s, src)
+                if is_game and os.path.normcase(os.path.normpath(rel)) in added:
+                    continue
+                d = os.path.join(dst, rel)
+                if is_game and os.path.isfile(os.path.join(backup, rel)):
+                    d = os.path.join(backup, rel)          # an era file is in the game: refresh its saved original
+                stat = os.stat(s)
+                if os.path.exists(d):
+                    have = os.stat(d)
+                    if have.st_size == stat.st_size and int(stat.st_mtime) <= int(have.st_mtime) + 2:
+                        continue
+                todo.append((s, d, stat.st_size))
     need = sum(size for _s, _d, size in todo)
     os.makedirs(dest_root, exist_ok=True)
     have = free if free is not None else shutil.disk_usage(dest_root).free

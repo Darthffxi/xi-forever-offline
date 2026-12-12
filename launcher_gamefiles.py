@@ -186,6 +186,28 @@ def _era_rules(kit):
     return added, backup
 
 
+def _on_disk(path):
+    """(2026-12-11, Linux) the path as the files on disk spell it: Linux tells ROM and rom apart, the game (under Wine)
+    does not, so a file listed as ROM/0/0.DAT next to a copy's rom/0/0.dat replaces that file, not a second one beside
+    it. Each part that is not there as written is looked up without case; a part not found at all stays as written."""
+    if os.name == "nt" or os.path.exists(path):
+        return path
+    head, parts = path, []
+    while head and not os.path.exists(head):
+        head, tail = os.path.split(head)
+        if not tail:
+            return path
+        parts.append(tail)
+    for part in reversed(parts):
+        match = None
+        try:
+            match = next((n for n in os.listdir(head) if n.lower() == part.lower()), None)
+        except OSError:
+            pass
+        head = os.path.join(head, match or part)
+    return head
+
+
 def targets(manifest, ffxi_dir, viewer_dir, kit):
     """[(entry, where it goes)] for every listed file, with the Era-DATs rule applied (None: leave it alone)."""
     added, backup = _era_rules(kit)
@@ -201,7 +223,7 @@ def targets(manifest, ffxi_dir, viewer_dir, kit):
         if root == "ffxi" and os.path.normcase(local) in added:
             out.append((entry, None))                       # an era file with no retail original: the era one stays
             continue
-        dest = os.path.join(folder, local)
+        dest = _on_disk(os.path.join(folder, local))
         if root == "ffxi" and os.path.isfile(os.path.join(backup, local)):
             dest = os.path.join(backup, local)              # an era file is in the game: refresh its saved original
         out.append((entry, dest))

@@ -1154,7 +1154,18 @@ def start_visit(cfg, kit, invite, charid, log=print, post=None, connect=None, pa
     conn = connect()
     try:
         if greeting.get("schema") != pp.schema_signature(conn):
-            raise Refused("The two worlds are on different versions. Update both to the newest version first.", "version")
+            # (2026-12-11, Yurial) an updated world whose own server has not started since the update still lacks the
+            # columns the server adds at its start: added here, then compared again
+            try:
+                added = pp.finish_server_columns(conn)
+            except Exception as problem:
+                added = []
+                log(f"Co-op: could not finish this world's tables ({problem}).")
+            if added:
+                log("Co-op: finished this world's tables for the new version (" + ", ".join(added) + ").")
+            if not added or greeting.get("schema") != pp.schema_signature(conn):
+                raise Refused("The two worlds are on different versions. Update both to the newest version first. If both are "
+                              "up to date, start your own world once (PLAY), close it, and visit again.", "version")
         if greeting["world"]["id"] == pp.world_identity(conn)["id"]:
             raise Refused("That invite is for your own world.", "self")
         guest_id = secrets.token_hex(12)

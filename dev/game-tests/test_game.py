@@ -1,6 +1,6 @@
 """Stand-in tests for launcher_game.py (no Windows needed): python test_game.py [kit folder]"""
 import json
-import os
+import os, shutil
 import sys
 import tempfile
 import unittest
@@ -388,6 +388,56 @@ class GameTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             lg.copy_install(os.path.join(src, "FINAL FANTASY XI"), os.path.join(src, "PlayOnlineViewer"),
                             os.path.join(self.kit, "Game2"), free=1000)
+
+    def test_run_setup_again_takes_updated_files_and_keeps_era_files(self):
+        """(2026-12-11, Emi42) an official update changed files without changing their size: run again, the copy takes
+        them. Era-DATs: a replaced file keeps the era version (its saved original is refreshed), an added one is left."""
+        src = os.path.join(self.kit, "src2", "SquareEnix")
+        ffxi, viewer, game = os.path.join(src, "FINAL FANTASY XI"), os.path.join(src, "PlayOnlineViewer"), os.path.join(self.kit, "Game")
+        files = {os.path.join(viewer, "polcore.dll"): b"p" * 100, os.path.join(ffxi, "FFXiMain.dll"): b"m" * 100,
+                 os.path.join(ffxi, "ROM", "1", "1.DAT"): b"a" * 100, os.path.join(ffxi, "ROM", "1", "2.DAT"): b"b" * 100,
+                 os.path.join(ffxi, "ROM", "1", "3.DAT"): b"c" * 100}
+        for path, data in files.items():
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as h:
+                h.write(data)
+            os.utime(path, (1_700_000_000, 1_700_000_000))
+        paths = lg.copy_install(ffxi, viewer, game, log=lambda m: None, free=10 ** 12)
+        # the Era-DATs: 2.DAT replaced (original saved in dat-backup), ROM/9/9.DAT added
+        backup = os.path.join(self.kit, "dat-backup")
+        os.makedirs(os.path.join(backup, "ROM", "1"), exist_ok=True)
+        shutil.copy2(os.path.join(paths["ffxi"], "ROM", "1", "2.DAT"), os.path.join(backup, "ROM", "1", "2.DAT"))
+        with open(os.path.join(paths["ffxi"], "ROM", "1", "2.DAT"), "wb") as h:
+            h.write(b"E" * 100)
+        with open(os.path.join(backup, "new-files.txt"), "w", encoding="utf-8") as h:
+            h.write(os.path.join("ROM", "9", "9.DAT") + "\n")
+        os.makedirs(os.path.join(paths["ffxi"], "ROM", "9"), exist_ok=True)
+        with open(os.path.join(paths["ffxi"], "ROM", "9", "9.DAT"), "wb") as h:
+            h.write(b"N" * 10)
+        # the official update: same sizes, new content, a later date; one file also on the retail side under ROM/9
+        for name, data in (("1.DAT", b"A" * 100), ("2.DAT", b"B" * 100)):
+            path = os.path.join(ffxi, "ROM", "1", name)
+            with open(path, "wb") as h:
+                h.write(data)
+            os.utime(path, (1_800_000_000, 1_800_000_000))
+        os.makedirs(os.path.join(ffxi, "ROM", "9"), exist_ok=True)
+        with open(os.path.join(ffxi, "ROM", "9", "9.DAT"), "wb") as h:
+            h.write(b"R" * 10)
+        logs = []
+        lg.copy_install(ffxi, viewer, game, log=logs.append, free=10 ** 12, kit=self.kit)
+
+        def read(*parts):
+            with open(os.path.join(*parts), "rb") as h:
+                return h.read()
+        self.assertEqual(read(paths["ffxi"], "ROM", "1", "1.DAT"), b"A" * 100, "the updated file came over")
+        self.assertEqual(read(paths["ffxi"], "ROM", "1", "2.DAT"), b"E" * 100, "the era file stays in the game")
+        self.assertEqual(read(backup, "ROM", "1", "2.DAT"), b"B" * 100, "its saved original is the updated one")
+        self.assertEqual(read(paths["ffxi"], "ROM", "9", "9.DAT"), b"N" * 10, "a file the Era-DATs added is left")
+        self.assertEqual(read(paths["ffxi"], "ROM", "1", "3.DAT"), b"c" * 100)
+        self.assertIn("Copying 2 game files", logs[0])
+        logs.clear()
+        lg.copy_install(ffxi, viewer, game, log=logs.append, free=10 ** 12, kit=self.kit)
+        self.assertIn("Copying 0 game files", logs[0], "a third run copies nothing")
 
     def test_detect_lang(self):
         self.assertEqual(lg.detect_lang(RETAIL_F, reg=retail()), "US")

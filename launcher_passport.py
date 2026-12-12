@@ -290,6 +290,35 @@ def layout_signature(layout, squad=None, fmt=FORMAT):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
 
 
+# (2026-12-11, Yurial and cablemonkey: "the versions don't match" until the visitor had played their own world once)
+# Columns the map server adds to the squad tables when it starts (modules/custom/cpp/squad_body.cpp, in this order).
+# An updated world whose server has not run yet lacks them, so its layout differs from an updated host's. Before the
+# layouts are compared, a visitor's own database gets them here, exactly as its server would add them.
+SERVER_START_COLUMNS = (
+    ("squad_mate", "call_order", "tinyint(3) unsigned NOT NULL DEFAULT 0"),
+    ("squad_mate", "uid", "char(32) NOT NULL DEFAULT ''"),
+)
+
+
+def finish_server_columns(conn):
+    """Adds the SERVER_START_COLUMNS this database lacks (only to tables it has). Returns the 'table.column' names added."""
+    cur = conn.cursor()
+    added = []
+    try:
+        for table, column, kind in SERVER_START_COLUMNS:
+            cols = table_columns(cur, table)
+            if not cols or column in cols:
+                continue
+            cur.execute(f"ALTER TABLE `{table}` ADD COLUMN IF NOT EXISTS `{column}` {kind}")
+            if (table, column) == ("squad_mate", "uid"):        # (as the server's fillUids: every row gets its id)
+                cur.execute("UPDATE `squad_mate` SET `uid` = REPLACE(UUID(), '-', '') WHERE `uid` = ''")
+            added.append(f"{table}.{column}")
+        conn.commit()
+    finally:
+        cur.close()
+    return added
+
+
 def schema_signature(conn):
     cur = conn.cursor()
     try:

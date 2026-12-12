@@ -2704,6 +2704,17 @@ class UpdatesTab(tk.Frame):
         except Exception:
             pass
 
+    def build_game_check(self):
+        box = tk.Frame(self, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
+        box.pack(fill="x", padx=14, pady=(0, 6))
+        tk.Label(box, text="Game files", bg=PANEL, fg=FG, font=(UI_FONT, 12, "bold")).pack(anchor="w", padx=12, pady=(10, 2))
+        try:
+            import launcher_gamecheck
+            launcher_gamecheck.add_button(box, self.app, HERE, {"bg": PANEL, "panel": PANEL2, "fg": FG, "dim": DIM, "border": BORDER, "font": UI_FONT})
+        except Exception:
+            box.destroy()
+
+
     # (2026-11-22, Sunie: "restart installation") the first-time setup again, on this install: other folders, or
     # whatever is missing filled in. The world is never touched (launcher_setup.run_setup, again=...).
     def build_setup_again(self):
@@ -2859,6 +2870,8 @@ class UpdatesTab(tk.Frame):
             self.gm_buttons.append(button)
         if IS_WINDOWS:
             self.build_game_folder()
+        else:                                  # (2026-12-11, Emi42) Linux: "Check game files" too, without the Windows folder box
+            self.build_game_check()
         self.player = bool(app.cfg.get("mariadb_dir"))      # a player install (first-run setup); else this is the dev PC
         if self.player:
             self.build_setup_again()
