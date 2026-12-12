@@ -2,6 +2,18 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.23 (next)
+
+### Fixes
+• Squadmates V2 by SprinklesAK and wildcabbagepatch, from your reports: drops go straight to you once every squad mate has passed, a fallen mate you may call comes back up, a mate that levels under Level Sync stays synced, mates get and eat their free food, !squad attack holds while you fight something else (even petrified), and the Profile, equipment sheet, live stats and Camp puller find a mate that is out as a character. Doors, Home Point healing and artifact quest help count those mates too. Thanks Dragus, blitz, Xen Light and tealeah_.
+• Gambits 0.4.33 by wildcabbagepatch: squad mates out as characters play their own Rule Sets like a Trust does, and invited bots get the Summoner section and the WS gear set. Thanks blitz and Syfin.
+• Randomized Puppetmasters get their Animator. Thanks Josh.
+• A Beastmaster bot without Pet Food still tends its pet (SprinklesAK).
+• Ventures and the XIFO app show all 18 squad slots again (they stopped at 12). Thanks Pochy, Sterling, Albe, Yurial and silenthill27.
+• Co-op: an updated world can visit another before it has been played once. Thanks Yurial and cablemonkey.
+• Squad chat: mates of another character no longer speak up after a character change. Thanks Rysan.
+• Run setup again takes game files an official update changed (it compared sizes only), and Linux has the Check game files button too. Thanks Emi42.
+
 ## v0.4.22 · 11 December 2026
 
 ### New
