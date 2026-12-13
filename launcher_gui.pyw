@@ -5169,6 +5169,15 @@ class App(tk.Tk):
                 core.save_draw(HERE, self.graphics_tab.collect_draw())
         except Exception:
             pass
+        # (2026-12-13, Discord #ffxi-talk: the controller page was back to its old settings after the launcher was closed
+        # without PLAY) the Controller page is kept on quit too. "applied" stays what the boot file last got (apply_gamepad).
+        try:
+            if getattr(self, "pad_tab", None) is not None:
+                values = self.pad_tab.collect()
+                values["applied"] = bool((getattr(self, "gamepad", None) or {}).get("applied", values["applied"]))
+                gp.save(HERE, values)
+        except Exception:
+            pass
         self.stop_requested = True
         self.cleanup()
         # the kit's own MariaDB (player installs) is stopped whoever started it. (2026-11-21, Meli) It used to be left
@@ -5910,6 +5919,7 @@ class App(tk.Tk):
             return
         try:
             changed, self.gamepad = gp.apply(self.boot_ini, self.gamepad)
+            self.pad_tab.applied = self.gamepad["applied"]     # (2026-12-13) the page's next collect() says it too
             gp.save(HERE, self.gamepad)
             if changed:
                 self.say("Applied your controller settings." if self.gamepad["managed"] else
