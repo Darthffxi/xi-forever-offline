@@ -793,7 +793,13 @@ class CrystalOptionsPage(cr.CrystalPage):
         elif isinstance(item, (tk.Entry, ttk.Entry, tk.Spinbox, ttk.Spinbox)):
             name = str(item.cget("textvariable"))
             if name:
-                self.box(right - size, mid, tk.StringVar(self, name=name), size, on, None, tag)
+                # (2026-12-12, Hurami: the DLSS 5 Install button stayed off with both files picked) a second Python
+                # variable under the real one's name must never be thrown away: when Python frees it, Tk unsets the
+                # variable and the real page stops hearing its changes. One per name, kept for the page's life.
+                kept = self.__dict__.setdefault("_real_vars", {})
+                if name not in kept:
+                    kept[name] = tk.StringVar(self, name=name)
+                self.box(right - size, mid, kept[name], size, on, None, tag)
         elif is_link(item):
             words = label_words(item)
             link = s.create_text(right, mid, text=words, anchor="e", fill=pal.GLOW if on else pal.DIM, font=(pal.font, 9, "underline"),
