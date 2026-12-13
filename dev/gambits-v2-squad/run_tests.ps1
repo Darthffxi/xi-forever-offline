@@ -73,6 +73,8 @@ try {
     @{ n = 'F12 WS gear set + F13 Summoner (test_gambits_smn_wsset.lua)'; a = @('test_gambits_smn_wsset.lua', $lua, $gl, $ja, $add, $Work, $Server) },
     @{ n = 'feedback B7-F24, v12 (test_gambits_feedback_b7.lua)'; a = @('test_gambits_feedback_b7.lua', $lua, $gl, $ja, $add, $Work, $Server) },
     @{ n = 'Corsair: roll conditions, rolls for roles 0.4.5 (test_gambits_cor.lua)'; a = @('test_gambits_cor.lua', $lua, $gl, $ja, $add, $Work, $Server) },
+    @{ n = 'rule status 0.4.40 (test_gambits_rule_status.lua)'; a = @('test_gambits_rule_status.lua', $lua, $gl, $ja, $add, $Work, $Server) },
+    @{ n = 'hate, name and move 0.4.40 (test_gambits_hate_name.lua)'; a = @('test_gambits_hate_name.lua', $lua, $gl, $ja, $add, $Work, $Server) },
     @{ n = 'squad ability checks and merits (test_squad_ability_checks.lua)'; a = @('test_squad_ability_checks.lua', $Server) },
     @{ n = 'Stock sets as the default, pets and weapon skills as rows (server test_squad_stock_sets.lua)'; a = @((Join-Path $Server 'modules\custom\tests\test_squad_stock_sets.lua'), $Server) }
         )

@@ -144,6 +144,11 @@ Settings live in `config/addons/GambitsV2/` (per character). An unsaved draft is
   quick choices All and Dangerous). It is cast when the target has a ticked effect that Erase can remove now, and does
   nothing otherwise. The ticks decide when, not what: Erase itself removes one erasable effect at random. Needs the
   server's `smart2`. A Remove ailment rule saved with "Other (Erase)" keeps that tick and works as before.
+- **My hate, Enemy name and Enemy move (0.4.40):** "My hate below 80% -> Thunder III" compares this mate's hate with the highest
+  on its enemy (100% = the mate has the most), so a nuker can stop before the monster turns. It is read before the action: one
+  big nuke at 79% can still go past the tank. **Enemy name** is (or is not) one monster; **Enemy move** is true while the enemy
+  readies that special move and until its animation is over. Type a part of the name and pick it in the list
+  (enemy_names.lua, made from the server's data by dev/gambits-v2-squad/make_enemy_names.py). Needs the server's hatename1.
 - **Skillchain and Enemy action with any target (0.4.29):** these conditions are always about the enemy. They are now
   offered whatever the rule's target is, and picking one sets the condition to Enemy ("Self: Enemy: a magic burst is
   possible -> Elemental Seal"). The Stock Black Mage set's Elemental Seal row was saved without that and never ran.

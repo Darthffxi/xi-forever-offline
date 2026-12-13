@@ -770,8 +770,8 @@ do
         -- the codes written before are the same, and are still read
         check(code:sub(1, 3) == 'GS1', 'a set without the newer actions keeps its format 1 code')
     end
-    refused(code:gsub('^GS1', 'GS8'), 'newer Gambits',
-        'an unknown format version (GS8; GS2 is the F22 format since 0.4.0, GS3 and/or since 0.4.11, GS4 Also out of combat since 0.4.17, GS5 Refresh early since 0.4.25, GS6 the newer actions since 0.4.36, GS7 Sneak + Trick Attack with a weapon skill since 0.4.37)')
+    refused(code:gsub('^GS1', 'GS9'), 'newer Gambits',
+        'an unknown format version (GS9; GS2 is the F22 format since 0.4.0, GS3 and/or since 0.4.11, GS4 Also out of combat since 0.4.17, GS5 Refresh early since 0.4.25, GS6 the newer actions since 0.4.36, GS7 Sneak + Trick Attack with a weapon skill since 0.4.37, GS8 My hate, Enemy name and Enemy move since 0.4.40)')
     refused(code:sub(1, 30) .. '0' .. code:sub(31), 'never has', 'a character outside Base58 (0)')
     refused('GS1' .. string.rep('z', SC.MAX_CODE), 'longer than any Rule Set code', 'oversized')
     refused('hello there', 'not a Gambits share code', 'random text')

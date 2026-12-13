@@ -28,7 +28,7 @@ Settings: config/addons/squadexp/settings.cfg
 
 addon.name    = 'squadexp';
 addon.author  = 'UnNamedKiller (XI: Forever Offline)';
-addon.version = '1.09';   -- (1.09) asks for the EXP line only (!squad sheet <slot> exp, one squadexp: line), not a whole sheet of 100+ lines that lagged the game (Dexee, P2); (1.08) the XIUI background no longer fills the screen when the box is dragged partly off it; (1.07) never docks: dragged to a screen edge it no longer fills the screen, it can go off the edge; (1.06) XIUI's window background (its party list's theme, the pictures from addons/XIUI), no title bar, /sqexp theme; (1.05) the height follows the number of mates (width still by hand); (1.04) text size 75% by default; (1.03) right-click the box: Text size, Background and Text and bars sliders, /sqexp alpha; (1.02) the box is shown at every load; (1.01) text size by PushFont: Ashita's ImGui has no SetWindowFontScale
+addon.version = '1.10';   -- (1.10) the mate list: only what changed is asked for (panel_feed.lua; server cap3 paneldiff); (1.09) asks for the EXP line only (!squad sheet <slot> exp, one squadexp: line), not a whole sheet of 100+ lines that lagged the game (Dexee, P2); (1.08) the XIUI background no longer fills the screen when the box is dragged partly off it; (1.07) never docks: dragged to a screen edge it no longer fills the screen, it can go off the edge; (1.06) XIUI's window background (its party list's theme, the pictures from addons/XIUI), no title bar, /sqexp theme; (1.05) the height follows the number of mates (width still by hand); (1.04) text size 75% by default; (1.03) right-click the box: Text size, Background and Text and bars sliders, /sqexp alpha; (1.02) the box is shown at every load; (1.01) text size by PushFont: Ashita's ImGui has no SetWindowFontScale
 addon.desc    = 'Squad mates\' names, jobs and EXP bars in a small movable, resizable box.';
 addon.link    = '';
 
@@ -68,6 +68,13 @@ local function now()
 end
 
 local function say(text) print('[squadexp] ' .. tostring(text)); end
+
+-- (1.10) the server's short answers to !squad panel, asked for by this box or by servermenu, read as the whole answer they
+-- stand for (panel_feed.lua, next to this file). Without that file the whole list is asked for, as before.
+do
+    local ok, feed = pcall(require, 'panel_feed');
+    if ok and type(feed) == 'table' then S.feed = feed.new(); end
+end
 
 local function strip(message)
     local text = tostring(message or ''):gsub('%z', ''):gsub('[\30\31].', ''):gsub('^%s+', ''):gsub('%s+$', '');
@@ -188,6 +195,8 @@ end
 -- ---------------------------------------------------------------- the server's answers
 -- squadpanel: <slot>|<name>|<main>|<level>|<sub>|<sub level>|<role>|<mode>|<1 out>[|<mask>] ... end
 local function onPanel(payload)
+    local caps = payload:match('^cap3|([%w_,]+)$');
+    if caps then S.short = (',' .. caps .. ','):find(',paneldiff,', 1, true) ~= nil; return; end
     if payload == 'end' then
         S.mates, S.incoming = S.incoming or {}, nil;
         S.lastPanel, S.waitUntil = math.max(S.lastPanel, now()), 0;
@@ -250,7 +259,7 @@ local function tick(t)
     end
     if #S.queue > 0 then return; end
     if t - S.lastPanel > PANEL_EVERY then
-        enqueue('/say !squad panel');
+        enqueue('/say !squad panel' .. ((S.feed and S.short) and (' all ' .. S.feed:word()) or ''));
         S.lastPanel, S.waitUntil = t, t + 8;
         return;
     end
@@ -703,7 +712,14 @@ ashita.events.register('text_in', 'squadexp_text_in', function (e)
     local text = strip(e.message_modified or e.message);
     -- (read also when another add-on, such as servermenu, has blocked the line already)
     local at = text:find('squadpanel:', 1, true);
-    if at then e.blocked = true; onPanel(text:sub(at + 11)); return; end
+    if at then
+        e.blocked = true;
+        local payload = text:sub(at + 11);
+        local lines = S.feed and S.feed:take(payload) or nil;
+        if lines == nil then onPanel(payload); return; end
+        for _, line in ipairs(lines) do onPanel(line); end
+        return;
+    end
     local sheetAt = text:find('squadsheet:', 1, true);
     if sheetAt then e.blocked = true; onSheet(text:sub(sheetAt + 11)); return; end
     local expAt = text:find('squadexp:', 1, true);

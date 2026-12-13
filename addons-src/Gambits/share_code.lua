@@ -24,7 +24,7 @@ VOCABULARY (format 1) must never be reordered or shortened: new words go to a ne
 
 local C = {}
 C.PREFIX = 'GS'
-C.VERSION = 7       -- the newest format this file writes and reads (it reads 1-6 too); 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
+C.VERSION = 8       -- the newest format this file writes and reads (it reads 1-7 too); 8 (2026-12-13): the conditions My hate, Enemy name and Enemy move; 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
 C.MAX_CODE = 6000   -- characters of one code (32 of the longest rules are far below this)
 C.MAX_RULES = 32
 
@@ -50,6 +50,9 @@ end
 -- (format 7, 2026-12-12) one more kind; only a set with it is written as format 7
 C.KINDS_6 = #C.KINDS
 C.KINDS[#C.KINDS + 1] = 'sata'
+-- (format 8, 2026-12-13) written as format 7, but only for a set with one of these conditions: an older Gambits does not know them
+-- and must say "update"
+C.CONDITIONS_8 = { HATE_LT = true, HATE_GTE = true, ENEMY_NAMED = true, NOT_ENEMY_NAMED = true, ENEMY_MOVE = true }
 C.ROLES = { 'TANK', 'MELEE', 'CASTER', 'RANGED' }
 C.VOCABULARY = {
     -- targets
@@ -363,6 +366,13 @@ function C.encode(d)
         -- (format 7) ... or the target Fallen party member, or a Weakness pact: an older Gambits says "update" instead of showing a target it does not know
         if (KIND_IX[r.kind or ''] or 0) > C.KINDS_6 or r.target == 'PARTY_FALLEN' or (r.kind == 'pact' and tostring(r.name):sub(1, 5) == 'WEAK_') then
             version = math.max(version, 7)
+        end
+
+        -- (format 8) ... or one of the conditions C.CONDITIONS_8
+        for _, key in ipairs({ 'cond', 'cond2', 'cond3', 'cond4' }) do
+            if C.CONDITIONS_8[r[key] or ''] then
+                version = math.max(version, 8)
+            end
         end
     end
 
