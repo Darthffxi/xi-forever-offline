@@ -2,7 +2,7 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
-## v0.4.24 (next)
+## v0.4.24 · 12 December 2026
 
 ### New
 • Pankration is open: the monster-fighting game of Aht Urhgan, playable alone. Go through Gate: The Pit in Aht Urhgan Whitegate (J-11 / K-11), trade Imperial coins to Zandjarl for jettons, catch a monster's soul with a Soultrapper and raise it as your fighter. You give the orders from the command platform while it fights a bot trainer's monster. Four cages, feral skills, temperament and discipline, levels up to 50. The switch is RULES > Expansions > Pankration (on by default). The Pit's people answer in chat lines for now. Guide: https://xiforever.com/guides/pankration.html
