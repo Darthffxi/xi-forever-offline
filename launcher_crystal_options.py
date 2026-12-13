@@ -285,7 +285,16 @@ class CrystalOptionsPage(cr.CrystalPage):
     def redraw_sheet(self, enter=False):
         self.drawn = set()
         self.close_menu(redraw=False)
+        try:                                           # (2026-12-13) a box being typed in keeps the keyboard through a redraw
+            typing = self.focus_get()
+        except (tk.TclError, KeyError):
+            typing = None
         super().redraw_sheet(enter)
+        if isinstance(typing, (tk.Entry, tk.Text)) and str(typing).startswith(str(self.sheet)):
+            try:
+                typing.focus_set()
+            except tk.TclError:
+                pass
         try:
             self.sig = self.signature(self.categories[self.cat][2][0])
         except Exception:
@@ -793,7 +802,10 @@ class CrystalOptionsPage(cr.CrystalPage):
         elif isinstance(item, (tk.Entry, ttk.Entry, tk.Spinbox, ttk.Spinbox)):
             name = str(item.cget("textvariable"))
             if name:
-                self.box(right - size, mid, tk.StringVar(self, name=name), size, on, None, tag)
+                # (2026-12-13, a Steam Deck player: the add-on search did nothing) the box shares the real box's variable by
+                # its name. A tk.StringVar(name=...) made here was thrown away after drawing, and tkinter unsets the Tcl
+                # variable of a thrown-away Variable, which took the real page's trace with it (the list never filtered)
+                self.box(right - size, mid, name, size, on, None, tag)
         elif is_link(item):
             words = label_words(item)
             link = s.create_text(right, mid, text=words, anchor="e", fill=pal.GLOW if on else pal.DIM, font=(pal.font, 9, "underline"),

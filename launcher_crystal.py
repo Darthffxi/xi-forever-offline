@@ -311,6 +311,11 @@ class CrystalPage(tk.Frame):
         # wheel as mouse buttons 4 (up) and 5 (down)
         for wheel in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.sheet.bind(wheel, self.wheel)
+            self.cv.bind(wheel, self.wheel)            # (2026-12-13, a Steam Deck player) the wheel anywhere on the page
+        # (2026-12-13, Steam Deck: no scroll bar, touch drag did nothing) a press and drag on the sheet scrolls it, as a finger
+        # on a touch screen expects (a slider being dragged still moves its slider); a scroll bar at the sheet's right
+        self.touch = None
+        self.sheet.bind("<ButtonPress-1>", self.touch_start, add="+")
         self.sheet.bind("<B1-Motion>", self.drag_to)
         self.sheet.bind("<ButtonRelease-1>", self.drag_end)
         self.drag, self.dirty = None, False
@@ -689,6 +694,7 @@ class CrystalPage(tk.Frame):
                 self.group(part, width)
         s.configure(scrollregion=(0, 0, width, self.y + 8))
         s.coords("bg", 0, s.canvasy(0))
+        self.draw_bar()
         if enter:
             self.enter_items = s.find_withtag("content")
             self.enter_born = self.clock()
@@ -885,6 +891,7 @@ class CrystalPage(tk.Frame):
     def drag_to(self, event):
         meta = getattr(self, "drag", None)
         if meta is None:
+            self.touch_move(event)
             return
         frac = max(0.0, min(1.0, (self.sheet.canvasx(event.x) - meta["left"]) / meta["length"]))
         raw = meta["lo"] + (frac ** meta["curve"]) * meta["span"]
@@ -904,6 +911,7 @@ class CrystalPage(tk.Frame):
             pass
 
     def drag_end(self, _event=None):
+        self.touch = None
         if getattr(self, "drag", None) is None:
             return
         self.drag = None
@@ -1015,10 +1023,93 @@ class CrystalPage(tk.Frame):
             step = 3
         else:
             return "break"
-        self.hide_tip(back_to_category=True)
         self.sheet.yview_scroll(step, "units")
-        self.sheet.coords("bg", 0, self.sheet.canvasy(0))
+        self.after_scroll()
         return "break"
+
+    # ----- (2026-12-13) touch scrolling and the scroll bar -----
+    def touch_start(self, event):
+        if getattr(self, "drag", None) is None:
+            self.touch = {"y": event.y_root, "top": self.sheet.canvasy(0), "moved": False}
+
+    def touch_move(self, event):
+        touch = getattr(self, "touch", None)
+        if touch is None:
+            return
+        dy = event.y_root - touch["y"]
+        if not touch["moved"] and abs(dy) < 8:            # a tap stays a tap
+            return
+        touch["moved"] = True
+        self.scroll_top(touch["top"] - dy)
+
+    def content_height(self):
+        try:
+            return float(self.sheet.cget("scrollregion").split()[3])
+        except (IndexError, ValueError, tk.TclError):
+            return 0.0
+
+    def scroll_top(self, top):
+        """Scrolls the sheet so that this pixel of its content is at the top."""
+        total, view = self.content_height(), self.L["sheet_h"]
+        if total <= view:
+            return
+        top = max(0.0, min(float(top), total - view))
+        self.sheet.yview_moveto(top / total)
+        self.after_scroll()
+
+    def after_scroll(self):
+        self.hide_tip(back_to_category=True)
+        self.sheet.coords("bg", 0, self.sheet.canvasy(0))
+        self.draw_bar()
+
+    def draw_bar(self):
+        """A slim bar at the sheet's right edge: where the view is in the page. Its handle can be dragged and a press on
+        the track moves a page. Not shown when everything fits."""
+        cv, pal, L = self.cv, self.pal, self.L
+        try:
+            total, view = self.content_height(), L["sheet_h"]
+        except (AttributeError, KeyError):
+            return
+        if total <= view + 1:
+            cv.delete("sbar")
+            return
+        x = L["sheet_x"] + L["sheet_w"] + 8
+        y0, y1 = L["sheet_y"], L["sheet_y"] + view
+        size = max(32.0, view * view / total)
+        top = self.sheet.canvasy(0)
+        ty = y0 + (view - size) * (top / max(1.0, total - view))
+        if not cv.find_withtag("sbar"):
+            cv.create_line(x, y0, x, y1, fill=mix(pal.BG, pal.FG, 0.18), width=2, capstyle="round", tags=("sbar", "sbar-track"))
+            cv.create_line(x, ty, x, ty + size, fill=mix(pal.FG, pal.GLOW, 0.55), width=6, capstyle="round", tags=("sbar", "sbar-knob"))
+            cv.create_rectangle(x - 9, y0, x + 9, y1, fill="", outline="", tags=("sbar", "sbar-hit"))
+            cv.tag_bind("sbar", "<ButtonPress-1>", self.bar_press)
+            cv.tag_bind("sbar", "<B1-Motion>", self.bar_move)
+            cv.tag_bind("sbar", "<Enter>", lambda e: cv.configure(cursor="hand2"))
+            cv.tag_bind("sbar", "<Leave>", lambda e: cv.configure(cursor=""))
+        cv.coords("sbar-track", x, y0, x, y1)
+        cv.coords("sbar-knob", x, ty, x, ty + size)
+        cv.coords("sbar-hit", x - 9, y0, x + 9, y1)
+        cv.tag_raise("sbar")
+        held = getattr(self, "bar", None) or {}
+        self.bar = {"y0": y0, "view": view, "size": size, "ty": ty, "total": total, "grab": held.get("grab"), "from": held.get("from")}
+
+    def bar_press(self, event):
+        bar = getattr(self, "bar", None)
+        if not bar:
+            return
+        if bar["ty"] <= event.y <= bar["ty"] + bar["size"]:          # on the handle: it follows the pointer
+            bar["grab"], bar["from"] = event.y, self.sheet.canvasy(0)
+        else:                                                        # on the track: a page toward the press
+            bar["grab"] = None
+            step = bar["view"] * 0.9
+            self.scroll_top(self.sheet.canvasy(0) + (step if event.y > bar["ty"] else -step))
+
+    def bar_move(self, event):
+        bar = getattr(self, "bar", None)
+        if not bar or bar.get("grab") is None:
+            return
+        room = max(1.0, bar["view"] - bar["size"])
+        self.scroll_top(bar["from"] + (event.y - bar["grab"]) * (bar["total"] - bar["view"]) / room)
 
     # ----- the frame clock: lights, sliders, the glide, the content sliding in, the background crossfade -----
     def clock(self):
