@@ -51,12 +51,17 @@ def texts(name, area):
 
 def build_record(template, icon_template, item_id, name, area):
     """A ring's English record: the guild ring's, with our id, texts and level 1, and the icon ring's icon."""
-    rec = bytearray(template)
-    if not fbs.strings(rec)[0].endswith("Ring"):
+    if not fbs.strings(bytearray(template))[0].endswith("Ring"):
         raise RuntimeError("the guild ring record is not where expected")
+    return build_from_texts(template, icon_template, item_id, texts(name, area))
+
+
+def build_from_texts(template, icon_template, item_id, entries):
+    """template with our id, level 1, the given text entries and the icon template's icon (pankration_exp_rings.py
+    uses this too)."""
+    rec = bytearray(template)
     struct.pack_into("<I", rec, 0x00, item_id)
     struct.pack_into("<H", rec, 0x10, 1)            # level 1 (the guild rings already are)
-    entries = texts(name, area)
     table = bytearray(); heads = []; base = 4 + 8 * len(entries)
     for kind, value in entries:
         heads.append((base + len(table), kind))

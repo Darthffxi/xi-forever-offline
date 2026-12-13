@@ -880,6 +880,8 @@ def apply_all(kit, game, server, log=print, ashita=None):
              *beta_gear_steps(kit, game, log),
              ("Pankration skill rings", lambda: _kit_module(kit, "pankration_rings").apply(game, log=log)),   # (2026-12-12)
              # Zandjarl's rings, items 23876-23886 (pankration_rings.py)
+             ("Pankration experience rings", lambda: _kit_module(kit, "pankration_exp_rings").apply(game, log=log)),   # (2026-12-12)
+             # Zandjarl's experience rings, items 23887-23890 (pankration_exp_rings.py)
              ("Spells on squad mates", lambda: spell_targets(kit, game, log)),
              ("Mode titles", lambda: mode_titles(kit, game, log)),
              ("Mode marks", lambda: mode_marks(kit, game, log)),

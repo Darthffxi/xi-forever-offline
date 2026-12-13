@@ -111,6 +111,7 @@
 !/forever_whistle.py
 # (2026-12-12) Pankration skill rings: their item entries (launcher_client step "Pankration skill rings")
 !/pankration_rings.py
+!/pankration_exp_rings.py
 # (2026-12-03) Skateboard mount: the installer, and our own parts + the recipe that joins them with the player's own Levitus file (no game file in it)
 !/forever_skateboard.py
 !/mounts/
