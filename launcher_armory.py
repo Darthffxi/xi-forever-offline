@@ -263,10 +263,14 @@ def call(data, path, body=None, timeout=25):
         with urllib.request.urlopen(req, timeout=timeout, context=_ssl_context()) as res:
             return json.loads(res.read() or b"{}")
     except urllib.error.HTTPError as e:
+        # (2026-12-12, 35Mill_: a crash here on a 502) the body of an error is not always the armory's own JSON: a
+        # gateway answers with a web page, and reading it can fail or stop half way. Whatever goes wrong while reading
+        # or parsing it, and any answer that is not a JSON object, becomes the plain "answered <code>" error.
         try:
-            return json.loads(e.read() or b"{}") or {"error": f"the armory answered {e.code}"}
-        except ValueError:
-            return {"error": f"the armory answered {e.code}"}
+            answer = json.loads(e.read() or b"{}")
+        except Exception:
+            answer = None
+        return answer if isinstance(answer, dict) and answer else {"error": f"the armory answered {e.code}"}
 
 
 # ----------------------------------------------------------------------------------------------- the database
