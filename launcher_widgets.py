@@ -84,7 +84,8 @@ class Switch(tk.Canvas):
     """An on / off switch for a Tk variable (BooleanVar, or a StringVar holding 1 / 0). command runs after a click."""
     W, H = 38, 20
 
-    def __init__(self, parent, variable, command=None, bg=PANEL):
+    def __init__(self, parent, variable, command=None, bg=None):
+        bg = PANEL if bg is None else bg              # (live themes) the colour now, not the one when this file loaded
         super().__init__(parent, width=self.W, height=self.H, bg=bg, highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
         self.variable, self.command, self.enabled = variable, command, True
         self.textual = isinstance(variable, tk.StringVar)
@@ -142,8 +143,9 @@ class Stepper(tk.Frame):
     """A number with minus and plus beside it. The number can also be typed. variable holds the stored value as text;
     scale turns it into what is shown (100 shows 0.15 as 15). The mouse wheel does nothing here on purpose."""
 
-    def __init__(self, parent, variable, lo, hi, step=1.0, integer=False, scale=1.0, unit="", width=5, bg=PANEL, command=None,
+    def __init__(self, parent, variable, lo, hi, step=1.0, integer=False, scale=1.0, unit="", width=5, bg=None, command=None,
                  special=None):
+        bg = PANEL if bg is None else bg              # (live themes)
         super().__init__(parent, bg=bg)
         self.variable, self.lo, self.hi, self.step, self.integer, self.scale = variable, lo, hi, step, integer, scale
         self.command, self.special = command, dict(special or {})      # special: stored value -> the word shown for it
@@ -223,7 +225,8 @@ class Stepper(tk.Frame):
 class Choice(tk.Frame):
     """A row of buttons where one is chosen. options: (stored value, shown text) pairs. variable: a StringVar."""
 
-    def __init__(self, parent, variable, options, command=None, bg=PANEL):
+    def __init__(self, parent, variable, options, command=None, bg=None):
+        bg = PANEL if bg is None else bg              # (live themes)
         super().__init__(parent, bg=bg)
         self.variable, self.command, self.buttons = variable, command, []
         for value, text in options:
@@ -293,7 +296,8 @@ class Card(tk.Frame):
             Tip(text, tip)
         return made
 
-    def note(self, text, color=DIM, wrap=300):
+    def note(self, text, color=None, wrap=300):
+        color = DIM if color is None else color       # (live themes)
         label = tk.Label(self.body, text=text, bg=PANEL, fg=color, font=(UI_FONT, 9), anchor="w", justify="left", wraplength=wrap)
         label.pack(fill="x", pady=(0, 2))
         return label
@@ -339,15 +343,17 @@ def button(parent, text, command, primary=False, small=False):
                      font=(UI_FONT, 9 if small else 10, "bold" if primary else "normal"), padx=10 if small else 14, pady=3 if small else 5)
 
 
-def link(parent, text, command, bg=BG, size=9):
+def link(parent, text, command, bg=None, size=9):
     """Underlined gold text that runs command when clicked."""
+    bg = BG if bg is None else bg                     # (live themes)
     label = tk.Label(parent, text=text, bg=bg, fg=GOLD, cursor="hand2", font=(UI_FONT, size, "underline"))
     label.bind("<Button-1>", lambda e: command())
     return label
 
 
-def chip(parent, text, bg=BG):
+def chip(parent, text, bg=None):
     """A small framed note, such as 'Applies at your next PLAY'."""
+    bg = BG if bg is None else bg                     # (live themes)
     frame = tk.Frame(parent, bg=GOLD_DIM)
     tk.Label(frame, text=text, bg=bg, fg=GOLD, font=(UI_FONT, 8), padx=8, pady=3).pack(padx=1, pady=1)
     return frame
@@ -432,7 +438,8 @@ class _WaveLoader(tk.Canvas):
     """Fallback (no Pillow or no assets/ui/loader_crystals.png): a row of small diamonds that light up in a slow golden wave,
     with a brighter glint running through it. Same start(ms) / stop() as the ttk progress bar it replaces."""
 
-    def __init__(self, parent, bg=BG, height=22, count=15, **kw):
+    def __init__(self, parent, bg=None, height=22, count=15, **kw):
+        bg = BG if bg is None else bg                 # (live themes)
         super().__init__(parent, bg=bg, height=height, highlightthickness=0, bd=0, **kw)
         self.count, self.phase, self.job, self.items = count, 0.0, None, []
         self.bind("<Configure>", lambda e: self._layout())
@@ -547,7 +554,8 @@ class SceneLoader(tk.Label):
         except Exception:
             return None
 
-    def __init__(self, parent, scene, bg=BG, **_kw):
+    def __init__(self, parent, scene, bg=None, **_kw):
+        bg = BG if bg is None else bg                 # (live themes)
         self.frames, self.finished = scene
         super().__init__(parent, image=self.frames[0][0], bg=bg, bd=0, highlightthickness=0, anchor="w")
         self.index, self.done, self.job = 0, False, None
@@ -606,7 +614,8 @@ class CrystalLoader(tk.Canvas):
     CELL = (32, 50)
     LEVELS = 10
 
-    def __new__(cls, parent, bg=BG, **kw):
+    def __new__(cls, parent, bg=None, **kw):
+        bg = BG if bg is None else bg                 # (live themes)
         scene = SceneLoader.load(parent)            # (2026-12-04) the worn theme's own loading animation, when it has one
         if scene is not None:
             return SceneLoader(parent, scene, bg=bg)
@@ -648,7 +657,8 @@ class CrystalLoader(tk.Canvas):
         except Exception:
             return None
 
-    def __init__(self, parent, bg=BG, width=380, height=None, **_kw):
+    def __init__(self, parent, bg=None, width=380, height=None, **_kw):
+        bg = BG if bg is None else bg                 # (live themes)
         cw, ch = self.CELL
         super().__init__(parent, bg=bg, width=width, height=height or ch + 4, highlightthickness=0, bd=0)
         self.phase, self.job, self.items = 0.0, None, []
