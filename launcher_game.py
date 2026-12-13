@@ -278,11 +278,36 @@ def _json_unbytes(obj):
     return obj
 
 
+def _when_free(action, tries=20, wait=0.1):
+    """(2026-12-13, a player's PLAY stopped with "Access is denied" / "being used by another process" on game-switch.json)
+    Windows refuses to replace or delete a file that another program has open at that moment: the launcher reads this
+    file twice a second while the helper works, and an antivirus may scan it. Such a hold lasts a split second, so the
+    action is tried again for up to about 2 seconds; the first try works whenever the file is free."""
+    for attempt in range(tries):
+        try:
+            return action()
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(wait)
+
+
 def _write_state(state_path, state):
     tmp = state_path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as handle:
         json.dump(state, handle, indent=1, default=_json_bytes)
-    os.replace(tmp, state_path)
+    _when_free(lambda: os.replace(tmp, state_path))
+
+
+def _remove_state(state_path):
+    """The state file goes once the old values are back. Still busy after the retries: it stays, and the next PLAY's
+    recover() finds the old values already in place and removes it."""
+    try:
+        _when_free(lambda: os.remove(state_path))
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
 
 
 def msi_ffxi_paths():
@@ -373,7 +398,7 @@ def hold(state_path, reg, is_running, sleep=time.sleep, start_wait=180, poll=2, 
             sleep(poll)
     finally:
         _restore(state["originals"], reg)
-        os.remove(state_path)
+        _remove_state(state_path)
 
 
 def recover(state_path, reg):
@@ -384,7 +409,7 @@ def recover(state_path, reg):
         state = json.load(handle, object_hook=_json_unbytes)
     if state.get("originals"):
         _restore(state["originals"], reg)
-    os.remove(state_path)
+    _remove_state(state_path)
     return bool(state.get("originals"))
 
 
