@@ -27,6 +27,8 @@ M.list = {
     [8107] = {name = 'Dragonland III', titles = { 'DRAGONLAND 3', }, },
     [8108] = {name = 'Dragonland IV', titles = { 'DRAGONLAND 4', }, },
     [8109] = {name = 'Dragonland V',   titles = { 'DRAGONLAND 5', }, },  
+    -- Forever XI Duel: our own fighting game.
+    [8110] = { name = 'Duel Recollection', titles = { 'FOREVER XI DUEL', }, },
 }
 
 --- True if the item ID is the Crystalboy device.

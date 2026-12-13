@@ -43,4 +43,7 @@ return {
     ['DRAGONLAND 3'] = { name = 'Dragonland III', playtime_hours = 8 },
     ['DRAGONLAND 4'] = { name = 'Dragonland IV',  playtime_hours = 8 },
     ['DRAGONLAND 5'] = { name = 'Dragonland V',   playtime_hours = 8 },
+
+    -- Forever XI Duel: our own fighting game. Arcade is six bouts and Story eighteen.
+    ['FOREVER XI DUEL'] = { name = 'Forever XI Duel', playtime_hours = 2 },
 }

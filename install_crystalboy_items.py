@@ -100,6 +100,13 @@ ITEMS = [
         "desc": "A crystal tablet that remembers the\nlast part of Dragonland.\nUse it with a Crystal Boy.",
         "icon": "cart_ffa.png",
     },
+    # Forever XI Duel (crystalboy-games): our own fighting game.
+    {
+        "id": 8110, "key": "duel_recollection", "name": "Duel Recollection",
+        "log": "Recollection of the Duel", "plural": "Recollections of the Duel", "article": 0,
+        "desc": "A crystal tablet that remembers the\nduels fought beneath the tower.\nUse it with a Crystal Boy.",
+        "icon": "cart_duel.png",
+    },
 ]
 
 

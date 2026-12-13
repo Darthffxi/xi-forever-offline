@@ -129,6 +129,7 @@ local PACKAGED_ROMS = {
     jueno2 = 'Legend of Jueno 2.gbc',
     jueno3 = 'Legend of Jueno 3.gbc',
     jueno4 = 'Legend of Jueno 4.gbc',
+    duel = 'Forever XI Duel.gbc',
 };
 
 -- Dev-only direct boot alias used by hidden /cb devmodeon flow.

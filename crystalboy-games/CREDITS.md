@@ -14,6 +14,7 @@ Dragonland parts were supplied by the project owner.
 | Dragonland III (adventure, part 3) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
 | Dragonland IV (adventure, part 4) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
 | Dragonland V (adventure, part 5) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
+| Forever XI Duel (fighting game) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
 
 Legend of Jueno 1-4 are our own games and ship here with the author's permission. Dragonland I-V were handed to us
 for the kit; their five copies here were retitled (`DRAGONLAND 1`-`5`) so the addon can tell them apart, which is the
