@@ -54,6 +54,7 @@
         <span id="listen-badge"></span></div>
       <div id="track" role="status" aria-live="polite">Audio disabled</div>
       <div id="artist"></div>
+      <div id="now-album" class="hint" hidden></div>
       <div id="progress" hidden><span id="progress-bar"></span></div>
       <p id="reason" hidden><button type="button" id="reason-text" class="reason" aria-describedby="reason-help"></button><button type="button" class="help" id="reason-help" data-help="reason" aria-label="About this line">?</button></p>
       <p id="transport-status"></p>
@@ -77,6 +78,7 @@
           <button type="button" role="radio" data-listen="fishing">Fishing</button>
           <button type="button" role="radio" data-listen="venture">Venture</button>
           <button type="button" role="radio" data-listen="mount">Mount</button>
+          <button type="button" role="radio" data-listen="podcast">Podcasts</button>
         </div>
       </fieldset>
 
@@ -88,6 +90,9 @@
           <small id="battle-set-note" class="hint" hidden></small>
           <label>Battle theme <select id="override"><option value="auto">By group size</option><option value="solo">Solo</option><option value="party">Party</option><option value="alliance">Alliance</option></select></label>
         </div>
+        <!-- (0.12.0, J's Resume Battle Music handoff) -->
+        <label class="check" title="Continue each battle track from where it last stopped."><input type="checkbox" id="battle-resume"> Resume battle music <button type="button" class="help" data-help="battleResume" aria-label="About resuming battle music">?</button></label>
+        <small class="hint" id="battle-resume-hint">Continue each battle track from where it last stopped.</small>
         <ul class="auto" id="auto-list" aria-label="What Game Sync switches by itself">
           <li><span>Battles</span><span class="tag" id="auto-battle"></span></li>
           <li><span>Fishing</span><span class="tag" id="auto-fishing"></span><button type="button" class="help" data-help="fishing" aria-label="About Fishing">?</button></li>
@@ -164,6 +169,19 @@
       </section>
 
       <!-- Fishing / Venture chosen by hand -->
+      <!-- (0.12.0, J's Podcasts / Out of Sync Launch handoff) Podcasts: episodes in order, no promos -->
+      <section class="panel" id="panel-podcast" aria-label="Podcasts" hidden>
+        <p class="lead">Episodes play in order, without station promos. <button type="button" class="help" data-help="podcast" aria-label="About Podcasts">?</button></p>
+        <div id="podcast-series"></div>
+        <p class="empty" id="podcast-empty" hidden>No podcast episodes are on this PC yet. They arrive with VanaSync updates.</p>
+        <div class="row actions">
+          <button type="button" id="podcast-pause">Play</button>
+          <button type="button" id="podcast-previous">Previous</button>
+          <button type="button" id="podcast-next">Next</button>
+          <output id="podcast-now" aria-label="Podcast episode"></output>
+        </div>
+      </section>
+
       <section class="panel" id="panel-activity" aria-label="Activity music" hidden>
         <p class="lead" id="activity-text"></p>
         <p class="empty" id="activity-missing" hidden></p>
@@ -274,7 +292,7 @@
           <button id="report" type="button">Export diagnostics</button>
         </div>
       </details>
-      <footer>VanaSync · 0.11.0 <span>Melodies of Forever · J-NULL &amp; NOX</span></footer>
+      <footer>VanaSync · 0.12.0 <span>Melodies of Forever · J-NULL &amp; NOX</span></footer>
     </div>
   </main>
   <div id="quick" hidden aria-label="Quick settings">

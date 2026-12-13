@@ -1,5 +1,5 @@
 {
- "_about": "VanaSync's shared catalog (2026-11-27, J's Radio handoff). Every bundled track belongs to one numbered set. group: gameplay (Battle Themes, activities, zone music: never in Radio) or album (artist and community albums: Radio may shuffle them). role says what a gameplay track is for. id: the first 32 hex digits of the file's sha256, as battle-pack.json seeds it. title/artist here are the approved credit and win over the file's own tags. New sets: add them here (and their files to battle-pack.json); the player lists them without any change to its code. (2026-11-29, J's Mount Music and catalog handoffs) Gameplay sets carry \"album\": \"Melodies of Forever\" and the credit \"J-NULL & NOX\"; titles read \"Title (where or when it plays)\". Mount Music: the default is the track the battle-pack manifest gives slot \"mount\" (Plume de Chocobo (Les Ailes de l'Envol), the authoritative final, id a81fc81a...); the original Plume de Chocobo stays as an alternative. The default is chosen by that id, never by which package came last. (0.6.0) A002 Straight Outta Vana'diel (VSR) is its own album: its track's file is read from the launcher's folder (battle-pack.json \"from\": \"launcher\"), so the kit holds the song once. (2026-12-02, J's Radio Commercials handoff) G006 VanaSync Radio — Station Promos: four short promos (role \"commercial\", credit J-NULL & NOX), played only by Radio's promo breaks; never in shuffle, playlists, assignments or song counts. File numbers name the clips, not their order. (0.8.0, J's Growing Album Library handoff, revision 3) an album may list \"planned\" titles (no, title) with no audio yet: the player shows them as Upcoming, never queues them; \"size\" is the album's locked track count; \"project\" names a project identity (DISSØNANCE).",
+ "_about": "VanaSync's shared catalog (2026-11-27, J's Radio handoff). Every bundled track belongs to one numbered set. group: gameplay (Battle Themes, activities, zone music: never in Radio) or album (artist and community albums: Radio may shuffle them). role says what a gameplay track is for. id: the first 32 hex digits of the file's sha256, as battle-pack.json seeds it. title/artist here are the approved credit and win over the file's own tags. New sets: add them here (and their files to battle-pack.json); the player lists them without any change to its code. (2026-11-29, J's Mount Music and catalog handoffs) Gameplay sets carry \"album\": \"Melodies of Forever\" and the credit \"J-NULL & NOX\"; titles read \"Title (where or when it plays)\". Mount Music: the default is the track the battle-pack manifest gives slot \"mount\" (Plume de Chocobo (Les Ailes de l'Envol), the authoritative final, id a81fc81a...); the original Plume de Chocobo stays as an alternative. The default is chosen by that id, never by which package came last. (0.6.0) A002 Straight Outta Vana'diel (VSR) is its own album: its track's file is read from the launcher's folder (battle-pack.json \"from\": \"launcher\"), so the kit holds the song once. (2026-12-02, J's Radio Commercials handoff) G006 VanaSync Radio — Station Promos: four short promos (role \"commercial\", credit J-NULL & NOX), played only by Radio's promo breaks; never in shuffle, playlists, assignments or song counts. File numbers name the clips, not their order. (0.8.0, J's Growing Album Library handoff, revision 3) an album may list \"planned\" titles (no, title) with no audio yet: the player shows them as Upcoming, never queues them; \"size\" is the album's locked track count; \"project\" names a project identity (DISSØNANCE). (0.12.0) a track may list \"aliases\": older or alternate titles the library's search also finds; they are never shown as the title. (0.12.0, J's Podcasts handoff) group \"podcast\" (set ids P###): a series whose tracks are episodes (role \"episode\"), played in order from the Podcasts section; never in Radio, promos, playlists or assignment menus. (0.12.0, J's Radio Commercials Vol. 2 handoff, 8 Dec) G006 holds eight promos: 5-8 (A Skill Issue, Identity Crisis, The Bastokan Economy, Offline, Together.) join the same rotation as 1-4.",
  "version": 3,
  "sets": [
   {
@@ -194,6 +194,34 @@
      "title": "VanaSync Radio — NOX Has the Next Track (Commercial)",
      "artist": "J-NULL & NOX",
      "role": "commercial"
+    },
+    {
+     "no": 5,
+     "id": "731832b1ce4618b2292e8dbe06b823c6",
+     "title": "VanaSync Radio — A Skill Issue (Commercial)",
+     "artist": "J-NULL & NOX",
+     "role": "commercial"
+    },
+    {
+     "no": 6,
+     "id": "6cd14eab6913abdef7fdf212859a4862",
+     "title": "VanaSync Radio — Identity Crisis (Commercial)",
+     "artist": "J-NULL & NOX",
+     "role": "commercial"
+    },
+    {
+     "no": 7,
+     "id": "4b5cc36b4db93039b791180db39c84bf",
+     "title": "VanaSync Radio — The Bastokan Economy (Commercial)",
+     "artist": "J-NULL & NOX",
+     "role": "commercial"
+    },
+    {
+     "no": 8,
+     "id": "13039e243a8c1b334edc083bfe2859ba",
+     "title": "VanaSync Radio — Offline, Together. (Commercial)",
+     "artist": "J-NULL & NOX",
+     "role": "commercial"
     }
    ]
   },
@@ -252,6 +280,24 @@
      "artist": "J-NULL × NOX"
     },
     {
+     "no": 9,
+     "id": "6b8bd45b4a179140f20acfd831befc31",
+     "title": "The Space Between",
+     "artist": "J-NULL × NOX"
+    },
+    {
+     "no": 10,
+     "id": "ca1d11bb977d26c7451608f5378ffc0f",
+     "title": "Common Ground",
+     "artist": "J-NULL × NOX"
+    },
+    {
+     "no": 11,
+     "id": "3e5a50fbcdc43bf56f3f156e77cbc804",
+     "title": "Resonance",
+     "artist": "J-NULL × NOX"
+    },
+    {
      "no": 12,
      "id": "95633ad87e248fb2128eb0aea21cd6bb",
      "title": "XP FARMING (Limit Break)",
@@ -260,21 +306,8 @@
     }
    ],
    "size": 11,
-   "planned": [
-    {
-     "no": 9,
-     "title": "The Space Between"
-    },
-    {
-     "no": 10,
-     "title": "Common Ground"
-    },
-    {
-     "no": 11,
-     "title": "Resonance"
-    }
-   ],
-   "about": "(0.9.0, J's Resonance Album Release handoff) Resonance of Vana'diel: 11 main tracks (size) plus one bonus track, 12 · Bonus · XP FARMING (Limit Break), sorted after 11. 01-06 and the bonus are released; 07-11 stay Upcoming (planned) until their audio arrives. The handoff's proposed ids (resonance-of-vanadiel-NN) are kept as aliases below; the stable id is the audio's sha256 like every bundled track. (0.10.0, J's Songs 7 and 8 handoff) 07 No Wrong Notes and 08 Somewhere to Belong released; 08 is the Track 08 Quality Update recording. 01-06 and the bonus in the update zip are byte-identical to the shipped ones and were kept.",
+   "planned": [],
+   "about": "(0.9.0, J's Resonance Album Release handoff) Resonance of Vana'diel: 11 main tracks (size) plus one bonus track, 12 · Bonus · XP FARMING (Limit Break), sorted after 11. 01-06 and the bonus are released; 07-11 stay Upcoming (planned) until their audio arrives. The handoff's proposed ids (resonance-of-vanadiel-NN) are kept as aliases below; the stable id is the audio's sha256 like every bundled track. (0.10.0, J's Songs 7 and 8 handoff) 07 No Wrong Notes and 08 Somewhere to Belong released; 08 is the Track 08 Quality Update recording. 01-06 and the bonus in the update zip are byte-identical to the shipped ones and were kept. (0.12.0, J's Complete Album handoff, 8 Dec) The album is complete: 09 The Space Between, 10 Common Ground and 11 Resonance are bundled. 01-08 and the bonus in that package are byte-identical to the installed files and were kept (no duplicates, no version differences).",
    "bonus": 1,
    "aliases": {
     "resonance-of-vanadiel-01": "08956e3bb33d4af5fd4d0236f78c1e17",
@@ -293,56 +326,74 @@
    "group": "album",
    "name": "Straight Outta Vana'diel",
    "artist": "J-NULL × NOX",
-   "about": "(0.6.0, J's VSR launcher release) VSR, VanaSync Radio: an independent album of ten planned tracks by J-NULL × NOX. Its own set: never part of Melodies of Forever (gameplay sets), Resonance of Vana'diel (A001) or any other album. Track 01 is the recording J sent as 'VSR 01 — Straight Outta Jeuno', retitled by him; one recording, no Jeuno entry. The same file is the launcher's VSR theme song (assets\\\\press\\\\vsr_straight_outta_vanadiel.mp3), which also shows in the Launcher Collection as 'Straight Outta Vana\\'diel (Launcher Version)'. Tracks 02-10: add them here with no:, nothing else changes. Track 02 'Chocobo Drift' (J, 30 Nov: 'under the Straight Outta Vana'diel album as track 2'), bundled in battle-pack. J's own 'Chocobo Drift (Instrumental Remix)' is the VSR Remix launcher theme's song and is not part of this album.",
+   "about": "(0.6.0, J's VSR launcher release) VSR, VanaSync Radio: an independent album of ten planned tracks by J-NULL × NOX. Its own set: never part of Melodies of Forever (gameplay sets), Resonance of Vana'diel (A001) or any other album. Track 01 is the recording J sent as 'VSR 01 — Straight Outta Jeuno', retitled by him; one recording, no Jeuno entry. The same file is the launcher's VSR theme song (assets\\\\press\\\\vsr_straight_outta_vanadiel.mp3), which also shows in the Launcher Collection as 'Straight Outta Vana\\'diel (Launcher Version)'. Tracks 02-10: add them here with no:, nothing else changes. Track 02 'Chocobo Drift' (J, 30 Nov: 'under the Straight Outta Vana'diel album as track 2'), bundled in battle-pack. J's own 'Chocobo Drift (Instrumental Remix)' is the VSR Remix launcher theme's song and is not part of this album. (0.12.0, J's Complete Album handoff, 11 Dec) The album is complete: 03-10 are bundled in battle-pack (files 'VSR NN - Title.mp3', the package's MP3s unchanged; ids = the first 32 hex digits of TRACKS.csv's sha256). 01 and 02 were already here and are reused: the package's 01 (tagged 'Straight Outta Jeuno', sha 642e6c0e...) is the same audio as the launcher's file (only its tags differ), so the one record stays and the old title is kept as a search alias (\"aliases\"). No Upcoming titles are left.",
    "tracks": [
     {
      "no": 1,
      "id": "e3f3d0941f526aa4f133afc727cfa922",
      "title": "Straight Outta Vana’diel",
-     "artist": "J-NULL × NOX"
+     "artist": "J-NULL × NOX",
+     "aliases": [
+      "Straight Outta Jeuno",
+      "VSR 01 — Straight Outta Jeuno"
+     ]
     },
     {
      "no": 2,
      "id": "b91dacdbc75a9f1bad2a27d13496cd3f",
      "title": "Chocobo Drift",
      "artist": "J-NULL × NOX"
-    }
-   ],
-   "size": 10,
-   "planned": [
+    },
     {
      "no": 3,
-     "title": "No Gil, No Problem"
+     "id": "d10454e0e2f66709be062f0f9c1d3b29",
+     "title": "No Gil, No Problem",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 4,
-     "title": "Moogle Frequency"
+     "id": "fb45d47172ab876e610aa839d0f628ed",
+     "title": "Moogle Frequency",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 5,
-     "title": "Aggro Magnet"
+     "id": "349459b1f54437b3e0f546a90719754b",
+     "title": "Aggro Magnet",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 6,
-     "title": "Home Point Hijack"
+     "id": "4c93cd96b4d0baa71999a507eabd9223",
+     "title": "Home Point Hijack",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 7,
-     "title": "Too Cool to Warp"
+     "id": "001cc7d9978f887fb7dee0e661c7ad97",
+     "title": "Too Cool to Warp",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 8,
-     "title": "Linkshell After Dark"
+     "id": "6756633a8ac9a8fda508c239bc138051",
+     "title": "Linkshell After Dark",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 9,
-     "title": "Ballista Bounce"
+     "id": "a8130989cb4589d05919881431e6e69f",
+     "title": "Ballista Bounce",
+     "artist": "J-NULL × NOX"
     },
     {
      "no": 10,
-     "title": "Don’t Touch That Dial"
+     "id": "b2928dd2e0b17496035607263da8b194",
+     "title": "Don’t Touch That Dial",
+     "artist": "J-NULL × NOX"
     }
-   ]
+   ],
+   "size": 10
   },
   {
    "id": "A003",
@@ -388,6 +439,24 @@
     {
      "no": 8,
      "title": "Silence"
+    }
+   ]
+  },
+  {
+   "id": "P001",
+   "group": "podcast",
+   "series": "out-of-sync",
+   "name": "Out of Sync podcast",
+   "artist": "jnull",
+   "about": "(0.12.0, J's Podcasts / Out of Sync Launch handoff, 10 Dec) The first podcast series. Episodes play in order from the Podcasts section only: never on Radio, never with station promos, never in an assignment menu. Episode 01 is the MP3 J supplied (its trailing '2' in the file name is not part of the title and is not an Episode 02); title and artist are the file's own tags. To add an episode: put the MP3 in battle-pack, add its file + sha256 to battle-pack.json \"extras\", and add a track here with the next \"no\", \"id\" (the first 32 hex digits of that sha256), \"title\", \"artist\", \"role\": \"episode\" and a stable \"episode\" name. A replacement recording of an episode takes the old entry's place (same \"no\" and \"episode\", new \"id\"); never a second entry.",
+   "tracks": [
+    {
+     "no": 1,
+     "id": "e76ddb1ca5853b7706ed640cdac7eb7d",
+     "episode": "out-of-sync-ep01",
+     "title": "OUT OF SYNC — EP. 01: Different Minds, Shared Melodies (v2.0 — Between the Notes)",
+     "artist": "jnull",
+     "role": "episode"
     }
    ]
   }

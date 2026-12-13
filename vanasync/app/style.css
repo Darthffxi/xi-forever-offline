@@ -94,12 +94,13 @@ fieldset.listen legend { font-size: .8rem; color: var(--soft); padding: 0; margi
 .segments button { flex: 1 1 auto; border: 0; border-radius: 0; border-right: 1px solid var(--line); min-height: 36px; }
 .segments button:last-child { border-right: 0; }
 /* (0.10.0, J's Player Layout handoff) a narrow player: the six choices in two even rows of three, never five and a
-   lone Mount */
+   lone Mount. (0.12.0) Podcasts, the seventh, takes a row of its own across the whole width. */
 #deck { container-type: inline-size; }
 @container (max-width: 440px) {
   #listen .segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #listen .segments button:nth-child(3n) { border-right: 0; }
-  #listen .segments button:nth-child(-n+3) { border-bottom: 1px solid var(--line); }
+  #listen .segments button:nth-child(-n+6) { border-bottom: 1px solid var(--line); }
+  #listen .segments button:nth-child(7) { grid-column: 1 / -1; border-right: 0; }
 }
 .segments button[aria-checked="true"] { background: #2a3a5c; color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
 .lead { margin: 4px 0 10px; font-size: .9rem; }
@@ -512,6 +513,18 @@ header { position: relative; }
 .album-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .album-bar .album-progress { flex-basis: 100%; }   /* (0.10.0) progress on its own line, Play and Shuffle together */
 ol.upcoming li { opacity: .6; }
+/* (0.12.0, J's display standard) album rows count 01, 02 ... 10; the playing album song's quiet second line */
+li.numbered, ol.upcoming li { list-style-type: decimal-leading-zero; }
+#now-album { margin: 2px 0 0; }
+/* (0.12.0, J's Podcasts handoff) a series and its episodes; a long episode title wraps, the controls keep their place */
+#podcast-series details { border-top: 0; margin-top: 0; }
+#podcast-series ol { margin-top: 4px; }
+#podcast-series li { margin: 4px 0; }
+button.episode { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+  padding: 6px 8px; }
+button.episode[aria-current="true"] { box-shadow: inset 3px 0 0 var(--gold); }
+#podcast-now { min-width: 0; overflow-wrap: anywhere; }
+#progress.seek { cursor: pointer; height: 8px; }
 
 /* ---------- (0.11.0, JØ's Theme-Shaped Window handoff) the themed window: the player as an object on the desktop ----------
    Only with ?shell=themed (the see-through window the launcher opens when Window is "Themed"). Everything outside the

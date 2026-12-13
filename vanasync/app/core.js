@@ -7,7 +7,7 @@ export const SLOTS = ["solo", "party", "alliance", "nativeSolo", "nativeParty",
 //   radio     a shuffled mix of the listening albums chosen
 //   fishing / venture   that tune, chosen by hand, until something else is chosen
 // (2026-11-29, J's Mount Music handoff) mount: Mount Music, chosen by hand, like fishing / venture
-export const LISTEN = ["game", "playlist", "radio", "fishing", "venture", "mount"];
+export const LISTEN = ["game", "playlist", "radio", "fishing", "venture", "mount", "podcast"];   // (0.12.0) podcast
 export const FISHING_HOLD = 20;     // seconds the fishing tune stays after the last fishing state (between casts)
 export const MOUNT_HOLD = 8;        // seconds Mount Music stays after the last riding state (zoning while mounted
                                     // shows no status for a moment; a fight or a cutscene ends it at once)
@@ -120,6 +120,14 @@ export function settings(raw = {}) {
     profile: PROFILES.includes(raw.profile) ? raw.profile : "forever",
     level: raw.level === true,
     resume: raw.resume !== false,
+    // (0.12.0, J's Resume Battle Music handoff) a battle theme continues from where it last stopped instead of
+    // starting over at every fight. Off unless chosen (every install keeps the restart it had); the places
+    // themselves are kept by the player for one session only.
+    battleResume: raw.battleResume === true,
+    // (0.12.0, J's Podcasts handoff) Podcasts keeps its own place and pause, apart from Playlist and Radio
+    podcast: { set: /^P\d{3}$/.test(raw.podcast?.set) ? raw.podcast.set : "",
+      cursor: Math.floor(number(raw.podcast?.cursor, 0, 0, 999)),
+      position: number(raw.podcast?.position, 0, 0, 86400), paused: raw.podcast?.paused === true },
     // (0.6.0, J's VSR handoff) VSR's street labels and its Radio splash: cosmetic, both off unless chosen
     vsrLabels: raw.vsrLabels === true, vsrSplash: raw.vsrSplash === true,
     jokes: raw.jokes !== false,       // Crayon NOX's one-liners in the in-game icon's hover text (only with NOX)
@@ -309,6 +317,18 @@ export function select(prefs, state, now, emergency = false, ctx = {}) {
     // chosen by hand: stays through fights and zoning until something else is chosen
     add("activity/" + listen, prefs.slots[listen], "activity", "custom");
     add(native, prefs.slots[native], battle ? "battle" : "exploration", "native");
+  } else if (listen === "podcast") {
+    // (0.12.0, J's Podcasts handoff) an episode chosen by hand: it stays through fights, mounts, fishing and zoning
+    // (nothing of Game Sync takes over) and never has a promo. ctx.podcast: { queue, cursor, position, paused }
+    const episodes = ctx.podcast?.queue ?? [];
+    if (!ctx.podcast?.paused && episodes.length) {
+      const at = Math.min(ctx.podcast.cursor ?? 0, episodes.length - 1);
+      add("podcast/" + at, episodes[at], "podcast", "custom", null, false, ctx.podcast.position ?? 0);
+      add(native, prefs.slots[native], battle ? "battle" : "exploration", "native");
+    } else if (!ctx.podcast?.paused) {
+      add("podcast/empty", "", "podcast", "custom", null, false);
+      add(native, prefs.slots[native], battle ? "battle" : "exploration", "native");
+    }
   } else if (listen === "playlist" && !(battle && prefs.interrupt && !prefs.paused)) {
     if (!prefs.paused && queue.length) {
       add("album/" + prefs.cursor, queue[prefs.cursor], "album", "custom",
@@ -600,6 +620,32 @@ export class Radio {
 export const PROMO_SONGS = 8;
 export const PROMO_MINUTES = 25;
 
+// (0.12.0, J's Podcasts handoff) a podcast episode: played from the Podcasts section only
+export function isEpisode(track) {
+  return track?.role === "episode";
+}
+
+// The podcast series on this PC (in catalog order), and a series' playable episodes in episode order.
+export function podcastSets(library) {
+  return (library?.sets ?? []).filter(set => set.group === "podcast");
+}
+
+export function podcastQueue(library, set = podcastSets(library)[0]?.id) {
+  return Object.entries(library?.tracks ?? {}).filter(([, t]) => set && t.set === set && isEpisode(t)
+    && t.removed !== true && t.unavailable !== true).sort((a, b) => a[1].no - b[1].no).map(([id]) => id);
+}
+
+// What the end of an episode does: the next one in order; after the last one Podcasts stops (paused, back at the
+// first episode), never an endless loop. Returns true while there is another episode to play.
+export function podcastAdvance(state, count, step = 1) {
+  const next = (state.cursor ?? 0) + step;
+  state.position = 0;
+  if (next < 0) state.cursor = 0;
+  else if (next >= count) { state.cursor = 0; state.paused = true; return false; }
+  else state.cursor = next;
+  return true;
+}
+
 export function isCommercial(track) {
   return track?.role === "commercial";
 }
@@ -687,6 +733,20 @@ export function credit(id, library, catalog) {
   return { title: track?.title || (file ? trackTitle(file) : ""), artist: track?.artist || "" };
 }
 
+// (0.12.0, J's display standard) the quiet second line for an album song: "Straight Outta Vana'diel · 07 / 10"
+// (two-digit numbers; a bonus track says "Bonus"). "" for anything that is not a numbered song of a bundled album.
+export function albumLine(id, library) {
+  const track = library?.tracks?.[id];
+  if (!track || track.group !== "album" || track.origin === "launcher" || !(track.no > 0)) return "";
+  const set = (library.sets ?? []).find(s => s.id === track.set);
+  if (!set?.name) return "";
+  if (track.bonus) return set.name + "  ·  Bonus";
+  const main = Object.values(library.tracks).filter(t => t.set === track.set && !t.bonus).length;
+  const size = Math.max(set.size || 0, main);
+  const two = n => String(n).padStart(2, "0");
+  return set.name + "  ·  " + two(track.no) + " / " + two(size);
+}
+
 // The window title and the Now Playing text: "VanaSync — Title — Artist", the artist left out when unknown.
 export function windowTitle(playing, paused = false) {
   if (!playing?.title) return "VanaSync";
@@ -714,6 +774,7 @@ function reasonText({ listen, key = "", channel = "", live = false, paused = fal
   zoneName = "", enabled = true, emergency = false }) {
   if (!enabled) return "";
   if (emergency) return "The game's own music • You chose Game music only";
+  if (paused && listen === "podcast") return "Podcasts • " + (listName || "Podcast") + " • Paused";
   if (paused) return listen === "radio" ? "Radio • Paused" : "Playlist • " + (listName || "Playlist") + " • Paused";
   const auto = live ? "Automatically selected" : "Waiting for the game";
   if (key.startsWith("activity/")) {
@@ -723,6 +784,7 @@ function reasonText({ listen, key = "", channel = "", live = false, paused = fal
   if (key === "zone/mog") return "Mog House Music" + (zoneName ? " • " + zoneName : "") + " • " + auto;
   if (channel === "album") return "Playlist • " + (listName || "Playlist") + " • Manual selection";
   if (channel === "radio") return "Radio • Manual selection";
+  if (channel === "podcast") return "Podcasts • " + (listName || "Podcast") + " • Manual selection";
   if (channel === "battle") return "Battle Music • " + (listen === "game" ? auto : "Your playlist resumes after the fight");
   if (listen === "game") return live ? "The game's own music • Game Sync" : "Game Sync • Waiting for the game";
   return "";

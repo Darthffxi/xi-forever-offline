@@ -103,12 +103,18 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([e for e in extra if not e.lower().startswith("vsr")],
                          ["Alliance - Alternative 01 - All Banners Rise.mp3",
                           "Choose to Fight (Special Battle Theme XIFO Exclusive).mp3",
-                          "DISSONANCE 01 - Faded Memories.mp3", "Party - Alternative 01 - Crossing Blades.mp3",
+                          "DISSONANCE 01 - Faded Memories.mp3",
+                          # (0.12.0) the Out of Sync podcast's first episode: an extra without a slot too
+                          "Out of Sync - EP 01 - Different Minds, Shared Melodies.mp3",
+                          "Party - Alternative 01 - Crossing Blades.mp3",
                           "Plume de Chocobo.mp3", "Resonance 01 - A World Unwritten.mp3",
                           "Resonance 02 - The Weight of a Crown.mp3", "Resonance 03 - Roots.mp3",
                           "Resonance 04 - Built, Not Born.mp3", "Resonance 05 - Against the Grain.mp3",
                           "Resonance 06 - Wonder.mp3", "Resonance 07 - No Wrong Notes.mp3",
-                          "Resonance 08 - Somewhere to Belong.mp3", "Resonance Bonus - XP FARMING (Limit Break).mp3",
+                          "Resonance 08 - Somewhere to Belong.mp3",
+                          # (0.12.0) the rest of the album
+                          "Resonance 09 - The Space Between.mp3", "Resonance 10 - Common Ground.mp3",
+                          "Resonance 11 - Resonance.mp3", "Resonance Bonus - XP FARMING (Limit Break).mp3",
                           "Solo - Alternative 01 - One Blade Drawn.mp3"])
         # (2026-11-27) J's activity and Mog House tunes have slots of their own
         self.assertEqual(listed[defaults["fishing"]], "Just One More Cast.mp3")
@@ -253,10 +259,13 @@ class SharedCatalogTest(unittest.TestCase):
         bundled = [manifest[s]["sha256"][:32] for s in ("solo", "party", "alliance")] + \
                   [e["sha256"][:32] for e in manifest["extras"]]
         self.assertEqual(sorted(bundled), sorted(shared))
-        self.assertEqual([s["id"] for s in sets], ["G001", "G002", "G003", "G004", "G005", "G006", "A001", "A002", "A003"])
+        self.assertEqual([s["id"] for s in sets], ["G001", "G002", "G003", "G004", "G005", "G006", "A001", "A002", "A003",
+                                                   "P001"])
         # gameplay sets hold gameplay tracks; (0.6.0) the VSR album (A002) holds listening music only
-        self.assertTrue(all(t["group"] == ("album" if t["set"].startswith("A") else "gameplay") and t["role"]
-                            for t in shared.values()))
+        # (0.12.0) a podcast series (P###) holds episodes only
+        kinds = {"A": "album", "P": "podcast"}
+        self.assertTrue(all(t["group"] == kinds.get(t["set"][0], "gameplay") and t["role"] for t in shared.values()))
+        self.assertTrue(all((t["role"] == "episode") == (t["group"] == "podcast") for t in shared.values()))
         self.assertTrue(all(t["no"] >= 1 and t["title"] and t["artist"] for t in shared.values()))
 
 

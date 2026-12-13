@@ -9,20 +9,22 @@ const catalog = JSON.parse(readFileSync(new URL("../catalog.json", import.meta.u
 const pack = JSON.parse(readFileSync(new URL("../battle-pack.json", import.meta.url), "utf8"));
 const sets = Object.fromEntries(catalog.sets.map(s => [s.id, s]));
 
-// (0.10.0) 07 and 08 arrived since: 01-08 released, 09-11 Upcoming
-test("Resonance: 01-08 and the bonus are released, 09-11 Upcoming, bonus is 12 and not counted in the size", () => {
+// (0.10.0) 07 and 08 arrived since. (0.12.0, J's Complete Album handoff) 09 The Space Between, 10 Common Ground and
+// 11 Resonance too: the album is complete, nothing is Upcoming
+test("Resonance: 01-11 and the bonus are released, nothing Upcoming, bonus is 12 and not counted in the size", () => {
   const a = sets.A001;
   assert.equal(a.size, 11);
-  assert.deepEqual(a.tracks.map(t => t.no), [1, 2, 3, 4, 5, 6, 7, 8, 12]);
+  assert.deepEqual(a.tracks.map(t => t.no), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(a.tracks.slice(8, 11).map(t => t.title), ["The Space Between", "Common Ground", "Resonance"]);
   assert.equal(a.tracks.find(t => t.no === 12).title, "XP FARMING (Limit Break)");
   assert.equal(a.tracks.find(t => t.no === 12).bonus, true);
   assert.equal(a.tracks.filter(t => t.bonus).length, 1);
   const library = { tracks: Object.fromEntries(a.tracks.map(t => [t.id, { set: "A001", no: t.no, bonus: t.bonus,
     group: "album", role: "listening" }])) };
   const view = albumView({ ...a, id: "A001" }, library);
-  assert.equal(view.progress, "8 of 11 main tracks available + 1 bonus track");
-  assert.deepEqual(view.upcoming.map(p => p.no), [9, 10, 11]);
-  assert.equal(library.tracks[view.playable.at(-1)].no, 12, "Play available tracks: 01-08, then the bonus");
+  assert.equal(view.progress, "11 of 11 main tracks available + 1 bonus track");
+  assert.deepEqual(view.upcoming.map(p => p.no), []);
+  assert.equal(library.tracks[view.playable.at(-1)].no, 12, "Play available tracks: 01-11, then the bonus");
   assert.deepEqual(view.bonus.length, 1);
 });
 

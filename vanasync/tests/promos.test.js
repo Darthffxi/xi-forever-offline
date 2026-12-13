@@ -128,7 +128,13 @@ test("the catalog: four promos, labelled Commercial, credited, in their own set,
   const set = catalog.sets.find(s => s.id === "G006");
   assert.equal(set.name, "VanaSync Radio — Station Promos");
   assert.equal(set.group, "gameplay");
-  assert.equal(set.tracks.length, 4);
+  // (0.12.0, J's Radio Commercials Vol. 2 handoff) eight: 5-8 joined the same rotation, each once
+  assert.equal(set.tracks.length, 8);
+  assert.deepEqual(set.tracks.map(t => t.no), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(new Set(set.tracks.map(t => t.id)).size, 8);
+  assert.deepEqual(set.tracks.slice(4).map(t => t.title), ["VanaSync Radio — A Skill Issue (Commercial)",
+    "VanaSync Radio — Identity Crisis (Commercial)", "VanaSync Radio — The Bastokan Economy (Commercial)",
+    "VanaSync Radio — Offline, Together. (Commercial)"]);
   const hashes = new Set(pack.extras.map(e => e.sha256.slice(0, 32)));
   for (const track of set.tracks) {
     assert.match(track.title, /^VanaSync Radio — .+ \(Commercial\)$/);
@@ -136,7 +142,6 @@ test("the catalog: four promos, labelled Commercial, credited, in their own set,
     assert.equal(track.role, "commercial");
     assert.ok(hashes.has(track.id), track.title + " has its file in the pack");
   }
-  assert.equal(new Set(set.tracks.map(t => t.id)).size, 4);
   // a library as the host gives it: the promos are gameplay tracks with role commercial
   const library = { tracks: Object.fromEntries(set.tracks.map(t => [t.id, { set: "G006", group: "gameplay",
     role: "commercial", title: t.title }])) };

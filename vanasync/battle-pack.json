@@ -50,6 +50,38 @@
    "sha256": "b91dacdbc75a9f1bad2a27d13496cd3f4cb361f1fb47b9c4ef095c2fbe6bdd5f"
   },
   {
+   "file": "VSR 03 - No Gil, No Problem.mp3",
+   "sha256": "d10454e0e2f66709be062f0f9c1d3b2939174da7214af8e303d84c9089e39882"
+  },
+  {
+   "file": "VSR 04 - Moogle Frequency.mp3",
+   "sha256": "fb45d47172ab876e610aa839d0f628ed1f4c6fe91982e2d2a268bdfbcf88517d"
+  },
+  {
+   "file": "VSR 05 - Aggro Magnet.mp3",
+   "sha256": "349459b1f54437b3e0f546a90719754b21409d5ff3c4fefc552e6876a7cf3ee9"
+  },
+  {
+   "file": "VSR 06 - Home Point Hijack.mp3",
+   "sha256": "4c93cd96b4d0baa71999a507eabd922389e01f07f739a014d0070a3641eeae9a"
+  },
+  {
+   "file": "VSR 07 - Too Cool to Warp.mp3",
+   "sha256": "001cc7d9978f887fb7dee0e661c7ad97f0108c218c280ec85cb3f78090b15e94"
+  },
+  {
+   "file": "VSR 08 - Linkshell After Dark.mp3",
+   "sha256": "6756633a8ac9a8fda508c239bc138051e2cdf4cdb5c2188385a769f26e489264"
+  },
+  {
+   "file": "VSR 09 - Ballista Bounce.mp3",
+   "sha256": "a8130989cb4589d05919881431e6e69f974a52cd84ad4f89c25aaba1c5b84aed"
+  },
+  {
+   "file": "VSR 10 - Don't Touch That Dial.mp3",
+   "sha256": "b2928dd2e0b17496035607263da8b19456f04ee2cad656593a0876acc4a9251a"
+  },
+  {
    "file": "VSR Promo 1 - Youre Tuned In.mp3",
    "sha256": "7018a3e69443833d7d4d323be14dc34434413361629ba87e4b9b7ff9ff5e6c43"
   },
@@ -64,6 +96,22 @@
   {
    "file": "VSR Promo 4 - NOX Has the Next Track.mp3",
    "sha256": "405b2d54e8bb280296731017390aadb707e7b778c38a0955a38b7d98de762bf1"
+  },
+  {
+   "file": "VSR Promo 5 - A Skill Issue.mp3",
+   "sha256": "731832b1ce4618b2292e8dbe06b823c608d45f21640fc151028cd26149d34035"
+  },
+  {
+   "file": "VSR Promo 6 - Identity Crisis.mp3",
+   "sha256": "6cd14eab6913abdef7fdf212859a48627dddd09626d3c25c5c53e6be189db1cc"
+  },
+  {
+   "file": "VSR Promo 7 - The Bastokan Economy.mp3",
+   "sha256": "4b5cc36b4db93039b791180db39c84bf36a7baae145fc6d7946f54e4e56ec671"
+  },
+  {
+   "file": "VSR Promo 8 - Offline, Together.mp3",
+   "sha256": "13039e243a8c1b334edc083bfe2859ba1ba812cfc04cf7619b23a1c6ea5eefac"
   },
   {
    "file": "DISSONANCE 01 - Faded Memories.mp3",
@@ -114,8 +162,24 @@
    "sha256": "e0d96a3544715624f957c245a4affa47dd3266fd27461bbc55b0b1a3cde062c0"
   },
   {
+   "file": "Resonance 09 - The Space Between.mp3",
+   "sha256": "6b8bd45b4a179140f20acfd831befc31456733238ca0228e54232311b08d7d5b"
+  },
+  {
+   "file": "Resonance 10 - Common Ground.mp3",
+   "sha256": "ca1d11bb977d26c7451608f5378ffc0f0f218abcfd24474da6349ce3617be09c"
+  },
+  {
+   "file": "Resonance 11 - Resonance.mp3",
+   "sha256": "3e5a50fbcdc43bf56f3f156e77cbc80493b394efc07c0483d733f4392347abf3"
+  },
+  {
    "file": "Resonance Bonus - XP FARMING (Limit Break).mp3",
    "sha256": "95633ad87e248fb2128eb0aea21cd6bb346d1d56c13fd0c0ea21531211ded628"
+  },
+  {
+   "file": "Out of Sync - EP 01 - Different Minds, Shared Melodies.mp3",
+   "sha256": "e76ddb1ca5853b7706ed640cdac7eb7d5697955d132f3a6e78b78786ff728137"
   }
  ]
 }

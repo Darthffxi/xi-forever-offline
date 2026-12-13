@@ -207,8 +207,14 @@ export class Mixer {
           const position = target.match && target.match === prior?.target.match
             ? prior.audio.currentTime : target.position;
           if (position > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
-            audio.currentTime = target.loop ? position % audio.duration
-              : Math.min(position, Math.max(0, audio.duration - 0.05));
+            // (0.12.0) a place that cannot be set (a file that will not seek) never stops the track: it starts
+            // from the beginning and the player is told, so it can forget that place
+            try {
+              audio.currentTime = target.loop ? position % audio.duration
+                : Math.min(position, Math.max(0, audio.duration - 0.05));
+            } catch (error) {
+              this.events.seekFailed?.(target, error);
+            }
           }
           let timer;
           let stopPending;

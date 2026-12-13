@@ -78,9 +78,10 @@ def load_shared():
         return {}, []
     tracks, sets = {}, []
     for entry in raw.get("sets") or []:
-        if not isinstance(entry, dict) or not re.fullmatch(r"[GA]\d{3}", str(entry.get("id", ""))):
+        if not isinstance(entry, dict) or not re.fullmatch(r"[GAP]\d{3}", str(entry.get("id", ""))):
             continue
-        group = "album" if entry.get("group") == "album" else "gameplay"
+        # (0.12.0, J's Podcasts handoff) "podcast": a series of episodes (set ids P###), in order, never in Radio
+        group = entry.get("group") if entry.get("group") in ("album", "podcast") else "gameplay"
         sets.append({"id": entry["id"], "group": group, "name": clean_text(entry.get("name")) or entry["id"],
                      "section": clean_text(entry.get("section")), "artist": clean_text(entry.get("artist"))})
         if group == "album":
@@ -99,12 +100,17 @@ def load_shared():
             tracks[track["id"]] = {"set": entry["id"], "group": group, "no": no if isinstance(no, int) else 0,
                                    "title": clean_text(track.get("title")), "artist": clean_text(track.get("artist")),
                                    # (2026-11-29) a gameplay set may name its soundtrack ("Melodies of Forever")
-                                   "album": sets[-1]["name"] if group == "album" else clean_text(entry.get("album")),
-                                   "role": clean_text(track.get("role")) or ("listening" if group == "album" else "")}
+                                   "album": sets[-1]["name"] if group in ("album", "podcast") else clean_text(entry.get("album")),
+                                   "role": clean_text(track.get("role")) or ("listening" if group == "album" else "episode"
+                                                                              if group == "podcast" else "")}
             # (0.9.0) a bonus track (sorted after the main tracks, never counted in the album's size); a battle theme's
             # mode, song and variant (0 = that mode's default, N = Alternative NN) for the assignment menus
             if track.get("bonus") is True:
                 tracks[track["id"]]["bonus"] = True
+            # (0.12.0, J's Complete Album handoff) older or alternate titles the library's search also finds
+            aliases = [clean_text(a) for a in track.get("aliases") or [] if clean_text(a)][:8]
+            if aliases:
+                tracks[track["id"]]["aliases"] = aliases
             if clean_text(track.get("mode")):
                 variant = track.get("variant")
                 tracks[track["id"]].update({"mode": clean_text(track.get("mode")), "song": clean_text(track.get("song")),

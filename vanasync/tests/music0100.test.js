@@ -21,7 +21,8 @@ const fight = members => {
 test("Resonance 07 and 08: in order, titled, not duplicated, 08 is the quality update", () => {
   const a = sets.A001;
   const titles = a.tracks.filter(t => !t.bonus).map(t => [t.no, t.title]);
-  assert.deepEqual(titles.slice(6), [[7, "No Wrong Notes"], [8, "Somewhere to Belong"]]);
+  // (0.12.0) 09-11 arrived with J's Complete Album handoff: 07 and 08 keep their places
+  assert.deepEqual(titles.slice(6, 8), [[7, "No Wrong Notes"], [8, "Somewhere to Belong"]]);
   assert.equal(new Set(a.tracks.map(t => t.id)).size, a.tracks.length, "no track twice");
   assert.equal(new Set(a.tracks.map(t => t.no)).size, a.tracks.length, "no number twice");
   assert.ok(!a.planned.some(p => p.no === 7 || p.no === 8), "07 and 08 are no longer Upcoming");

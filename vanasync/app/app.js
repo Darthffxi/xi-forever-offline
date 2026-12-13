@@ -3,7 +3,7 @@ import { SLOTS, KEYS, LISTEN, MOG_HOUSES, settings, CombatState, select, nextAlb
   playbackReason, isRemoved, activeQueue, hudSettings, SKINS, SKIN_NAMES, hudSkin, MODE_COLOURS, VSR_COLOURS,
   PROFILE_NAMES, profileTrack, Promos, promoPool, promoText, isCommercial, offerNewAlbums, albumView,
   remapReplaced, battleLabel, BATTLE_MODES, battleTheme, altBattleGaps,
-  releaseNoticeText } from "/core.js";
+  releaseNoticeText, albumLine, isEpisode, podcastSets, podcastQueue, podcastAdvance } from "/core.js";
 import { Mixer } from "/audio.js";
 import { Leveller } from "/loudness.js";
 import { Shell } from "/shell.js";
@@ -23,12 +23,14 @@ const volumeIds = { battle: "battle", exploration: "exploration-volume",
   album: "album", ambience: "ambience" };
 const phaseNames = { combat: "Combat", grace: "Post-combat", exploration: "Exploration" };
 const listenNames = { game: "Game Sync", playlist: "Playlist", radio: "Radio", fishing: "Fishing", venture: "Venture",
-  mount: "Mount" };
+  mount: "Mount", podcast: "Podcasts" };
 // (2026-11-27) short explanations: on hover, keyboard focus and tap (the "?" buttons)
 const HELP = {
   listen: "Game Sync lets the game choose the music. Playlist, Radio, Fishing, Venture and Mount play what you choose until you pick Return to Game Sync.",
   game: "Changes music to match supported activities in your game: battles, fishing, riding a mount, the Ventures window and Mog Houses.",
   mount: "Choose what plays while you ride a chocobo or another mount. The game's own mount music is a choice too. Your choice is kept on this PC.",
+  battleResume: "Off (the usual): every fight starts its battle theme from the beginning. On: each battle theme continues from where it last stopped, so short fights move through the song. Each theme keeps its own place (Solo, Party, Alliance, the Alt set, your own picks) until you close the player.",
+  podcast: "Podcast episodes play in order and stop after the last one. Nothing from the game takes over while Podcasts is chosen (fights, mounts, fishing and zoning leave it playing), and station promos never play here. Choose Game Sync again for music that follows the game.",
   reason: "Why this music is playing now. Select it to open the setting that chose it.",
   fishing: "Play Just One More Cast while fishing. Choose Fishing above if automatic detection is unavailable.",
   venture: "Play Beyond the Next Hill while the Ventures window is open. Automatic switching requires a supported game connection.",
@@ -88,6 +90,9 @@ let lastNowPlaying = null;
 let undo = null;             // a deleted playlist, for a few seconds
 let librarySearch = "";     // (0.5.0) what the Music library search box holds
 const radio = new Radio();
+// (0.12.0, J's Resume Battle Music handoff) where each battle theme last stopped: track id -> seconds. The id is the
+// file's own hash, so a replaced file never takes over an old place. This session only: a restart begins fresh.
+const battleMemo = new Map();
 let zoneMemo = null;        // (0.6.0) where a zone / activity track was when something (a fight) took over
 const hybridSeed = Math.floor(Math.random() * 1e9);   // (0.6.0) Hybrid's choices: new each session, fixed per visit
 const leveller = new Leveller(() => applyTrim());
@@ -283,6 +288,11 @@ const music = new Mixer({
     } else if (target.channel === "album") {
       nextAlbum(prefs, 1, true, queue());
       apply(false, queue().length === 1);
+    } else if (target.channel === "podcast") {
+      // (0.12.0) the next episode in order; after the last one Podcasts stops (never a loop, never a promo)
+      const more = podcastAdvance(prefs.podcast, episodes().length);
+      log(more ? "Next episode" : "The last episode ended: Podcasts stopped");
+      apply(false);
     } else if (target.channel === "radio") {
       radio.next(radioPool(prefs, library));
       radioState.position = 0;
@@ -300,6 +310,12 @@ const music = new Mixer({
     }
   },
   error: errors,
+  // (0.12.0) a saved place the file would not take: the track plays from its start and the place is forgotten
+  seekFailed(target, error) {
+    battleMemo.delete(target.id);
+    log("Could not continue from the saved place; playing from the start", { id: target.id, channel: target.channel,
+      error: String(error?.message || error) });
+  },
   failed(target) {
     if (target.key.startsWith("promo/")) {
       // (2026-12-02) a promo that will not play is left out of the rotation; the music goes on, no retry
@@ -309,6 +325,11 @@ const music = new Mixer({
       return reconcile();
     }
     failed.add(target.key + ":" + target.id);
+    if (target.channel === "podcast") {
+      // (0.12.0) an episode that will not play: Podcasts pauses and says so (no retry loop)
+      prefs.podcast.paused = true;
+      notice("That episode could not be played.");
+    }
     if (target.channel === "radio") {
       // an unplayable Radio track is skipped; after a whole round of failures Radio stops with a message
       const pool = radioPool(prefs, library);
@@ -329,6 +350,23 @@ function queue() {
   return activeQueue(queueOf(prefs, library), library);
 }
 
+// (0.12.0, J's Podcasts handoff) the series Podcasts plays (the one chosen, else the first on this PC), its episodes
+// that are on this PC, and Podcasts' own place and pause
+function podcastSet() {
+  const sets = podcastSets(library);
+  return sets.find(set => set.id === prefs.podcast.set) ?? sets[0] ?? null;
+}
+
+function episodes(set = podcastSet()) {
+  return set ? podcastQueue(library, set.id).filter(id => catalog[id]) : [];
+}
+
+function podcastContext() {
+  const list = episodes();
+  return { queue: list, cursor: Math.min(prefs.podcast.cursor, Math.max(0, list.length - 1)),
+    position: prefs.podcast.position, paused: prefs.podcast.paused };
+}
+
 function radioContext() {
   return { id: radio.current(), index: radio.index, position: radioState.position, paused: radioState.paused,
     promo: prefs.promos ? radioState.promo : null };
@@ -336,10 +374,14 @@ function radioContext() {
 
 function plan(now = performance.now()) {
   const chosen = select(prefs, game, now, emergency, { queue: queue(), radio: radioContext(), defaults, library,
-    seed: hybridSeed });
+    seed: hybridSeed, podcast: podcastContext() });
   if (zoneMemo && (!prefs.resume || zoneMemo.visit !== game.visit || zoneMemo.profile !== prefs.profile)) zoneMemo = null;
   if (zoneMemo) for (const target of chosen.stack)
     if (target.key === zoneMemo.key && target.id === zoneMemo.id) target.position = zoneMemo.position;
+  // (0.12.0) "Resume battle music": the theme the usual rules chose starts where it last stopped (no place: the start)
+  if (prefs.battleResume) for (const target of chosen.stack)
+    if (target.channel === "battle" && target.ownership === "custom" && battleMemo.has(target.id))
+      target.position = battleMemo.get(target.id);
   return chosen;
 }
 
@@ -380,8 +422,18 @@ function rememberZone() {
     profile: prefs.profile, position };
 }
 
+// (0.12.0) the battle theme's place, taken while it is the track that plays: at every change of plan and when the
+// wait after a fight runs out, which is the moment its fade-out begins. The next fight starts it there, so nothing
+// is skipped (the second or so that was fading out is heard again).
+function rememberBattle() {
+  if (!prefs.battleResume || !selected || selected.channel !== "battle" || selected.ownership !== "custom") return;
+  const position = music.position(selected.key);
+  if (Number.isFinite(position) && position > 0) battleMemo.set(selected.id, position);
+}
+
 function checkpoint() {
   rememberZone();
+  rememberBattle();
   if (prefs.listen === "playlist" && !prefs.paused && selected?.channel === "album"
       && selected.key === "album/" + prefs.cursor && selected.id === queue()[prefs.cursor]) {
     const position = music.position(selected.key);
@@ -392,15 +444,22 @@ function checkpoint() {
     const position = music.position(selected.key);
     if (Number.isFinite(position)) radioState.position = Math.round(position * 1000) / 1000;
   }
+  // (0.12.0) Podcasts keeps its place too (a pause, a cutscene, another mode and back)
+  if (prefs.listen === "podcast" && !prefs.podcast.paused && selected?.channel === "podcast"
+      && selected.id === episodes()[prefs.podcast.cursor]) {
+    const position = music.position(selected.key);
+    if (Number.isFinite(position)) prefs.podcast.position = Math.round(position * 1000) / 1000;
+  }
 }
 
 function volumes() {
   const v = prefs.volume;
-  return { ...v, activity: v.exploration, zone: v.exploration, radio: v.album };
+  return { ...v, activity: v.exploration, zone: v.exploration, radio: v.album, podcast: v.album };
 }
 
 function reconcile(retry = false) {
   clearTimeout(graceTimer);
+  rememberBattle();       // (0.12.0) the wait after a fight ends here without a checkpoint
   const now = performance.now();
   let chosen = plan(now);
   // (2026-12-02) a promo is never kept for later: when anything else comes first (a fight, a cutscene, Radio paused or
@@ -461,7 +520,8 @@ function playingCredit() {
 }
 
 function isPaused() {
-  return (prefs.listen === "playlist" && prefs.paused) || (prefs.listen === "radio" && radioState.paused);
+  return (prefs.listen === "playlist" && prefs.paused) || (prefs.listen === "radio" && radioState.paused)
+    || (prefs.listen === "podcast" && prefs.podcast.paused);
 }
 
 function renderStatus() {
@@ -472,7 +532,7 @@ function renderStatus() {
   $("arrangement").textContent = phase === "exploration" ? "" : kind[0].toUpperCase() + kind.slice(1);
   const playing = playingCredit();
   // paused: the track Playlist / Radio stopped on (only that list's own track, never one from somewhere else)
-  const own = { playlist: "album", radio: "radio" }[prefs.listen];
+  const own = { playlist: "album", radio: "radio", podcast: "podcast" }[prefs.listen];
   const paused = !playing && isPaused() && lastPlayed?.channel === own && catalog[lastPlayed.id]
     ? credit(lastPlayed.id, library, catalog) : null;
   const title = !enabled ? "Music not started" : playing ? playing.title : paused ? paused.title
@@ -491,13 +551,16 @@ function renderStatus() {
   else if (playing) {
     const where = { battle: "Battle music", activity: prefs.listen === "game" ? "Game Sync · " + (selected.key.endsWith("fishing")
       ? "Fishing" : selected.key.endsWith("mount") ? "Mount" : "Ventures") : listenNames[prefs.listen], zone: "Game Sync · Mog House", album: "Playlist",
-      radio: "Radio", exploration: "", ambience: "" }[selected.channel] ?? "";
+      radio: "Radio", podcast: "Podcasts", exploration: "", ambience: "" }[selected.channel] ?? "";
     status = where || "Playing";
   } else if (desired?.ownership === "custom" && desired.id && !catalog[desired.id])
     status = "That track is missing. Pick another in Music library, or the game’s own music plays.";
   else if (desired?.key === "album/empty") status = "This playlist is empty: add a track below.";
   else if (desired?.key === "radio/empty" || (prefs.listen === "radio" && !radioPool(prefs, library).length))
     status = "Choose at least one album for Radio below.";
+  else if (desired?.key === "podcast/empty" || (prefs.listen === "podcast" && !episodes().length))
+    status = "No podcast episodes are on this PC yet.";
+  else if (prefs.listen === "podcast" && prefs.podcast.paused) status = "Podcasts is paused: press Play.";
   else if (prefs.listen === "radio" && radioState.paused) status = "Radio is paused: press Play.";
   else if (prefs.listen === "playlist" && prefs.paused) status = "Paused: press Resume.";
   else status = live ? "The game’s own music is playing." : "No VanaSync music right now.";
@@ -505,14 +568,19 @@ function renderStatus() {
   // (2026-11-29) why this music plays: from what really plays (or the paused list), never from a track name
   const mogHouse = MOG_HOUSES.find(house => house.zone === game.game.zone);
   const reasonText = playbackReason({ listen: prefs.listen, key: playing ? selected.key : "",
-    channel: playing ? selected.channel : "", live, paused: !!paused, listName: activePlaylist()?.name
+    channel: playing ? selected.channel : "", live, paused: !!paused,
+    listName: prefs.listen === "podcast" ? podcastSet()?.name ?? "" : activePlaylist()?.name
       || library.sets.find(set => "set:" + set.id === prefs.active)?.name || "", zoneName: mogHouse?.name ?? "",
     enabled, emergency, profile: prefs.profile });
   if ($("reason-text").textContent !== reasonText) $("reason-text").textContent = reasonText;
   $("reason").hidden = !reasonText;
+  // (0.12.0) an album song's quiet second line: the album and "07 / 10"
+  const albumText = playing ? albumLine(selected.id, library) : "";
+  if ($("now-album").textContent !== albumText) $("now-album").textContent = albumText;
+  $("now-album").hidden = !albumText;
   $("reason").dataset.go = playing && selected.key.startsWith("activity/mount") ? "mount"
     : playing && selected.channel === "album" ? "playlist" : playing && selected.channel === "radio" ? "radio"
-    : playing && selected.channel === "battle" ? "game" : "";
+    : playing && selected.channel === "podcast" ? "podcast" : playing && selected.channel === "battle" ? "game" : "";
   $("enable").hidden = enabled && !emergency;
   $("enable").textContent = emergency ? "Return to my music" : "Start music";
   $("back-to-game").hidden = prefs.listen === "game";
@@ -526,6 +594,9 @@ function renderStatus() {
   $("position").textContent = clock(prefs.position);
   const now = radio.current();
   $("radio-now").textContent = now && catalog[now] ? credit(now, library, catalog).title : "";
+  const list = episodes();
+  $("podcast-now").textContent = !list.length ? "" : "Episode " + (Math.min(prefs.podcast.cursor, list.length - 1) + 1)
+    + " of " + list.length;
 }
 
 function renderConnection() {
@@ -704,7 +775,7 @@ function titleOf(id) {
 
 function trackOptions() {
   // (2026-12-02) station promos belong to Radio's promo breaks only: never in an assignment menu
-  return Object.keys(catalog).filter(id => !isCommercial(library.tracks[id])).sort((a, b) => titleOf(a).localeCompare(titleOf(b)))
+  return Object.keys(catalog).filter(id => !isCommercial(library.tracks[id]) && !isEpisode(library.tracks[id])).sort((a, b) => titleOf(a).localeCompare(titleOf(b)))
     .map(id => option(titleOf(id) + (library.tracks[id]?.artist ? " — " + library.tracks[id].artist : ""), id));
 }
 
@@ -713,7 +784,7 @@ function trackOptions() {
 // chosen shows as the menu's selection; "Default" always names VanaSync's designated theme, never the choice.
 const BATTLE_SLOTS = ["solo", "party", "alliance"];
 function battleOptions() {
-  const ids = Object.keys(catalog).filter(id => !isCommercial(library.tracks[id]));
+  const ids = Object.keys(catalog).filter(id => !isCommercial(library.tracks[id]) && !isEpisode(library.tracks[id]));
   const themes = ids.filter(id => battleLabel(library.tracks[id])).sort((a, b) => {
     const x = library.tracks[a], y = library.tracks[b];
     return BATTLE_MODES.indexOf(x.mode) - BATTLE_MODES.indexOf(y.mode) || (x.variant || 0) - (y.variant || 0)
@@ -946,6 +1017,52 @@ function renderRadio() {
     : clips ? promoText(prefs) : "Station promos are on, but none are on this PC yet.";
 }
 
+// (0.12.0, J's Podcasts handoff) the Podcasts section: each series opens to its episodes in episode order; choosing
+// one plays it. Which series is folded is kept while the player is open.
+const podcastFolded = new Set();
+function renderPodcast() {
+  const sets = podcastSets(library);
+  const current = podcastSet();
+  const list = episodes();
+  $("podcast-series").replaceChildren(...sets.map(set => {
+    const details = document.createElement("details");
+    details.open = !podcastFolded.has(set.id);
+    details.ontoggle = () => details.open ? podcastFolded.delete(set.id) : podcastFolded.add(set.id);
+    const summary = document.createElement("summary");
+    const ids = episodes(set);
+    summary.textContent = set.name + " (" + ids.length + (ids.length === 1 ? " episode)" : " episodes)");
+    const ol = document.createElement("ol");
+    ol.append(...ids.map((id, index) => {
+      const li = document.createElement("li");
+      li.value = library.tracks[id]?.no || index + 1;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "episode";
+      const info = credit(id, library, catalog);
+      button.textContent = info.title;
+      button.title = info.title + (info.artist ? " — " + info.artist : "");
+      if (set.id === current?.id && index === Math.min(prefs.podcast.cursor, list.length - 1))
+        button.setAttribute("aria-current", "true");
+      button.onclick = () => playEpisode(set.id, index);
+      li.append(button);
+      return li;
+    }));
+    details.append(summary, ol);
+    return details;
+  }));
+  $("podcast-empty").hidden = sets.some(set => episodes(set).length);
+  $("podcast-pause").textContent = prefs.podcast.paused || !list.length ? "Play" : "Pause";
+  $("podcast-pause").disabled = $("podcast-previous").disabled = !list.length;
+  $("podcast-next").disabled = !list.length || prefs.podcast.cursor >= list.length - 1;
+}
+
+function playEpisode(set, index) {
+  checkpoint();
+  prefs.podcast = { set, cursor: index, position: 0, paused: false };
+  if (!enabled && liveLaunch) enabled = true;
+  apply(false, true);
+}
+
 function syncRadio() {
   const pool = radioPool(prefs, library);
   radio.sync(pool);
@@ -1018,6 +1135,7 @@ function renderLibrary() {
       // (0.9.0, J's Resonance Album Release handoff) an artist album shows its own track numbers; the bonus says so
       if (track?.origin === "bundled" && track.group === "album" && track.no > 0) {
         li.value = track.no;
+        li.classList.add("numbered");      // (0.12.0) two-digit album numbers: 07, so 10 follows 09
         if (track.bonus) li.textContent = "Bonus · " + li.textContent;
       }
       if (track?.mode && battleLabel(track)) li.textContent = battleLabel(track);
@@ -1042,7 +1160,8 @@ function renderLibrary() {
           li.append(" (no longer in the launcher)");
         }
       }
-      li.dataset.search = li.textContent;
+      // (0.12.0) an older title of the same recording is found too ("Straight Outta Jeuno")
+      li.dataset.search = li.textContent + (track?.aliases?.length ? " " + track.aliases.join(" ") : "");
       return li;
     }));
     parts.push(ol);
@@ -1411,7 +1530,7 @@ function renderSettings() {
   $("collapse").textContent = prefs.collapsed ? "+" : "−";
   $("collapse").setAttribute("aria-label", prefs.collapsed ? "Expand player" : "Collapse player");
   $("collapse").setAttribute("aria-expanded", String(!prefs.collapsed));
-  for (const name of ["game", "playlist", "radio"]) $("panel-" + name).hidden = prefs.listen !== name;
+  for (const name of ["game", "playlist", "radio", "podcast"]) $("panel-" + name).hidden = prefs.listen !== name;
   $("panel-activity").hidden = !["fishing", "venture", "mount"].includes(prefs.listen);
   renderMountPick();
   if (["fishing", "venture", "mount"].includes(prefs.listen)) {
@@ -1425,6 +1544,7 @@ function renderSettings() {
   $("pause").textContent = prefs.paused ? "Resume" : "Pause";
   for (const id of ["previous", "pause", "next"]) $(id).disabled = !queue().length;
   renderRadio();
+  renderPodcast();
   renderSaved();
   // (0.4.0) look, window and the in-game icon
   document.documentElement.dataset.theme = prefs.theme;
@@ -1448,6 +1568,7 @@ function renderSettings() {
   $("profile").value = prefs.profile;
   $("level").checked = prefs.level;
   $("resume").checked = prefs.resume;
+  $("battle-resume").checked = prefs.battleResume;
   $("vsr-labels").checked = prefs.vsrLabels;
   $("vsr-splash").checked = prefs.vsrSplash;
   $("hud-skin").value = prefs.hud.skin;
@@ -1583,6 +1704,7 @@ function setListen(value) {
     promos.reset();      // (2026-12-02) a new Radio session: never a promo right away
   }
   if (value === "playlist" && queue().length) prefs.paused = false;
+  if (value === "podcast" && episodes().length) prefs.podcast.paused = false;   // (0.12.0) like Playlist and Radio
   if (value === "game") game.forgetFishing();   // fresh: only what the game says from now on
   if (!enabled && liveLaunch) enabled = true;
   apply(false);
@@ -1789,7 +1911,7 @@ function hudPlay() {
 async function reportHud() {
   if (lease.mine !== true) return;            // (0.7.0) only the window that plays speaks for the in-game icon
   const playing = playingCredit();
-  const own = { playlist: "album", radio: "radio" }[prefs.listen];
+  const own = { playlist: "album", radio: "radio", podcast: "podcast" }[prefs.listen];
   const paused = !playing && isPaused() && lastPlayed?.channel === own && catalog[lastPlayed.id]
     ? credit(lastPlayed.id, library, catalog) : null;
   const shown = playing || paused;
@@ -1826,7 +1948,7 @@ function hudCommand(name) {
   if (name.startsWith("listen:")) return setListen(name.slice(7));
   if (name.startsWith("vol:")) {
     const level = Math.max(0, Math.min(100, Number(name.slice(4)))) / 100;
-    const channel = prefs.listen === "playlist" || prefs.listen === "radio" ? "album"
+    const channel = ["playlist", "radio", "podcast"].includes(prefs.listen) ? "album"
       : selected?.channel === "battle" ? "battle" : "exploration";
     prefs.volume[channel] = level;
     return apply();
@@ -1842,6 +1964,10 @@ function hudCommand(name) {
   } else if (prefs.listen === "radio") {
     if (name === "playpause") $("radio-pause").click();
     else if (name === "next") $("radio-next").click();
+  } else if (prefs.listen === "podcast") {
+    if (name === "playpause") $("podcast-pause").click();
+    else if (name === "next") $("podcast-next").click();
+    else if (name === "prev") $("podcast-previous").click();
   }
   // Game Sync and the activity music follow the game: Play/Pause and Next are not offered there
 }
@@ -1879,9 +2005,22 @@ function renderLook(phase, playing) {
 }
 function renderProgress() {
   const bar = $("progress");
-  const shown = selected && (selected.channel === "album" || selected.channel === "radio")
+  const shown = selected && ["album", "radio", "podcast"].includes(selected.channel)
     && music.duration(selected.key);
   bar.hidden = !shown;
+  // (0.12.0) an episode can be moved through: click the line, or focus it and use the arrow keys
+  const seek = !!shown && selected.channel === "podcast";
+  bar.classList.toggle("seek", seek);
+  if (seek) {
+    bar.tabIndex = 0;
+    bar.setAttribute("role", "slider");
+    bar.setAttribute("aria-label", "Place in the episode");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", String(Math.round(music.duration(selected.key))));
+    bar.setAttribute("aria-valuenow", String(Math.round(music.position(selected.key) ?? 0)));
+    bar.setAttribute("aria-valuetext", clock(music.position(selected.key) ?? 0) + " of " + clock(music.duration(selected.key)));
+  } else for (const name of ["tabindex", "role", "aria-label", "aria-valuemin", "aria-valuemax", "aria-valuenow",
+    "aria-valuetext"]) bar.removeAttribute(name);
   if (shown) $("progress-bar").style.width = Math.min(100, 100 * (music.position(selected.key) ?? 0)
     / music.duration(selected.key)).toFixed(2) + "%";
 }
@@ -1929,6 +2068,13 @@ $("level").onchange = () => {
   prefs.level = $("level").checked;
   apply();
   applyTrim();
+};
+$("battle-resume").onchange = () => {
+  prefs.battleResume = $("battle-resume").checked;
+  // switched off: the places are let go, so switching it on again starts every theme fresh
+  if (!prefs.battleResume) battleMemo.clear();
+  log("Resume battle music", { on: prefs.battleResume });
+  apply();
 };
 $("resume").onchange = () => {
   prefs.resume = $("resume").checked;
@@ -2150,6 +2296,51 @@ for (const [id, step] of [["previous", -1], ["next", 1]]) {
     apply(false, queue().length === 1);
   };
 }
+// ---------- (0.12.0, J's Podcasts handoff) Podcasts: Play / Pause, Previous, Next, and moving through an episode ----------
+$("podcast-pause").onclick = () => {
+  checkpoint();
+  if (!episodes().length) return notice("No podcast episodes are on this PC yet.");
+  prefs.podcast.paused = !prefs.podcast.paused;
+  apply(false);
+};
+for (const [id, step] of [["podcast-previous", -1], ["podcast-next", 1]]) {
+  $(id).onclick = () => {
+    const count = episodes().length;
+    if (!count) return;
+    const next = Math.min(prefs.podcast.cursor, count - 1) + step;
+    if (next >= count) return;                 // Next on the last episode: nothing (it never wraps around)
+    // Previous on the first episode starts it again
+    prefs.podcast = { ...prefs.podcast, cursor: Math.max(0, next), position: 0, paused: false };
+    apply(false, true);
+  };
+}
+function seekEpisode(seconds) {
+  if (selected?.channel !== "podcast" || !music.live) return;
+  const length = music.duration(selected.key);
+  if (!length) return;
+  try {
+    music.live.audio.currentTime = Math.max(0, Math.min(length - 0.25, seconds));
+  } catch (error) {
+    return log("Could not move through the episode", { error: String(error?.message || error) });
+  }
+  checkpoint();
+  save();
+  renderProgress();
+}
+$("progress").onclick = event => {
+  if (selected?.channel !== "podcast") return;
+  const box = $("progress").getBoundingClientRect();
+  const length = music.duration(selected.key);
+  if (length && box.width) seekEpisode(length * Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)));
+};
+$("progress").onkeydown = event => {
+  if (selected?.channel !== "podcast") return;
+  const step = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10, PageUp: 60, PageDown: -60 }[event.key];
+  if (!step && event.key !== "Home") return;
+  event.preventDefault();
+  seekEpisode(event.key === "Home" ? 0 : (music.position(selected.key) ?? 0) + step);
+};
+
 $("radio-pause").onclick = () => {
   checkpoint();
   syncRadio();
