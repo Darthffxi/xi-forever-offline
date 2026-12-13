@@ -16,7 +16,7 @@ Rules that keep it safe:
   * Table and column names always come from this file and the local database, never from the passport.
   * While a character is away its home copy sits on a locked account, so it cannot be played in two places.
   * A return is only accepted for the visit it belongs to (the nonce made at departure), and only once.
-  * Linkshell items and bot settings belong to a world: they stay home and never travel.
+  * Linkshell items, bot settings and Pankration's ladder places belong to a world: they stay home and never travel.
   * Squad mates travel with their character (levels, jobs, outfits, the shared gear collection and their settings).
     Each world numbers mates its own way, so they are matched by their slot (1-7) and the settings that carry a
     mate's number (SQUAD_AI_<n> and the like) are renumbered on the way in.
@@ -45,7 +45,13 @@ BOT_CHAR_BASE = 16000000             # ...and their characters from here up
 AWAY_LOGIN = "coopaway"              # the locked account that holds characters who are visiting another world
 LS_ITEMS = (513, 514, 515)           # linkshell, pearlsack, linkpearl: they point at a linkshell of one world
 LINK_SLOTS = (16, 17)                # char_equip slots of the two worn linkshells
-WORLD_VAR_PREFIXES = ("[Bots]", "[Bot]", "COOP_", "[YELL]")     # character variables that belong to one world
+# (2026-12-13, Hurami: co-op Pankration fights in the hub and friends' worlds) a world's Pit ladders, a match booked
+# there, the pay and titles its ladders owe you and your monster's defending snapshot ([PitMine]) belong to that world:
+# each world keeps its own, and a trip never brings them back over what home wrote meanwhile. Reflectors, jettons, Pit
+# wins and an unconfirmed result travel (server: modules/pankration, README part 6).
+PANKRATION_WORLD_VARS = ("[Pankration]Booked", "[Pankration]Challenge", "[Pankration]Ladder", "[Pankration]Owed",
+                         "[Pankration]Special", "[PitMine]")
+WORLD_VAR_PREFIXES = ("[Bots]", "[Bot]", "COOP_", "[YELL]") + PANKRATION_WORLD_VARS     # variables of one world
 # (2026-11-25, the user) On the hub a visitor plays at the rates of its home world. The visitor's own rates travel as
 # character variables "[HR]<key>" = rate x 1000 + 1 (0 = not sent), refreshed on every trip. Only the hub reads them
 # (server: src/map/utils/hardcoreutils.h rate, modules/custom/late/hardcore.lua H.HUB_KEYS, keep the lists in step);
