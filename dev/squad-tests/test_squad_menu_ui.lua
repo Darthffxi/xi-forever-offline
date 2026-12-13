@@ -1082,7 +1082,7 @@ do
     W.command('/menu squad'); feed(W, { away = { [2] = true, [5] = true, [6] = true }, cd = 0 }); W.frame()
     W.clicks['Call all##callall'] = true; W.frame(); W.frame()
     n = statusWords(W)
-    check(n['Calling...'] == 3 and n.Away == 0 and n.Out == 3, 'Call all: the three mates that were away say Calling..., the three that are out stay Out')
+    check(n['Calling...'] == 2 and n.Away == 1 and n.Out == 3, 'Call all: three are out, so the first two of the others say Calling... (1.75: a party holds five mates), the last stays Away')
     W.clicks['Dismiss all##dismiss'] = true; W.frame()
     feed(W, { away = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true }, cd = 0 }); W.frame(13); W.frame()
     check(statusWords(W).Away == 6, 'Dismiss all, and the list says nobody is out: six times Away')

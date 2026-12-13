@@ -24,7 +24,7 @@ VOCABULARY (format 1) must never be reordered or shortened: new words go to a ne
 
 local C = {}
 C.PREFIX = 'GS'
-C.VERSION = 6       -- the newest format this file writes and reads (it reads 1-5 too); 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
+C.VERSION = 7       -- the newest format this file writes and reads (it reads 1-6 too); 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
 C.MAX_CODE = 6000   -- characters of one code (32 of the longest rules are far below this)
 C.MAX_RULES = 32
 
@@ -47,6 +47,9 @@ C.KINDS_OLD = #C.KINDS -- (how many a format 1-5 code can name)
 for _, kind in ipairs({ 'ws', 'curefit', 'cleanse', 'erase', 'pact', 'pet', 'item', 'gaweak', 'enweak', 'shot' }) do
     C.KINDS[#C.KINDS + 1] = kind
 end
+-- (format 7, 2026-12-12) one more kind; only a set with it is written as format 7
+C.KINDS_6 = #C.KINDS
+C.KINDS[#C.KINDS + 1] = 'sata'
 C.ROLES = { 'TANK', 'MELEE', 'CASTER', 'RANGED' }
 C.VOCABULARY = {
     -- targets
@@ -356,6 +359,11 @@ function C.encode(d)
         if (KIND_IX[r.kind or ''] or 0) > C.KINDS_OLD then
             version = math.max(version, 6)
         end
+
+        -- (format 7) ... or the target Fallen party member, or a Weakness pact: an older Gambits says "update" instead of showing a target it does not know
+        if (KIND_IX[r.kind or ''] or 0) > C.KINDS_6 or r.target == 'PARTY_FALLEN' or (r.kind == 'pact' and tostring(r.name):sub(1, 5) == 'WEAK_') then
+            version = math.max(version, 7)
+        end
     end
 
     for i, r in ipairs(d.rules) do
@@ -599,7 +607,7 @@ function C.decode(text)
             end
 
             local kindIx = r.bits(format >= 6 and 5 or 3) + 1
-            row.kind = (format >= 6 or kindIx <= C.KINDS_OLD) and C.KINDS[kindIx] or nil
+            row.kind = kindIx <= (format >= 7 and #C.KINDS or format >= 6 and C.KINDS_6 or C.KINDS_OLD) and C.KINDS[kindIx] or nil
             if row.kind == nil or (row.kind == 'burstcap' and format < 2) then
                 error('unknown action kind in rule ' .. i, 0)
             end

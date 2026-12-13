@@ -699,6 +699,74 @@ do
     check(rr.arg == 'DEFENDER' and balanced(gr), 'a read-only set is never changed by the selector')
 end
 
+-- ================================================================= 0.4.39 rule list height by drag (Discord Jaymz)
+section('0.4.39: the rule list can be dragged taller or shorter; the height is kept (list_rows); double-click: automatic')
+do
+    api.s = function(px) return px end
+    M.init(api)
+    check(M.clamp_list_rows(0) == 0 and M.clamp_list_rows(-3) == 0 and M.clamp_list_rows(nil) == 0 and M.clamp_list_rows(1) == 2
+          and M.clamp_list_rows(40) == 32 and M.clamp_list_rows('12') == 12, 'list rows: 0 = automatic, else 2..32')
+    local h, rows = M.rule_list_height(3, 24, 800, 200, 12)
+    check(h == 12 * 24 + 10 and rows == 12, 'a dragged height: 3 rules shown in 12 rows (' .. tostring(h) .. ')')
+    local _, r2 = M.rule_list_height(30, 24, 300, 200, 20)
+    check(r2 == 20, 'a dragged height is kept also taller than the free space (the right side scrolls)')
+    local _, r3 = M.rule_list_height(3, 24, 800, 200, 0)
+    check(r3 == 5, 'without one: the automatic height as before (3 rules -> 5 rows)')
+    check(M.list_rows_for_height(12 * 24 + 10, 24) == 12 and M.list_rows_for_height(12 * 24 + 20, 24) == 12
+          and M.list_rows_for_height(5, 24) == 2 and M.list_rows_for_height(5000, 24) == 32, 'a height to whole rows (2..32)')
+
+    local rules = {}
+    for i = 1, 11 do rules[i] = rule('PARTY', 'HPP_LT', tostring(10 + i), nil, nil, 'family', 'CURE') end
+    local d = { num = 3, job = 'RDM', name = 'Mage 28', flags = 'o', rules = rules }
+    prefs.list_rows = nil
+    local g = fakeGui({ avail = { 1000, 700 } })
+    local active, dragY, resets = false, 0, 0
+    g.IsItemActive = function() return active and g.labels[#g.labels] == '##gsq-list-grip' end
+    g.GetMouseDragDelta = function() return { 0, dragY } end
+    g.ResetMouseDragDelta = function() resets = resets + 1; dragY = 0 end
+    g.SetMouseCursor = function() end
+    setup(g, 1, d)
+    local ok, err = pcall(M.draw)
+    check(ok, 'draws with the bar: ' .. tostring(err))
+    M.draw() -- (the second frame: the editor's measured height is known, the automatic list is steady)
+    check(hasLabel(g, '##gsq-list-grip'), 'the bar is under the rule list')
+    local autoH = g.sizes['##gsq-rules'] and g.sizes['##gsq-rules'][2]
+    check(S.listRows == 0 and autoH ~= nil, 'no height kept yet: automatic (' .. tostring(autoH) .. ')')
+
+    -- drag down 5 rows over two frames, then let go
+    active, dragY = true, 72
+    M.draw()
+    dragY = 48
+    M.draw()
+    local wantRows = M.list_rows_for_height(autoH + 120, 24)
+    check(S.listRows == wantRows and resets == 2, 'dragging 120 px down: ' .. tostring(wantRows) .. ' rows (' .. tostring(S.listRows) .. ')')
+    check(prefs.list_rows == nil, 'not saved while the bar is held')
+    active = false
+    M.draw()
+    check(prefs.list_rows == wantRows and S.grip == nil, 'let go: the height is kept in the settings (list_rows ' .. tostring(prefs.list_rows) .. ')')
+    check(g.sizes['##gsq-rules'][2] == wantRows * 24 + 10, 'the list is drawn at the kept height')
+    check(balanced(g), 'ImGui stacks balanced')
+
+    -- a new load reads it back
+    M.init(api)
+    check(S.listRows == wantRows, 'loading again: the kept height is used')
+
+    -- double-click: automatic again
+    g.IsItemHovered = function() return g.labels[#g.labels] == '##gsq-list-grip' end
+    g.IsMouseDoubleClicked = function() return true end
+    M.draw()
+    check(S.listRows == 0 and prefs.list_rows == 0, 'double-click on the bar: back to the automatic height')
+    g.IsMouseDoubleClicked = function() return false end
+    g.IsItemHovered = function() return false end
+
+    -- Gambits.lua keeps it
+    local gs = assert(readAll(ADDON_DIR .. '/Gambits.lua'))
+    check(gs:find('list_rows = true }', 1, true) and not gs:find('list_rows = 0', 1, true)
+          and gs:find("if key == 'list_rows' then", 1, true) and gs:find('s.list_rows = rows > 0 and math.max(2, math.min(32, rows)) or nil', 1, true),
+          'Gambits.lua: list_rows allowed for the editor, saved as a number, cleaned (2..32), no default (an old settings file stays as it is)')
+    prefs.list_rows = nil
+    M.init(api)
+end
 -- ================================================================= 0.3.1 polish
 section('polish: rule list height (rules + room, free space, steady), tooltip wrapping, wrapped notes, WS "unsaved"')
 do
@@ -1704,7 +1772,7 @@ do
     g2.labels, g2.log, g2.texts = {}, {}, {}
     ok, err = pcall(M.draw)
     check(ok and balanced(g2) and logHas(g2, 'header Weapon skills (preferred list): '), 'a bot with wspref2: the section too: ' .. tostring(err))
-    -- (0.4.33, Squadmates V2, server cap botsec1) a bot of your party: the gear set too, as a mate-body; you never
+    -- (0.4.39, Squadmates V2, server cap botsec1) a bot of your party: the gear set too, as a mate-body; you never
     S.server.caps.botsec1 = true
     g2.labels, g2.log, g2.texts = {}, {}, {}
     ok, err = pcall(M.draw)
@@ -1795,6 +1863,83 @@ do
     M.ammo_load()
     check(S.ammo == nil, 'without shot1: nothing is asked')
     S.server.caps, S.ammo, S.mateSlot = caps, ammo, slot
+end
+-- (0.4.37, server cap sata1) Sneak + Trick Attack, then a weapon skill, as one action
+do
+    local function ja(name, extra)
+        local r = { on = true, target = 'SELF', cond = 'TP_GTE', arg = '1000', kind = 'ja', name = name }
+        for k, v in pairs(extra or {}) do r[k] = v end
+        return r
+    end
+    local r = ja('SNEAK_ATTACK', { cond2 = 'NOT_STATUS', arg2 = 'SNEAK_ATTACK' })
+    M.set_action(r, 'sata')
+    check(r.kind == 'sata' and r.name == 'BEST' and r.cond == 'TP_GTE' and r.cond2 == nil, 'a Sneak Attack rule changed to it: best weapon skill, its own condition goes')
+    r = { on = true, target = 'TARGET', cond = 'STATUS', arg = 'SNEAK_ATTACK', of1 = 'SELF', kind = 'ws', name = 'VIPER_BITE' }
+    M.set_action(r, 'sata', 'VIPER_BITE')
+    check(r.target == 'SELF' and r.name == 'VIPER_BITE' and r.cond == 'TP_GTE' and r.arg == '1000' and r.of1 == nil, 'with only that condition: TP at least 1000 instead')
+    local function draft(...) return { name = 'Sata', job = 'THF', num = 0, rules = { ... } } end
+    local one = { on = true, target = 'SELF', cond = 'TP_GTE', arg = '1000', kind = 'sata', name = 'BEST' }
+    check(M.check_draft(draft(one), nil) == nil, 'can be saved: ' .. tostring(M.check_draft(draft(one), nil)))
+    check(tostring(M.check_draft(draft({ on = true, target = 'SELF', cond = 'NOT_STATUS', arg = 'TRICK_ATTACK', kind = 'sata', name = 'BEST' }), nil)):find('looks for them itself', 1, true) ~= nil, 'a condition about the two is refused')
+    check(tostring(M.check_draft(draft({ on = true, target = 'TARGET', cond = 'ALWAYS', kind = 'sata', name = 'BEST' }), nil)):find('target Self', 1, true) ~= nil, 'the target is Self')
+    check(M.has_ws_rule(draft(one)) and not M.ws_only_chains(draft(one)), 'counts as a weapon skill rule')
+    check(M.kind_job_ok('sata', 'THF', 'WAR') and M.kind_job_ok('sata', 'WAR', 'THF') and not M.kind_job_ok('sata', 'WAR', 'NIN') and not M.kind_job_ok('pact', 'WHM', 'SMN'),
+        'offered for a Thief, main or support job')
+    check(M.CAP_KINDS.sata == 'sata1' and M.NAMED_KINDS.sata and M.KIND_HELP.sata ~= nil and M.KIND_LABELS.sata ~= nil, 'offered only with the cap, with a label and help')
+    check(M.action_text(one) == 'SA + TA, then weapon skill (best)', 'short text: ' .. M.action_text(one))
+    -- rules that wait for each other
+    local waits = { on = true, target = 'SELF', cond = 'STATUS', arg = 'SNEAK_ATTACK', kind = 'ws', name = 'BEST' }
+    local free = { on = true, target = 'SELF', cond = 'TP_GTE', arg = '1500', kind = 'ws', name = 'BEST' }
+    check(M.sata_locked(draft(ja('SNEAK_ATTACK'), waits)), 'Sneak Attack at 1000 TP + "has Sneak Attack -> weapon skill": warned')
+    check(not M.sata_locked(draft(ja('SNEAK_ATTACK'), waits, free)), 'another weapon skill rule: no warning')
+    check(not M.sata_locked(draft(ja('SNEAK_ATTACK'), free)) and not M.sata_locked(draft(waits)) and not M.sata_locked(draft(ja('SNEAK_ATTACK'))), 'one half alone: no warning')
+    local off = { on = false, target = 'SELF', cond = 'TP_GTE', arg = '1500', kind = 'ws', name = 'BEST' }
+    check(M.sata_locked(draft(ja('SNEAK_ATTACK'), waits, off)) and not M.sata_locked(draft(ja('SNEAK_ATTACK'), waits, one)), 'a rule that is off does not help, the new action does')
+    local orRow = { on = true, target = 'SELF', cond = 'STATUS', arg = 'SNEAK_ATTACK', cond2 = 'TP_GTE', arg2 = '2000', or2 = true, kind = 'ws', name = 'BEST' }
+    check(not M.sata_locked(draft(ja('SNEAK_ATTACK'), orRow)), 'joined by "or": no warning')
+    for job, tpl in pairs(M.STOCK_TEMPLATES) do check(not M.sata_locked({ rules = tpl.rules }), 'Stock ' .. job .. ': no warning') end
+end
+-- (0.4.38, server cap fallen1) the target "Fallen party member", for a Raise
+do
+    local caps = S.server.caps
+    local function cat() return catm(1) end
+    S.server.caps = { live = true }
+    local before = table.concat(cat().targets, ' ')
+    check(not before:find('PARTY_FALLEN', 1, true), 'an older server: not offered')
+    S.server.caps = { live = true, fallen1 = true }
+    local after = table.concat(cat().targets, ' ')
+    check(after:find('PARTY_LOWEST_HPP PARTY_FALLEN', 1, true) ~= nil and (after:gsub(' PARTY_FALLEN', '')) == before, 'offered once, right after the lowest HP: ' .. after)
+    check(M.target_label('PARTY_FALLEN') == 'Fallen party member' and M.TARGET_HELP.PARTY_FALLEN ~= nil and M.TARGET_SHORT.PARTY_FALLEN == 'Fallen', 'with a label, a short one and help')
+    check(not M.TARGET_HELP.HEALER:find('Raise', 1, true), 'the Healer help no longer names a Raise rule that cannot work')
+
+    local r = { on = true, target = 'PARTY_FALLEN', cond = 'ALWAYS', kind = 'family', name = 'CURE' }
+    M.fit_fallen(r)
+    check(r.kind == 'family' and r.name == 'RAISE', 'choosing it makes the action Best of Raise')
+    r.kind, r.name = 'spell', 'RAISE_II'
+    M.fit_fallen(r)
+    check(r.kind == 'spell' and r.name == 'RAISE_II', 'a Raise of your own choice stays')
+    local other = { on = true, target = 'PARTY', cond = 'ALWAYS', kind = 'family', name = 'CURE' }
+    M.fit_fallen(other)
+    check(other.name == 'CURE', 'another target: nothing changes')
+
+    local function draft(...) return { name = 'Raise', job = 'WHM', num = 0, rules = { ... } } end
+    check(M.check_draft(draft(r), nil) == nil, 'can be saved: ' .. tostring(M.check_draft(draft(r), nil)))
+    check(tostring(M.check_draft(draft({ on = true, target = 'PARTY_FALLEN', cond = 'ALWAYS', kind = 'family', name = 'CURE' }), nil)):find('can only be raised', 1, true) ~= nil, 'a Cure is refused')
+    local wrong = { on = true, target = 'HEALER', cond = 'HPP_LT', arg = '1', kind = 'family', name = 'RAISE' }
+    check(M.raise_misplaced(draft(r, wrong)) == 2 and M.raise_misplaced(draft(r, other)) == nil, 'a Raise on someone standing is warned about')
+    wrong.on = false
+    check(M.raise_misplaced(draft(wrong)) == nil, 'not when that rule is off')
+    local reraise = { on = true, target = 'SELF', cond = 'ALWAYS', kind = 'family', name = 'RERAISE' }
+    check(M.raise_misplaced(draft(reraise)) == nil, 'Reraise is not a Raise')
+    local back = M.decode_rule(M.encode_rule(r))
+    check(back and back.target == 'PARTY_FALLEN' and back.name == 'RAISE_II', 'there and back on the wire')
+
+    for job, tpl in pairs(M.STOCK_TEMPLATES) do
+        local n = 0
+        for _, row in ipairs(tpl.rules) do n = n + (row.target == 'PARTY_FALLEN' and row.cond == 'OUT_OF_COMBAT' and M.is_raise(row) and 1 or 0) end
+        check(n == ((job == 'WHM' or job == 'RDM') and 1 or 0) and M.raise_misplaced({ rules = tpl.rules }) == nil, 'Stock ' .. job .. ': ' .. n .. ' Raise row(s)')
+    end
+    S.server.caps = caps
 end
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)
