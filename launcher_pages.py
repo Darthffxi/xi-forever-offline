@@ -106,7 +106,47 @@ def rate_field(key):
     return next(f for f in core.RATE_FIELDS if f[0] == key)
 
 
+def squad_gear_var(tab):
+    """(2026-12-13) Rules > Squad > "Squad gear": one choice (all / given / bags) over the Rates tab's switches squad_all_gear,
+    xitrove_squad_bags and xitrove, which stay what is saved. Made here at first use, not in launcher_gui: that file is built
+    into the exe, this one is read beside it."""
+    if getattr(tab, "squad_gear", None) is not None:
+        return tab.squad_gear
+    busy = [False]
+
+    def now():
+        if tab.xitrove.get() and tab.xitrove_squad_bags.get():
+            return "bags"                                # (squad bags counts only with XITrove, as launcher_core writes it)
+        return "all" if tab.squad_all_gear.get() else "given"
+
+    def alone(work):                                     # the choice and the switches set each other: one way at a time
+        def run(*_a):
+            if not busy[0]:
+                busy[0] = True
+                try:
+                    work()
+                finally:
+                    busy[0] = False
+        return run
+
+    def picked():                                        # Squad bags needs XITrove; the other two leave XITrove alone
+        pick = choice.get()
+        tab.xitrove_squad_bags.set(pick == "bags")
+        if pick == "bags":
+            tab.xitrove.set(True)
+        else:
+            tab.squad_all_gear.set(pick == "all")
+
+    choice = tab.squad_gear = tk.StringVar(tab, value=now())
+    choice.trace_add("write", alone(picked))
+    for var in (tab.squad_all_gear, tab.xitrove_squad_bags, tab.xitrove):     # (the classic list, a loaded build, XITrove)
+        var.trace_add("write", alone(lambda: choice.set(now())))
+    return choice
+
+
 def variable_of(tab, entry):
+    if entry["attr"] == "squad_gear":
+        return squad_gear_var(tab)
     if entry["kind"] in (st.RATE, st.PERCENT, st.NUMBER, st.FLAG):
         return tab.vars[entry["key"]]
     return getattr(tab, entry["attr"])
@@ -446,8 +486,7 @@ class RulesPage(SettingsPage):
                 warning.pack_forget()
         missing = st.missing_keys(rates)
         self.missing.configure(text=f"{len(missing)} newer setting(s) are only on the classic list for now." if missing else "")
-        # (2026-12-04, D10) at squad bags level 3 the switches that would make items free are greyed (not hidden): the
-        # server does not use them there; their values stay for levels 1-2
+        # (2026-12-04, D10) with Squad bags the switches the server does not use are greyed (not hidden): their values stay
         level3 = bool(rates.get("xitrove")) and bool(rates.get("xitrove_squad_bags"))
         for key in getattr(st, "LEVEL3_UNUSED", ()):
             control = self.controls.get(key)

@@ -250,7 +250,7 @@ class AutomatonPage(tk.Frame):
                          "(the Harlequin until then).")
         for item_id, _code, words in (rec["left"] if rec["custom"] else []):
             lines.append(f"Saved in her setup but left out: {pp.part_name(item_id)} ({words}).")
-        lines.append('"Squad gets all gear" is on: every attachment of this world is your squad\'s.' if ctx["free"] else
+        lines.append('Squad gear is set to All gear: every attachment of this world is your squad\'s.' if ctx["free"] else
                      "Attachments are given to the squad like gear: in the game, trade one to a squad mate (or !squad give). "
                      "What your own character has unlocked counts too.")
         lines.append("A preset takes in the attachments your squad gets later; changing the frame, the head or an attachment "

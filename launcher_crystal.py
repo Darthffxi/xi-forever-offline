@@ -1168,11 +1168,11 @@ RULES = [
         ("Dynamis", ["main.DYNAMIS_LOCKOUT"]),
         ("Field and nation", ["main.ENABLE_FIELD_SUPPORT", "main.CONQUEST_OWN_FIRST"])]),
     ("Bags & storage", "Inventory space, stacks, account storage and the moogles.", [
-        ("Bags and storage", ["full_bags", "modern_stacks", "xitrove", "xitrove_squad_bags"]),
+        ("Bags and storage", ["full_bags", "modern_stacks", "xitrove"]),
         ("Moogles", ["main.EPHEMERAL_MOOGLES", "main.ANCESTRY_MOOGLES"])]),
     ("Squad", "Calling your squad mates, their gear and how they behave.", [
         ("Calling", ["squad_call_cooldown", "main.SQUAD_FALLEN_RECALL", "main.SQUAD_MATES_RAISABLE"]),
-        ("Gear and spells", ["squad_keep_gear", "squad_all_gear", "spell_scrolls", "main.SQUAD_UNLIMITED_JUICE"]),
+        ("Gear and spells", ["squad_gear", "squad_keep_gear", "spell_scrolls", "main.SQUAD_UNLIMITED_JUICE"]),
         ("In the field", ["squad_perks", "squad_aggro", "training_dummies", "main.QUIET_CHATTER"])]),
     ("Hobbies", "Fishing, chocobos and the card game.", [
         ("Fishing", ["map.FISHING_SKILL_MULTIPLIER", "map.FISHING_MINIGAME"]),
