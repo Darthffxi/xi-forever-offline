@@ -3,7 +3,7 @@ import { SLOTS, KEYS, LISTEN, MOG_HOUSES, settings, CombatState, select, nextAlb
   playbackReason, isRemoved, activeQueue, hudSettings, SKINS, SKIN_NAMES, hudSkin, MODE_COLOURS, VSR_COLOURS,
   PROFILE_NAMES, profileTrack, Promos, promoPool, promoText, isCommercial, offerNewAlbums, albumView,
   remapReplaced, battleLabel, BATTLE_MODES, battleTheme, altBattleGaps,
-  releaseNoticeText, albumLine, isEpisode, podcastSets, podcastQueue, podcastAdvance } from "/core.js";
+  releaseNoticeText, albumLine, handsOver, isEpisode, podcastSets, podcastQueue, podcastAdvance } from "/core.js";
 import { Mixer } from "/audio.js";
 import { Leveller } from "/loudness.js";
 import { Shell } from "/shell.js";
@@ -26,7 +26,7 @@ const listenNames = { game: "Game Sync", playlist: "Playlist", radio: "Radio", f
   mount: "Mount", podcast: "Podcasts" };
 // (2026-11-27) short explanations: on hover, keyboard focus and tap (the "?" buttons)
 const HELP = {
-  listen: "Game Sync lets the game choose the music. Playlist, Radio, Fishing, Venture and Mount play what you choose until you pick Return to Game Sync.",
+  listen: "Game Sync lets the game choose the music, and steps aside for cutscenes and conversations. Playlist, Radio, Podcasts, Fishing, Venture and Mount play what you choose until you pick Return to Game Sync: talking to an NPC or opening a chest does not pause them.",
   game: "Changes music to match supported activities in your game: battles, fishing, riding a mount, the Ventures window and Mog Houses.",
   mount: "Choose what plays while you ride a chocobo or another mount. The game's own mount music is a choice too. Your choice is kept on this PC.",
   battleResume: "Off (the usual): every fight starts its battle theme from the beginning. On: each battle theme continues from where it last stopped, so short fights move through the song. Each theme keeps its own place (Solo, Party, Alliance, the Alt set, your own picks) until you close the player.",
@@ -496,8 +496,11 @@ function reconcile(retry = false) {
     // In live mode the game itself plays its own music, so only VanaSync's own tracks play here.
     const stack = chosen.stack.filter(target => !failed.has(target.key + ":" + target.id)
       && (!live || target.ownership === "custom"));
-    const fade = emergency || game.game.cutscene ? 0 : prefs.fade;
-    if (game.game.cutscene && selected && selected.key !== "cutscene") music.stop();
+    // (0.12.0) only Game Sync gives the music to the game in a cutscene / conversation / chest (core.js handsOver);
+    // music chosen by hand plays on
+    const handOver = handsOver(prefs, game.game);
+    const fade = emergency || handOver ? 0 : prefs.fade;
+    if (handOver && selected && selected.key !== "cutscene") music.stop();
     music.reconcile(stack, catalog, fade, retry);
     ambience.reconcile(chosen.ambience ? [chosen.ambience] : [], catalog, fade, retry);
     primeNext();

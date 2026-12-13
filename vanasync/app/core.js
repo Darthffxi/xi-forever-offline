@@ -292,6 +292,14 @@ export function zoneMusic(prefs, game, ctx = null) {
   return { key: "zone/mog", id: choice === "native" ? "" : choice || "", native: choice === "native" || !choice };
 }
 
+// (0.12.0, J's report of 12 Dec) The game has one state for a cutscene and for every NPC conversation, chest, crystal
+// and Survival Guide. Only Game Sync gives the music to the game in that state. Music chosen by hand (Playlist, Radio,
+// Podcasts, and Fishing / Venture / Mount picked by hand) plays on through it: no pause when you open a chest.
+export function handsOver(prefs, game) {
+  const listen = prefs.listen || (prefs.albumOn ? "playlist" : "game");
+  return game?.cutscene === true && listen === "game";
+}
+
 // ctx (2026-11-27): queue: the ids of the album or playlist being played (default: prefs.album, the old single list);
 // radio: Radio's state now ({ id, index, position, paused }); no id: nothing to play.
 export function select(prefs, state, now, emergency = false, ctx = {}) {
@@ -309,7 +317,7 @@ export function select(prefs, state, now, emergency = false, ctx = {}) {
   const add = (key, id, channel, ownership, match = null, loop = true, position = 0) => {
     stack.push({ key, id, channel, ownership, match, loop, position });
   };
-  if (state.game.cutscene) {
+  if (handsOver(prefs, state.game)) {
     add("cutscene", prefs.slots.cutscene, "exploration", "native");
   } else if (emergency) {
     add(native, prefs.slots[native], battle ? "battle" : "exploration", "native");
@@ -369,7 +377,7 @@ export function select(prefs, state, now, emergency = false, ctx = {}) {
     if (prefs.mode !== "Off" || activity || (zone && !zone.native))
       add(native, prefs.slots[native], "exploration", "native");
   }
-  const ambience = !emergency && !state.game.cutscene && prefs.slots.ambience
+  const ambience = !emergency && !handsOver(prefs, state.game) && prefs.slots.ambience
     ? { key: "ambience", id: prefs.slots.ambience, channel: "ambience", loop: true, position: 0 }
     : null;
   return { phase, kind, stack, ambience, listen };

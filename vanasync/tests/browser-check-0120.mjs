@@ -1,5 +1,6 @@
 // (0.12.0) A headless Chrome run of the real player page against the real host: Resume battle music, the complete
-// Straight Outta Vana'diel album, and Podcasts (36 checks; about 2 minutes).
+// Straight Outta Vana'diel album, Podcasts, and music chosen by hand playing on through cutscenes and conversations
+// (39 checks; about 2.5 minutes).
 // Needs Node with the "playwright" package and Google Chrome. Start a host with an EMPTY data folder first:
 //   python server.py --port 8765 --no-open --game-port 0 --data <an empty folder>
 // then:  node tests/browser-check-0120.mjs        (VANASYNC_URL, VANASYNC_CHROME and VANASYNC_SHOTS change the defaults)
@@ -206,6 +207,25 @@ await set("engaged", false); await wait(1500);
 const leak = await page.evaluate(() => ({ menus: [...document.querySelectorAll("select option")].filter(o => /OUT OF SYNC/.test(o.textContent)).length,
   radio: [...document.querySelectorAll("#radio-albums label")].map(l => l.textContent) }));
 check("episodes are in no assignment or playlist menu, and the series is not a Radio album", leak.menus === 0 && !leak.radio.some(t => /Out of Sync/.test(t)), JSON.stringify(leak));
+// ---- events: a cutscene / NPC conversation / chest (one state in the game)
+await page.click('[data-listen="radio"]'); await wait(2500);
+let ev0 = await playing();
+await set("cutscene", true); await wait(2000);
+let ev1 = await playing();
+await set("cutscene", false); await wait(1500);
+let ev2 = await playing();
+check("events: Radio plays on through a conversation or cutscene, no pause, no restart", ev0.length === 1 && ev1.length === 1 && ev2.length === 1
+  && ev1[0].id === ev0[0].id && ev2[0].id === ev0[0].id && ev1[0].t > ev0[0].t + 1.5 && ev2[0].t > ev1[0].t + 1, JSON.stringify([ev0, ev1, ev2]));
+await page.click('[data-listen="podcast"]'); await wait(2000);
+let pe0 = await playing(); await set("cutscene", true); await wait(1500); let pe1 = await playing(); await set("cutscene", false); await wait(800);
+check("events: an episode plays on through it too", pe0.length === 1 && pe1.length === 1 && pe1[0].id === pe0[0].id && pe1[0].t > pe0[0].t + 1, JSON.stringify([pe0, pe1]));
+await page.click('[data-listen="game"]'); await wait(1200);
+await set("engaged", true); await wait(2000); let ge0 = await playing();
+await set("cutscene", true); await wait(1500); let ge1 = await playing();
+await set("cutscene", false); await wait(2000); let ge2 = await playing();
+check("events: Game Sync still gives the music to the game in a cutscene, and takes it back after", ge0.length === 1 && ge2.length === 1
+  && !ge1.some(a => a.id === ge0[0].id), JSON.stringify([ge0, ge1, ge2]));
+await set("engaged", false); await wait(1500);
 // narrow layout screenshot
 await page.setViewportSize({ width: 380, height: 760 }); await wait(400);
 const narrow = await page.evaluate(() => [...document.querySelectorAll("[data-listen]")].map(b => { const r = b.getBoundingClientRect(); return [b.textContent, Math.round(r.left), Math.round(r.top), Math.round(r.width)]; }));

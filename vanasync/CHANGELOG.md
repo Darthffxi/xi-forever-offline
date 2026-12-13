@@ -14,9 +14,14 @@ J's Resume Battle Music, Podcasts / Out of Sync Launch and Straight Outta Vana'd
   SYNC — EP. 01: Different Minds, Shared Melodies (v2.0 — Between the Notes)" by jnull. Episodes play in order and
   Podcasts stops after the last one (no loop). No station promos, ever; Radio's promo setting is not touched. Nothing
   of Game Sync takes over while Podcasts is chosen: fights, mounts, fishing, Mog Houses and zoning leave the episode
-  playing (a cutscene quiets it, like every other VanaSync music, and it continues from the same place). Play / Pause,
+  playing, and so do cutscenes and conversations (see the next point). Play / Pause,
   Previous, Next, and the progress line moves through an episode (click it, or focus it and use the arrow keys).
   Episodes are never in Radio, a playlist menu, an assignment menu or the new-song notice.
+- **No more pause when you talk to an NPC or open a chest** (J's report). The game has one state for cutscenes and
+  for every NPC conversation, chest, crystal and Survival Guide; VanaSync used to stop its music in that state and start
+  again after. Music you chose by hand (Playlist, Radio, Podcasts, and Fishing / Venture / Mount picked by hand) now
+  plays on through it. Game Sync is unchanged: it still gives the music to the game there, so story cutscenes keep
+  their own music.
 - **Straight Outta Vana'diel is complete: 10 of 10.** 03 No Gil, No Problem, 04 Moogle Frequency, 05 Aggro Magnet,
   06 Home Point Hijack, 07 Too Cool to Warp, 08 Linkshell After Dark, 09 Ballista Bounce and 10 Don't Touch That Dial
   are bundled; no Upcoming titles are left. 01 and 02 were already here and are reused (the package's 01, tagged
@@ -30,7 +35,7 @@ J's Resume Battle Music, Podcasts / Out of Sync Launch and Straight Outta Vana'd
 - **Display standard, first part.** Album rows count with two digits (07, so 10 follows 09), and a playing album song
   shows a quiet second line: "Straight Outta Vana'diel  ·  07 / 10" (a bonus track says "Bonus").
 - Host: catalog group "podcast" (set ids P###, role "episode"), track "aliases" for search. The add-on is unchanged
-  (0.7.1). Tests: Node 105, Python 90; a headless Chrome run of the real page (tests/browser-check-0120.mjs).
+  (0.7.1). Tests: Node 108, Python 90; a headless Chrome run of the real page, 39 checks (tests/browser-check-0120.mjs).
   Backups `.before-vanasync0120`.
 
 ## 0.11.0 · The themed window: the Music Box on your desktop (2026-12-09)

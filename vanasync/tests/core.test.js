@@ -44,14 +44,17 @@ test("soundtrack switching and emergency fallback order", () => {
   assert.equal(emergency.ambience, null);
 });
 
-test("album survives zoning, yields to cutscene or optional battle, resumes saved position", () => {
+// (0.12.0) a playlist no longer yields to a cutscene: the game's event state (also every NPC talk and chest) takes the
+// music in Game Sync only
+test("album survives zoning and cutscenes, yields to optional battle, resumes saved position", () => {
   const prefs = settings({ albumOn: true, album: [id], position: 17.5, mode: "Resonance" });
   const state = new CombatState();
   combat(state, 1, { zone: 3, engaged: true });
   assert.equal(select(prefs, state, 1).stack[0].position, 17.5);
   assert.equal(select({ ...prefs, interrupt: true }, state, 1).stack[0].key, "solo");
   combat(state, 2, { cutscene: true });
-  assert.equal(select(prefs, state, 2).stack[0].key, "cutscene");
+  assert.equal(select(prefs, state, 2).stack[0].key, "album/0");
+  assert.equal(select({ ...prefs, listen: "game" }, state, 2).stack[0].key, "cutscene");
   combat(state, 3, { cutscene: false, engaged: false });
   assert.equal(select(prefs, state, 3).stack[0].key, "album/0");
   assert.equal(select({ ...prefs, listen: "game" }, state, 3).stack[0].key, "solo");

@@ -79,8 +79,7 @@ The same file twice cannot make two episodes: the id is the file's hash and a tr
 | Radio, playlists, Game Sync still work | PASS (Chrome) |
 | In the real game, the in-game icon | NOT TESTED. The icon will show the label "Podcasts" with the Manual colour; Play / Pause, Next, Previous from the icon are wired but not tried |
 
-Known difference from the handoff: a cutscene (the game's event state, which includes talking to an NPC) quiets the
-episode like all VanaSync music, and it continues from the same place afterwards.
+Cutscenes and conversations do not interrupt an episode either (see the section on the pause below).
 
 ## 3. Straight Outta Vana'diel, complete: built (album part), display standard started
 
@@ -132,23 +131,27 @@ These two were missed until 12 Dec; sorry about that.
   updated (eight promos, complete album). Hearing a Vol. 2 promo in a real Radio break: NOT TESTED.
 - Straight Outta Vana'diel's Tracklist Correction (8 Dec) is covered by section 3 (ten tracks, title of 01).
 
-## The pause when talking to NPCs, opening chests, crystals, Survival Guides (your report of 12 Dec)
+## The pause when talking to NPCs, opening chests, crystals, Survival Guides (your report of 12 Dec): changed
 
-Confirmed in the code, not changed yet. The game reports one state for cutscenes and for every such interaction. In
-that state VanaSync stops its own music and gives the music back to the game, then starts again when the state ends.
-That is the pause. It was built for real cutscenes. Waiting for a decision on what should happen instead.
+- **Cause:** the game reports one state for cutscenes and for every such interaction. In that state VanaSync stopped
+  its own music and gave the music back to the game, then started again when the state ended. That was the pause. It
+  was built for real cutscenes.
+- **Hurami's decision (12 Dec):** music chosen by hand plays on through that state: Playlist, Radio, Podcasts, and
+  Fishing / Venture / Mount when picked by hand. No stop, no restart, same place in the song.
+- **Game Sync is unchanged:** it still gives the music to the game there (so story cutscenes keep their own music),
+  which means a battle, mount or Mog House theme in Game Sync still pauses for a chest or an NPC.
+- While your own music plays through a real cutscene, the game's cutscene music stays quiet (VanaSync holds the music).
+- Files: `app/core.js` (`handsOver`), `app/app.js`. The add-on is unchanged; its icon still steps aside in that state
+  when "Hide in cutscenes" is on.
+- Checked in Chrome on the test page: Radio and an episode keep playing through the state with time moving on; Game
+  Sync goes quiet and comes back. In the real game: NOT TESTED.
 
 ## Not built
 
 - **Launcher Music Controls** (Play / Stop / Repeat bar in the launcher): not started. It changes `launcher_gui.pyw`,
   which Meli's launcher redesign (launcher-lab) is replacing right now. Hurami decides whether it goes into the
   current launcher or the new one.
-- **Player disappears after interactions** (Akiraheaven): see the section above (it is the sound). Earlier note: not reproduced, not changed. What the code does: the game
-  reports one state (status 4) for cutscenes, NPC conversations and object interactions alike. In that state the
-  in-game icon steps aside (setting "Hide in cutscenes", on by default) and VanaSync's own music stops; both come
-  back when the state ends. Nothing in the code closes or hides the player window on an event. Needed from the
-  reporter: is it the icon, the window or the sound; does it come back; which NPC or object; and whether it still
-  happens with More settings > In-game icon > "Hide in cutscenes" off.
+- **Player disappears after interactions** (Akiraheaven): it was the sound; see the section on the pause above.
 - **Game Sync Albums / Custom World Soundtracks (Spaceroast)**: not started. It is the largest of the set (zone
   registry, per-zone overrides, .bgw decoding, a mapping manifest).
 - **Project Infinity XI**: held, as you asked on 12 Dec.
