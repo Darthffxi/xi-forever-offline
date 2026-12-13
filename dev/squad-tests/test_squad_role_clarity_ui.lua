@@ -70,7 +70,7 @@ local function boot(path, missing)
 do
     local cfgDir = dir .. '/config/addons/servermenu'
     if package.config:sub(1, 1) == '\\' then os.execute('mkdir "' .. cfgDir:gsub('/', '\\') .. '" 2>nul') else os.execute('mkdir -p "' .. cfgDir .. '"') end
-    local f = assert(io.open(cfgDir .. '/settings.cfg', 'w')); f:write('scale=1\n'); f:close()
+    local f = assert(io.open(cfgDir .. '/settings.cfg', 'w')); f:write('scale=1\nmates_page=all\n'); f:close()
 end
     addon = {}
     ashita = { events = { register = function(name, _, fn) W.handlers[name] = fn end }, time = { get_tick64 = function() return W.clock * 1000 end },
