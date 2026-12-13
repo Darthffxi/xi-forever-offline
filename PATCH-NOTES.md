@@ -5,12 +5,43 @@ Newest first. The launcher shows this file on SYSTEM > Patch notes; the same not
 ## v0.4.24 (next)
 
 ### New
+• Pankration is open: the monster-fighting game of Aht Urhgan, playable alone. Go through Gate: The Pit in Aht Urhgan Whitegate (J-11 / K-11), trade Imperial coins to Zandjarl for jettons, catch a monster's soul with a Soultrapper and raise it as your fighter. You give the orders from the command platform while it fights a bot trainer's monster. Four cages, feral skills, temperament and discipline, levels up to 50. The switch is RULES > Expansions > Pankration (on by default). The Pit's people answer in chat lines for now. Guide: https://xiforever.com/guides/pankration.html
+• The Pit ladders: Novice, Veteran, Master and Champion ladders of bot trainers, weekly pay for ranks 1 to 3, titles, the Diablo title (Champion of Aht Urhgan), a special ladder with a new rule every Monday and a weekly tournament of 16. Bot players catch and raise their own monsters and fight each other in the cages while you are there (!pitbots, !pitwatch). In co-op, two players in the same Colosseum fight live.
+• Zandjarl's wares for jettons (!pitshop): experience rings (+25% to +100%), skill rings for the eight crafts, Fishing, Magic and Combat (+50% skill-up chance), costume belts (Mandragora, Goblin, Quadav, Worm) and, as the top prize, the Kupo Shield (+3 to all eight crafts) for 100,000 jettons. Thanks Pochy for asking for the shield.
+• Forever XI Duel: our own Game Boy Color fighting game for the Crystal Boy, as the Duel Recollection. Every existing character gets one copy in the delivery box as a thank you. New characters earn it from Bluffnix, whose second part now gives it; the Jueno tablets each move one part later and Part VI opens for Jueno IV. A part whose tablet you already hold is passed without a trade. Finishing the game has its own reward.
 • Tetra Master: 209 monster cards of Vana'diel join the 250 PlayOnline cards (459 in all). Every card belongs to a look: Crab, Yagudo, Tonberry Stabber, Fomor, Shadow Lord, the Ark Angels, Kam'lanaut, Promathia and many more. A monster drops the card of its own look, notorious monsters and bosses far more often, and monster cards never come from shops or caskets. Pictures and card numbers come from SeraphisXI's MoogleTactics (thank you, SeraphisXI!), pixelized to sit beside Nalfey's cards.
 • XITrove 0.5.6 by wildcabbagepatch: store straight from your Mog Satchel, Mog Sack or Mog Case (pick the bag above the left list), and Store all puts every stack of an item into the trove in one go, then merges them into full stacks. Thanks Minx and Akiraheaven.
 • XITrove now stores fish, shells and everything else that can be fished up (also Silver Rings, Copper Rings and Mythril Swords), weapons that teach a weapon skill (Main Gauche, Elder Staff, Killer Bow...) and furniture (not mannequins). Fish entered in a fishing contest stay out. Thanks Jaymz and Fishsticks.
+• Squadmates V2 (the New switch) by wildcabbagepatch, a big step: mates out as characters use every usable item (supplies on demand, !squad unlock, /p item requests), never run out of ammunition, ninja tools or cards, follow the camp's rules and your squad settings as Classic mates do, answer party chat requests before their Gambits, Auto-equip and wear Level Sync gear, enter battlefields with you, defend the party, fight on when you fall, and keep up with you past a ledge. They play their card's Gambits like a Trust does, and invited bots get the same Gambits functions.
+• Gambits 0.4.34 to 0.4.39 by wildcabbagepatch: Sneak Attack + Trick Attack with a weapon skill as one rule, the target Fallen party member (with a Raise row in the Stock White Mage and Red Mage sets), Weakness pacts and a Burst pact for Summoners, Ranged attack with a chosen ammunition, Use item listing everything unlocked for the squad, Duplicate set, new share codes, and a rule list you can drag. /p raise finds a fallen mate.
+• Squads menu 1.75 by wildcabbagepatch: put your mates in your own order by drag and drop, pages of 5 or 6, and party presets with a button each. The Sheathe button is now called Defend the party. Thanks Dragus, Jaymz and blitz.
+• 44 weapons below level 75 whose text promised an additional effect now have one (wildcabbagepatch).
+• VanaSync 0.12.0 by JØ: Resume battle music, Podcasts, the complete Straight Outta Vana'diel and Resonance albums, and VanaSync Radio promos Vol. 2. Music you picked by hand (Playlist, Radio, Podcasts) plays on through chests, NPC talk and cutscenes; Game Sync still hands those to the game.
+• The launcher's WORLD, RULES and OPTIONS pages have crystal menus, and a theme change takes effect with a quick automatic restart (Meli).
+• Crafting torques: each of the eight is a 5% drop from one high-level fight that suits its craft, and the Fisher's Torque (now level 75) drops in Happy Caster. Weaver's: Come Into My Parlor. Alchemist's: E-vase-ive Action. Carver's: Cactuar Suave. Goldsmith's: The Scarlet King. Culinarian's: Compliments to the Chef. Tanner's: Holy Cow. Boneworker's: Shell We Dance. Smithy's: Bionic Bug. Thanks Pochy.
+• "Monster item drops" now also works inside a drop group: every item but the group's most common one has its share multiplied, so a rare item sharing a slot (Ridill beside Andvaranauts) really gets likelier as you raise the setting. Thanks Sethy.
+• "Timed NM wait" also reaches notorious monsters whose wait comes straight from the zone data (Adaman Quadav and the like), never under a minute. Thanks Sethy.
+• Short quest waits now cover Sin Hunting (RNG AF1): the ??? answers one game hour after the cutscene, without waiting for the full moon. Thanks Minx.
+• Ventures loot is put away for you: crystals go to the Ephemeral Moogle, then everything that fits goes to XITrove, then the delivery box (each only when it is switched on), at your next PLAY. Thanks blitz and FalconX51.
+• Catches from the XIFO app stack and go straight into XITrove when it is on. Thanks Dugahst and FalconX51.
+• SAVE FOR ANOTHER PC and character backups carry your raised chocobo. Files saved before this update still load. Thanks Zelmin.
+• XIFO app (with the next app update): the Tackle Shop's bait and lures are shared between your devices (thanks Hasuko), Craftzilla can Auto-craft a set number of times (thanks Minx and FalconX51), and the Me tab has the recruits' merits.
 
 ### Fixes
 • XITrove 0.5.5 by wildcabbagepatch: items with charges (Echad Ring, Empress Band and so on) can be stored in the trove and in squad bags. The window took the game's own view of them for a mismatch. Thanks Dugahst.
+• Beastmen kings: when Diamond Quadav, the Orcish Overlord or the Yagudo Avatar is picked, the lesser monster no longer comes back a minute later beside it. Thanks Sethy.
+• A venture started from the XIFO app is planned from your squad as it is now: the report no longer starts from a lower level than the game shows. Thanks Jaymz.
+• Monk AF1 (Ghosts of the Past) counts a squad mate's job, like the other artifact quests. Thanks tealeah_.
+• Guild shops start their first day on a full shelf, so the first price is the normal one (a Wolf Hide was 2,709 gil instead of 483). Thanks tealeah_.
+• The tutorial says weapon skills are learned at skill 10, as they are here. Thanks Akiraheaven.
+• The fast travel menu in Ru'Lude Gardens lets go of you after the last Esc. Thanks Pochy.
+• A bot Beastmaster looking for Pet Food no longer crashes the map server (Meli).
+• "No squad or bot chatter" can be switched on (the launcher could not write it in v0.4.23).
+• Stack sizes: a module's SQL file with comments in it is no longer imported again at every start, which had put the era's stack sizes back. Thanks shamwow_guy.
+• Journal 0.4.7 installs into the right folder. Thanks Furion, Neet and Aldroen.
+• Character files and backups from before the 18 squad slots load again, and FancyChat loads after XITrove so Trove lines stay out of its window (wildcabbagepatch).
+• The launcher's armory no longer crashes on an error page it cannot read. Thanks 35Mill_.
+• XIFO app (with the next app update): Craftzilla's crafts wrap onto a second row (they could not be scrolled on Windows; thanks Fishsticks), and auction listings waiting to go home count against the bag.
 
 ## v0.4.23 · 11 December 2026
 
