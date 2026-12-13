@@ -64,6 +64,31 @@ class Relay(unittest.TestCase):
         self.r.look()
         self.assertEqual(len(A.load(self.kit)["ventures"]["held"]), 1)                      # never held twice
 
+    def test_changed_squads_go_to_the_hub_within_minutes(self):
+        """(2026-12-12, Jaymz) exp earned in game reaches the hub soon, so a venture started from the phone is planned from it."""
+        t = [1000000.0]
+        squads = {"chars": [{"name": "Hurami", "mates": [{"slot": 1, "level": 32, "exp": 0}]}]}
+        LV.build_roster = lambda conn: squads
+        r = LV.Relay({}, self.kit, caller=lambda path, body=None: self.calls.append((path, body)) or {"ok": True},
+                     connector=lambda: type("C", (), {"close": lambda s: None})(), clock=lambda: t[0], engine=None, ui=None)
+        sent = lambda: [b for p, b in self.calls if p.endswith("/ventures/roster")]
+        r.refresh_rosters()
+        self.assertEqual(len(sent()), 1)                       # the first time: sent
+        t[0] += 120
+        r.refresh_rosters()
+        self.assertEqual(len(sent()), 1)                       # nothing changed: not sent again before the ten minutes
+        squads = {"chars": [{"name": "Hurami", "mates": [{"slot": 1, "level": 32, "exp": 3100}]}]}
+        t[0] += 30
+        r.refresh_rosters()
+        self.assertEqual(len(sent()), 1)                       # compared at most once a minute
+        t[0] += 61
+        r.refresh_rosters()
+        self.assertEqual(len(sent()), 2)                       # the exp changed: sent
+        self.assertEqual(sent()[-1]["chars"][0]["mates"][0]["exp"], 3100)
+        t[0] += 601
+        r.refresh_rosters()
+        self.assertEqual(len(sent()), 3)                       # and every ten minutes anyway
+
     def test_quiet_when_not_paired(self):
         data = A.load(self.kit)
         data["paired"] = False

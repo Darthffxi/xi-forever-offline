@@ -128,6 +128,12 @@ ONE_ROW = ("char_stats", "char_jobs", "char_exp", "char_look", "char_profile", "
 MANY_ROWS = ("char_inventory", "char_equip", "char_equip_saved", "char_skills", "char_spells", "char_merit",
              "char_vars", "char_effects", "char_recast", "char_job_points")
 TABLES = ("chars",) + ONE_ROW + MANY_ROWS
+# (2026-12-12, Zelmin: "I also lost my chocobo raising progress") Tables that go along only in the player's OWN files
+# (SAVE FOR ANOTHER PC and a character backup), beside the listed tables and outside the versions check: a file with
+# or without them loads on any version, and a visit to a friend's world or the hub never carries them (the raised
+# chocobo stays in its home world's stable). A world without the table, or with other columns, leaves them out.
+OWN_FILE_TABLES = ("char_chocobos",)
+OWN_FILE_ROWS = 8                    # the most rows of one such table in a file
 JOBS = ["", "WAR", "MNK", "WHM", "BLM", "RDM", "THF", "PLD", "DRK", "BST", "BRD", "RNG", "SAM", "NIN", "DRG", "SMN",
         "BLU", "COR", "PUP", "DNC", "SCH", "GEO", "RUN"]
 # where a kept linkshell item may go when its old slot was filled during the visit: char_inventory.location -> the
@@ -480,6 +486,53 @@ def _read(cur, layout, charid, full=False):
     if len(tables["chars"]["rows"]) != 1:
         raise PassportError("That character does not exist here.")
     return tables
+
+
+def _read_own(cur, charid):
+    """{table: {"cols", "rows"}} of the OWN_FILE_TABLES this world has, for one character. Never raises: {} at worst."""
+    own = {}
+    for table in OWN_FILE_TABLES:
+        try:
+            cols = [c for c in table_columns(cur, table) if c != "charid"]
+            if not cols:
+                continue
+            names = ", ".join(f"`{c}`" for c in cols)
+            rows = [list(r) for r in _all(cur, f"SELECT {names} FROM `{table}` WHERE `charid` = ?", (charid,))]
+            own[table] = {"cols": cols, "rows": [[_enc(v) for v in r] for r in rows[:OWN_FILE_ROWS]]}
+        except Exception:
+            continue
+    return own
+
+
+def _put_own(cur, charid, passport):
+    """Puts the OWN_FILE_TABLES of one of the player's own files in place of this character's. Returns notes for the
+    message. A file without them (an older launcher's) changes nothing here; a table this world stores differently is
+    left as it is; and a table that cannot be written is put back as it was (a savepoint), so the load itself stands."""
+    notes = []
+    own = passport.get("own")
+    if not isinstance(own, dict):
+        return notes
+    for table in OWN_FILE_TABLES:
+        block = own.get(table)
+        if not isinstance(block, dict):
+            continue
+        cols, rows = block.get("cols"), block.get("rows")
+        local = [c for c in table_columns(cur, table) if c != "charid"]
+        if not local or cols != local or not isinstance(rows, list) or len(rows) > OWN_FILE_ROWS or \
+                any(not isinstance(r, list) or len(r) != len(cols) for r in rows):
+            if table == "char_chocobos" and rows:
+                notes.append("The raised chocobo in the file was left out (this world stores it differently).")
+            continue
+        cur.execute("SAVEPOINT own_file_table")
+        try:
+            cur.execute(f"DELETE FROM `{table}` WHERE charid = ?", (charid,))
+            _insert(cur, table, cols, rows, charid)
+            cur.execute("RELEASE SAVEPOINT own_file_table")
+        except Exception:
+            cur.execute("ROLLBACK TO SAVEPOINT own_file_table")
+            if table == "char_chocobos":
+                notes.append("The raised chocobo in the file could not be put in place; the one here was kept.")
+    return notes
 
 
 def _read_squad(cur, squad, charid):
@@ -968,8 +1021,10 @@ def backup_character(conn, charid):
         layout, squad = local_layout(cur), squad_layout(cur)
         tables = _read(cur, layout, charid, full=True)
         name = _cell(tables, "chars", "charname")
-        return pack(_make("backup", tables, name, world, {"world": world["id"], "charid": charid}, "", 0,
-                          layout_signature(layout, squad), squad=_read_squad(cur, squad, charid)))
+        made = _make("backup", tables, name, world, {"world": world["id"], "charid": charid}, "", 0,
+                     layout_signature(layout, squad), squad=_read_squad(cur, squad, charid))
+        made["own"] = _read_own(cur, charid)          # (2026-12-12) the raised chocobo
+        return pack(made)
     finally:
         cur.close()
         conn.rollback()
@@ -1010,6 +1065,7 @@ def restore_backup(conn, data, trove_operator=False):
         pairs = [(c, _dec(v)) for c, v in zip(cols, passport["tables"]["chars"]["rows"][0]) if c != "charname"]
         cur.execute(f"UPDATE chars SET {', '.join(f'`{c}` = ?' for c, _v in pairs)} WHERE charid = ?",
                     tuple(v for _c, v in pairs) + (charid,))
+        _put_own(cur, charid, passport)                # (2026-12-12) the raised chocobo, when the backup has it
         conn.commit()
         return passport["summary"]
     except Exception:
@@ -1736,8 +1792,10 @@ def save_carry(conn, charid, versions=None, stopped=False):
             raise PassportError(f"{row[0]} is in the game right now. Log out first.")
         layout, squad = local_layout(cur), squad_layout(cur)
         tables = _read(cur, layout, charid)
-        return pack(_make(CARRY, tables, row[0], world, {"world": world["id"], "charid": charid}, "", int(time.time()),
-                          layout_signature(layout, squad), versions, squad=_read_squad(cur, squad, charid)))
+        made = _make(CARRY, tables, row[0], world, {"world": world["id"], "charid": charid}, "", int(time.time()),
+                     layout_signature(layout, squad), versions, squad=_read_squad(cur, squad, charid))
+        made["own"] = _read_own(cur, charid)          # (2026-12-12, Zelmin) the raised chocobo goes along
+        return pack(made)
     finally:
         cur.close()
         conn.rollback()
@@ -1832,6 +1890,7 @@ def load_carry(conn, data, backup_dir=None, stopped=False):
                     _insert(cur, table, layout[table], _travel_rows(table, passport["tables"][table], mates), charid)
             if "char_stats" in layout and "zoning" in layout["char_stats"]:
                 cur.execute("UPDATE char_stats SET zoning = 0 WHERE charid = ?", (charid,))
+        notes = list(notes) + _put_own(cur, charid, passport)      # (2026-12-12, Zelmin) the raised chocobo
         conn.commit()
         return {"name": name, "charid": charid, "new": not here, "backup": saved, "notes": notes,
                 "summary": passport.get("summary", {}), "made": int(passport.get("made", 0)),

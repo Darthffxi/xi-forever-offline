@@ -50,6 +50,7 @@ SENDER = "Venture"
 ROSTER_EVERY = 600                 # the squads to the hub
 CARDS_EVERY = 300                  # (2026-11-27) your characters' cards to the paired app while you play (gear, rods, bait)
 LOCAL_ROSTER_EVERY = 60            # the squads to this launcher's own planner
+CHANGED_ROSTER_EVERY = 60          # (2026-12-12) squads that CHANGED go to the hub this soon (unchanged: ROSTER_EVERY)
 LOOK_EVERY = 30                    # who is away, what came home
 WATCH_EVERY = 10                   # the same while the in-game window is showing
 WATCH_FOR = 60                     # how long one "open" from the window counts
@@ -592,6 +593,8 @@ class Relay:
         self.roster_at = 0                 # the squads last went to the hub
         self.local_roster_at = 0           # ... and to this launcher's own planner
         self.local_roster_key = None
+        self.hub_roster_key = None         # the squads as the hub last got them
+        self.hub_check_at = 0              # ... and when they were last compared with the database
         self.look_at = 0
         self.alive_at = 0
         self.watch_until = 0               # the in-game window is showing until then
@@ -646,6 +649,10 @@ class Relay:
         finally:
             conn.close()
 
+    @staticmethod
+    def _roster_key(body):
+        return json.dumps([[ch.get("name"), ch.get("mates")] for ch in (body or {}).get("chars") or []], sort_keys=True)
+
     def refresh_rosters(self, force=False, hub=True):
         """The squads: to this launcher's own planner (every minute, or now), and to the hub when an app is paired
         (every ten minutes; `force` brings that forward to once a minute, `hub=False` leaves the hub's turn alone)."""
@@ -667,13 +674,28 @@ class Relay:
                 self.cards()
             except Exception as e:
                 self.trouble(f"Phone cards: not updated ({e}).")
-        if self.paired() and (now - self.roster_at > ROSTER_EVERY or (force and hub and now - self.roster_at > 60)):
-            try:
-                out = self._hub("/armory/api/ventures/roster", body or self._roster())
-                if out is not None and not out.get("error"):
-                    self.roster_at = now
-            except Exception as e:
-                self.trouble(f"Ventures: could not send the squads ({e}).")
+        if self.paired():
+            due = now - self.roster_at > ROSTER_EVERY or (force and hub and now - self.roster_at > 60)
+            # (2026-12-12, Jaymz: a venture's report said 32 > 37, the game made it 38) a venture started from the
+            # phone is planned from the squads the hub last got. Exp earned since then was missing from the plan, so
+            # the report showed too low a level (the exp itself was always given in full). Squads that changed now go
+            # to the hub within a minute or two, not only every ten minutes.
+            if not due and hub and now - self.roster_at > CHANGED_ROSTER_EVERY and now - self.hub_check_at > CHANGED_ROSTER_EVERY:
+                self.hub_check_at = now
+                try:
+                    body = body or self._roster()
+                    due = self._roster_key(body) != self.hub_roster_key
+                except Exception as e:
+                    self.trouble(f"Ventures: could not read the squads ({e}).")
+            if due:
+                try:
+                    body = body or self._roster()
+                    out = self._hub("/armory/api/ventures/roster", body)
+                    if out is not None and not out.get("error"):
+                        self.roster_at = now
+                        self.hub_roster_key = self._roster_key(body)
+                except Exception as e:
+                    self.trouble(f"Ventures: could not send the squads ({e}).")
 
     # ---------------------------------------------------------------- the hub
     def _hub(self, path, body=None):
