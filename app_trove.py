@@ -140,3 +140,66 @@ def take(cur, charid, item, count, report_id, seq):
                     (accid, charid, reqid, OP, params, result, row_id, int(item), part, rev))
         taken += part
     return taken
+
+
+def put(cur, charid, item, count, stack, report_id, seq, capacity=None):
+    """(2026-12-12, FalconX51; Hurami: "straight to the trove for those that have it") Puts up to `count` plain pieces
+    of an item into this character's trove: the plain stacks of it that are not full are filled first (lowest row first),
+    the rest starts new stacks of `stack` while the trove has room (warehouse_account.capacity, 0 = `capacity`, the
+    server default). Returns how many went in; the caller sends the rest home the old way.
+    As take(): only while the servers are stopped, in the caller's transaction, never into a locked account; every stack
+    changed or made bumps the account's revision and leaves a warehouse_log row, op 'app', params dir=in.
+    report_id + seq make the request ids, so the same report is never stored twice."""
+    count, stack = int(count), max(1, int(stack))
+    if count <= 0:
+        return 0
+    who = _usable(cur, charid)
+    if who is None:
+        return 0
+    accid, owner = who
+    lock_sql = "SELECT lock_state, rev, capacity FROM warehouse_account WHERE accid = ?" + ("" if _sqlite(cur) else " FOR UPDATE")
+    lock = _rows(cur, lock_sql, (accid,))
+    if not lock or (lock[0][0] or ""):
+        return 0
+    room = int(lock[0][2] or 0) or int(capacity or 1000)
+    base = "app" + hashlib.sha1(str(report_id).encode("utf-8")).hexdigest()[:16]
+    if _rows(cur, "SELECT 1 FROM warehouse_log WHERE accid = ? AND reqid LIKE ?", (accid, f"{base}-{seq}-%"[:32])):
+        return 0                                                # (this report's items are in the trove already)
+    stored, n = 0, 0
+
+    def witness(row_id, part, now):
+        cur.execute("UPDATE warehouse_account SET rev = rev + 1 WHERE accid = ?", (accid,))
+        rev = int(_rows(cur, "SELECT rev FROM warehouse_account WHERE accid = ?", (accid,))[0][0])
+        params = f"char={charid}|item={int(item)}|qty={part}|src=xifo-app|dir=in"
+        result = f"row={row_id}|qty={part}|now={now}|rev={rev}"
+        cur.execute("INSERT INTO warehouse_log (accid, actor_charid, reqid, op, params, result, item_row, inv_slot, itemid, quantity, "
+                    "signature, extra, gen, rev) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, '', NULL, 0, ?)",
+                    (accid, charid, f"{base}-{seq}-{n}"[:32], OP, params, result, row_id, int(item), part, rev))
+
+    if stack > 1:
+        rows = _rows(cur, "SELECT id, quantity, signature, extra FROM warehouse_item WHERE accid = ? AND owner = ? AND itemid = ? "
+                          "ORDER BY id", (accid, owner, int(item)))
+        for row_id, qty, sig, extra in rows:
+            if stored >= count:
+                break
+            qty = int(qty)
+            if not _plain(sig, extra) or qty < 1 or qty >= stack:
+                continue
+            part = min(count - stored, stack - qty)
+            cur.execute("UPDATE warehouse_item SET quantity = ? WHERE id = ? AND accid = ? AND owner = ? AND quantity = ?",
+                        (qty + part, row_id, accid, owner, qty))
+            if cur.rowcount != 1:
+                continue
+            witness(row_id, part, qty + part)
+            n += 1
+            stored += part
+    used = int(_rows(cur, "SELECT COUNT(*) FROM warehouse_item WHERE accid = ? AND owner = ?", (accid, owner))[0][0])
+    while stored < count and used < room:
+        part = min(count - stored, stack)
+        cur.execute("INSERT INTO warehouse_item (accid, owner, itemid, quantity, signature, extra, from_charid) VALUES (?, ?, ?, ?, '', NULL, ?)",
+                    (accid, owner, int(item), part, charid))
+        witness(int(cur.lastrowid), part, part)
+        n += 1
+        used += 1
+        stored += part
+    return stored

@@ -633,6 +633,11 @@ def module_tables(server_dir):
                 text = handle.read()
         except OSError:
             continue
+        # (2026-12-12, shamwow_guy) comments are no SQL: xitrove.sql's "-- ... CREATE TABLE IF NOT EXISTS only, never DROP"
+        # was read as a table named "only", which never exists, so every module SQL file was imported again at every
+        # start (and the era module's guild points were divided by 3 once more each time)
+        text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+        text = re.sub(r"(?m)(?:--|#)[^\n]*$", " ", text)
         tables += re.findall(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?(\w+)`?", text, re.IGNORECASE)
     return tables
 

@@ -637,10 +637,31 @@ def download(item, kit, found, fetch=_get):
 # ----- putting the files in place -----
 def plan(item, names):
     """Where each file in the download goes: [(name in the download, relative destination)]."""
+    out = _plan(item, [(raw, raw.replace("\\", "/")) for raw in names])
+    # (2026-12-12, Furion, Neet, Aldroen: Journal 0.4.7 landed in addons/journal/journal and the launcher no longer saw it)
+    # an author who starts packing the same files inside one top folder: when the file the manifest checks for is not
+    # among the destinations, and every file sits in one top folder, and it IS there with that folder left off, the
+    # folder is left off.
+    check = str(item.get("check") or "").replace("\\", "/").lower()
+    if check and not any(dest.replace("\\", "/").lower() == check for _raw, dest in out):
+        pairs = [(raw, raw.replace("\\", "/")) for raw in names if not raw.replace("\\", "/").endswith("/")]
+        tops = {name.split("/", 1)[0] for _raw, name in pairs if "/" in name}
+        if pairs and len(tops) == 1 and all("/" in name for _raw, name in pairs):
+            inner = _plan(item, [(raw, name.split("/", 1)[1]) for raw, name in pairs])
+            if any(dest.replace("\\", "/").lower() == check for _raw, dest in inner):
+                out = inner
+    for _name, dest in out:
+        parts = dest.replace("\\", "/").split("/")
+        if dest.startswith(("/", "\\")) or ":" in dest or ".." in parts:
+            raise RuntimeError(f"{item['name']}: refusing to write outside its folder ({dest})")
+    return out
+
+
+def _plan(item, pairs):
+    """plan()'s matching: pairs of (name as stored in the download, name to match with forward slashes)."""
     out = []
-    for raw in names:
+    for raw, name in pairs:
         # (2026-12-05) a zip made on Windows can store "a\\b.txt": match on forward slashes, read by the stored name
-        name = raw.replace("\\", "/")
         if name.endswith("/"):
             continue
         for source, dest in item.get("files", []):
@@ -662,10 +683,6 @@ def plan(item, names):
             elif fnmatch.fnmatch(name, source) or name == source:
                 out.append((raw, dest))
                 break
-    for _name, dest in out:
-        parts = dest.replace("\\", "/").split("/")
-        if dest.startswith(("/", "\\")) or ":" in dest or ".." in parts:
-            raise RuntimeError(f"{item['name']}: refusing to write outside its folder ({dest})")
     return out
 
 

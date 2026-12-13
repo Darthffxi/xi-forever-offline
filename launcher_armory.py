@@ -775,6 +775,8 @@ STASH_ORDER = ((1, "safe"), (4, "locker"), (6, "sack"), (7, "case"), (5, "satche
 STASH_NAMES = {1: "Mog Safe", 4: "Mog Locker", 5: "Mog Satchel", 6: "Mog Sack", 7: "Mog Case"}
 RARE = 0x8000
 last_put = {}               # {container: items} of the last deliver(), for the log line
+last_trove = [0]            # how many of the last deliver() went into XITrove
+EX = 0x4000
 
 
 def stash(cur, charid, stacks, sizes, flags):
@@ -828,11 +830,15 @@ def put_away_text():
     return ", ".join(f"{n} in the {STASH_NAMES[loc]}" for loc, n in last_put.items() if n)
 
 
-def deliver(cur, charid, name, stacks, sender, storage=True):
+def deliver(cur, charid, name, stacks, sender, storage=True, trove=None):
     """{item: how many} home: the Mog House storage where there is room (storage=True), the rest into the delivery box,
-    in stacks, as mail from `sender`. Returns how many in all."""
+    in stacks, as mail from `sender`. Returns how many in all.
+    trove (2026-12-12, FalconX51; Hurami: "straight to the trove for those that have it"): the report's id when XITrove
+    is switched on. Everything that is not Rare or Exclusive then goes into the character's trove first (app_trove.put),
+    and only what the trove has no room for takes the old way."""
     stacks = {int(i): int(n) for i, n in stacks.items() if int(n) > 0}
     last_put.clear()
+    last_trove[0] = 0
     if not stacks:
         return 0
     marks = ",".join("?" * len(stacks))
@@ -843,6 +849,21 @@ def deliver(cur, charid, name, stacks, sender, storage=True):
     sizes = {int(r[0]): max(1, int(r[1])) for r in rows}
     flags = {int(r[0]): int(r[2] or 0) for r in rows}
     total = sum(n for i, n in stacks.items() if i in sizes)
+    if trove is not None:
+        import app_trove
+        try:
+            import launcher_core as _core
+            room = int(getattr(_core, "XITROVE_CAPACITY", 1000))
+        except Exception:
+            room = 1000
+        # (a failure in here stops the whole report, as app_trove.take's does: the caller rolls back and the report is
+        #  taken again at the next PLAY, so nothing is ever in the trove and in the delivery box at once)
+        for item in sorted(stacks):
+            if item in sizes and not int(flags.get(item, 0)) & (RARE | EX):
+                went = app_trove.put(cur, charid, item, stacks[item], sizes[item], trove, f"f{item}", room)
+                stacks[item] -= went
+                last_trove[0] += went
+        stacks = {i: n for i, n in stacks.items() if n > 0}
     if storage:
         stacks = stash(cur, charid, {i: n for i, n in stacks.items() if i in sizes}, sizes, flags)
     # (the server's own trigger, delivery_box_insert, numbers incoming items from slot 8 up: they wait there
@@ -878,10 +899,10 @@ def deliver(cur, charid, name, stacks, sender, storage=True):
 def where_text(count):
     """ "in the delivery box" / "3 in the Mog Safe, 2 in the delivery box" for `count` items of the last deliver()."""
     put = sum(last_put.values())
-    box = max(0, count - put)
-    parts = [put_away_text()] if put else []
+    box = max(0, count - put - last_trove[0])
+    parts = ([f"{last_trove[0]} in XITrove"] if last_trove[0] else []) + ([put_away_text()] if put else [])
     if box:
-        parts.append(f"{box} in the delivery box" if put else "in the delivery box")
+        parts.append(f"{box} in the delivery box" if parts else "in the delivery box")
     return ", ".join(parts) if parts else "in the delivery box"
 
 
@@ -1060,7 +1081,7 @@ def apply_reports(conn, reports, log=print, trove=False, news=None):
                 item = int(c.get("item", 0) or 0)
                 if item and item != GIL:
                     stacks[item] = stacks.get(item, 0) + int(c.get("count", 0) or 0)
-            fish_where = where_text(deliver(cur, charid, name, stacks, SENDER))
+            fish_where = where_text(deliver(cur, charid, name, stacks, SENDER, trove=rep["id"] if trove else None))
             # (2026-12-03) Craftzilla: crafting done in the app
             craft_note = apply_craft(cur, charid, name, rep.get("craft"), trove, rep["id"]) if rep.get("craft") else ""
             fish = sum(int(c.get("count", 0) or 0) for c in rep.get("catches") or [] if int(c.get("item", 0) or 0) != GIL)

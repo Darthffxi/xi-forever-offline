@@ -88,5 +88,38 @@ class AppTrove(unittest.TestCase):
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM warehouse_log").fetchone(), (0,))
 
 
+class AppTrovePut(unittest.TestCase):
+    """(2026-12-12) what the phone caught goes into the trove (app_trove.put, launcher_armory.deliver(trove=...))."""
+
+    def test_put_fills_then_adds_and_logs(self):
+        conn = world()
+        cur = conn.cursor()
+        self.assertEqual(T.put(cur, 1, 640, 20, 12, "rep-9", "f640"), 20)
+        got = sorted(r[0] for r in cur.execute("SELECT quantity FROM warehouse_item WHERE itemid = 640 AND owner = '' AND signature = ''"))
+        self.assertEqual(got, [1, 12, 12, 30])            # the stack of 5 is filled to 12, one new 12, one new 1; the 30 is over-full and left alone
+        self.assertEqual(cur.execute("SELECT quantity FROM warehouse_item WHERE signature = 'Hurami'").fetchone(), (9,))   # signed: untouched
+        log = cur.execute("SELECT op, itemid, quantity, rev, params FROM warehouse_log ORDER BY id").fetchall()
+        self.assertEqual([r[:4] for r in log], [("app", 640, 7, 8), ("app", 640, 12, 9), ("app", 640, 1, 10)])
+        self.assertTrue(all("dir=in" in r[4] for r in log))
+        self.assertEqual(cur.execute("SELECT rev FROM warehouse_account").fetchone(), (10,))
+        self.assertEqual(T.put(cur, 1, 640, 20, 12, "rep-9", "f640"), 0)                     # the same report again: nothing
+
+    def test_put_respects_room_lock_and_own_trove(self):
+        conn = world()
+        cur = conn.cursor()
+        cur.execute("UPDATE warehouse_account SET capacity = 7")     # 6 stacks of the account's trove are there
+        self.assertEqual(T.put(cur, 1, 4401, 30, 12, "rep-1", "f4401"), 12)                 # room for one more stack only
+        self.assertEqual(T.put(world(lock="locked").cursor(), 1, 4401, 5, 12, "r", "f"), 0)
+        self.assertEqual(T.put(Z.world().cursor(), 1, 4401, 5, 12, "r", "f"), 0)             # no XITrove tables
+        iron = world(mode=1).cursor()
+        self.assertEqual(T.put(iron, 1, 4401, 5, 12, "r", "f"), 5)
+        self.assertEqual(iron.execute("SELECT owner FROM warehouse_item WHERE itemid = 4401").fetchone()[0], "1:5")   # a hardcore character's own trove
+
+    def test_single_items_one_per_stack(self):
+        cur = world().cursor()
+        self.assertEqual(T.put(cur, 1, 17386, 2, 1, "rep-2", "f17386"), 2)
+        self.assertEqual(sorted(r[0] for r in cur.execute("SELECT quantity FROM warehouse_item WHERE itemid = 17386")), [1, 1, 1])
+
+
 if __name__ == "__main__":
     unittest.main()

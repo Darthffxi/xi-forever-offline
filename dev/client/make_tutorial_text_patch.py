@@ -32,6 +32,8 @@ def t(text):
 # relative line -> ("body", new text) replaces everything before the line's end marks;
 #                  ("sub", old bytes, new bytes) replaces one part (menus, lines with [a/b/c] parts kept)
 EDITS = {
+    # (2026-12-12, Akiraheaven; the user: "make it 10") step 3: this world's first weapon skills come at skill 10, as in the era
+    -11: ("body", "The first weapon skill for each weapon type can be learned at a skill value of 10.\nMake that your first goal, and we'll take it from there!"),
     # step 4's end: Records of Eminence is gone, a word about the Mog House and Home Points instead
     0: ("body", "Now then, there is one more thing every adventurer should know about: your very own <<Mog House>>."),
     1: ("body", "Any residential area gate will take you there. It is where you store items and change jobs."),
@@ -85,7 +87,7 @@ EDITS = {
     148: ("body", "It holds only three uses, and it can never be recharged.\nTreasure it, and use it when it counts."),
 }
 # lines whose old text is checked (the first words), so a different game file is never patched blindly
-EXPECT = {0: b"Now then, the next thing", 8: b"It seems you've received", 25: b"Are you still with me?", 54: b"Now that you have surpassed",
+EXPECT = {-11: b"The first weapon skill for each weapon type", 0: b"Now then, the next thing", 8: b"It seems you've received", 25: b"Are you still with me?", 54: b"Now that you have surpassed",
           62: b"Congratulations! It looks like", 76: b"Are you following so far?", 84: b"After returning to town",
           92: b"Make use of defeating monsters", 115: b"Signet, food,", 126: b"Now then, as a reward", 146: b"And here I have a most fitting",
           147: b"The ", 148: b"If the item description"}

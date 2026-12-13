@@ -5417,10 +5417,13 @@ class App(tk.Tk):
             self.say(f"Could not write kit_paths.lua ({e}) - squad chat and Crystal Boy rewards use the default folders.")
 
         self.conquest_ticked = self.run_conquest("tick")      # catch the world up on the time you were away (servers are not running yet)
+        # (2026-12-12, Dugahst, FalconX51: phone catches arrived as single logs with Modern item stacks on) the stack sizes
+        # are set BEFORE the phone's catches and Ventures loot are put away: they were set after, so anything an update or
+        # a fresh import had put back to the era's size of 1 was stored one per slot
+        self.run_stack_mode()                                 # item stacks on the server: today's sizes (default) or the era's
         self.run_char_sync("sync-in")                         # (off by default) characters your other PC saved to the shared folder
         self.run_armory("fish")                               # (when a phone is paired) what it caught: skill, delivery box, gil
         self.start_ventures()                                 # Ventures: the relay while you play (and the squads to the hub when an app is paired)
-        self.run_stack_mode()                                 # item stacks on the server: today's sizes (default) or the era's
 
         # broken "what a character wears" rows crash the login (2026-11-07): remove them while the servers are down
         try:
