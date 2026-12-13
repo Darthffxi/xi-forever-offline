@@ -837,12 +837,13 @@ def put_away_text():
     return ", ".join(f"{n} in the {STASH_NAMES[loc]}" for loc, n in last_put.items() if n)
 
 
-def deliver(cur, charid, name, stacks, sender, storage=True, trove=None):
+def deliver(cur, charid, name, stacks, sender, storage=True, trove=None, seq="f"):
     """{item: how many} home: the Mog House storage where there is room (storage=True), the rest into the delivery box,
     in stacks, as mail from `sender`. Returns how many in all.
     trove (2026-12-12, FalconX51; Hurami: "straight to the trove for those that have it"): the report's id when XITrove
     is switched on. Everything that is not Rare or Exclusive then goes into the character's trove first (app_trove.put),
-    and only what the trove has no room for takes the old way."""
+    and only what the trove has no room for takes the old way. seq: what starts the trove's request ids for each item
+    (one report's deliveries of the same item need different ones, or the second goes the old way)."""
     stacks = {int(i): int(n) for i, n in stacks.items() if int(n) > 0}
     last_put.clear()
     last_trove[0] = 0
@@ -867,7 +868,7 @@ def deliver(cur, charid, name, stacks, sender, storage=True, trove=None):
         #  taken again at the next PLAY, so nothing is ever in the trove and in the delivery box at once)
         for item in sorted(stacks):
             if item in sizes and not int(flags.get(item, 0)) & (RARE | EX):
-                went = app_trove.put(cur, charid, item, stacks[item], sizes[item], trove, f"f{item}", room)
+                went = app_trove.put(cur, charid, item, stacks[item], sizes[item], trove, f"{seq}{item}", room)
                 stacks[item] -= went
                 last_trove[0] += went
         stacks = {i: n for i, n in stacks.items() if n > 0}
@@ -1105,9 +1106,25 @@ def apply_reports(conn, reports, log=print, trove=False, news=None):
                     if i not in names_here:
                         names_here.update(item_names(cur, [i]))
                     return names_here.get(i, f"Item {i}")
-                market_lines = mk.apply(cur, charid, name, rep["market"],
-                                        lambda c, cid, n, stacks: deliver(c, cid, n, stacks, "Auction House"),
-                                        _name, market_fees(), int(hc[0]) if hc else 0)
+                # (2026-12-13, Hasuko: "App is also eating AH items"; koaka_koala: Craftzilla didn't see what the app
+                #  bought) with XITrove on, a sell from the phone's XITrove bag comes out of the trove (it used to be
+                #  taken from the Inventory), and what is bought goes into the trove first, as the catches do, where
+                #  Craftzilla sees it; without the trove it goes to the Mog House storage or the delivery box as before
+                tv = None
+                if trove:
+                    import app_trove
+                    rid = rep["id"]
+                    tv = {"count": lambda i: app_trove.counts(cur, charid, {int(i)}).get(int(i), 0),
+                          "take": lambda i, k, seq: app_trove.take(cur, charid, int(i), int(k), rid, seq),
+                          "put": lambda i, k, seq: deliver(cur, charid, name, {int(i): int(k)}, "Auction House",
+                                                           storage=True, trove=rid, seq=seq)}
+                bought = [0]
+
+                def _deliver(c, cid, n, stacks):
+                    bought[0] += 1
+                    return deliver(c, cid, n, stacks, "Auction House", trove=rep["id"] if trove else None, seq=f"m{bought[0]}.")
+                market_lines = mk.apply(cur, charid, name, rep["market"], _deliver,
+                                        _name, market_fees(), int(hc[0]) if hc else 0, trove=tv)
                 for line in market_lines:
                     log(f"{name}: {line}")
                     if news is not None:
