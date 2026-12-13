@@ -1047,6 +1047,7 @@ do
         for w in tostring(line):gmatch('[^%s,%.]+') do words[w] = true end
     end
     words.pact2 = words.pact1 -- (this stand-in cannot require squad_summoner; the server sends pact2 with pact1, test_gambits_smn_wsset.lua)
+    words.pact3 = words.pact1 -- (0.4.39: the Weakness pacts, sent with them too; Stock Summoner needs pact3)
     S.server.caps = words
     xi.ecosystem = xi.ecosystem or { DRAGON = 9, UNDEAD = 18, ARCANA = 3 }
     check(words.noteco1 == true, 'the caps line carries noteco1 with the r65 map server')

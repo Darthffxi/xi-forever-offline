@@ -481,6 +481,45 @@ do
     enemy.sdt = nil
     S.combatTick(mira, master, enemy, clock + 300, nil, function() return xi.petId.IFRIT end)
     check(petName(mira) == 'IFRIT', 'Auto, nothing stands out: the default pick (here Ifrit), as before')
+
+    -- (2026-12-11, the owner's DEV test: Hastega borrowed Garuda from Leviathan and Garuda stayed all fight) under Auto a pact
+    -- that borrowed another avatar hands the choice back to Auto: after the set's next-rule moment, without the 45 s hold
+    local savedRules = S.getRules
+    S.getRules = function() return {} end -- (no pact rules here: only the avatar choice is tested)
+    reset(mira)
+    master.cv = {}
+    choose(0)
+    enemy.sdt = { [xi.element.WATER] = 2.0 } -- (+1: a switch needs at least one resistance rank)
+    S.summon(mira, 'GARUDA', clock + 401, nil, 0) -- (the borrow, as progressIntent leaves it under Auto, its pact done)
+    check(petName(mira) == 'GARUDA', 'the borrow: Garuda is out')
+    mira.lv.SMN_BORROWED, mira.lv.SMN_LAST_TGT = 1, 0
+    mira.lv.SMN_SWAP_NEXT, mira.lv.SMN_RETURN_GRACE = clock + 446, clock + 404
+    S.combatTick(mira, master, enemy, clock + 402, nil, nil)
+    check(petName(mira) == 'GARUDA', 'right after the pact: Garuda stays for the set\'s next rule (RETURN_GRACE)')
+    if mira.pet and mira.pet.used and #mira.pet.used > 0 then
+        pactGoesOff(mira) -- (Garuda's own Hastega of that tick goes off: its pact is done)
+    end
+    mira.lv.SMN_RETURN_GRACE = clock + 404
+    S.combatTick(mira, master, enemy, clock + 405, nil, nil)
+    check(petName(mira) == 'LEVIATHAN', 'then Auto brings Leviathan back, inside the 45 s switch hold (it was borrowed)')
+    check((mira.lv.SMN_BORROWED or 0) == 0 and mira.lv.SMN_LAST_TGT == enemy:getID(), 'the borrow is over; the enemy is marked as looked at')
+
+    -- a switch the hold stopped is tried again later (before: never again in that fight)
+    reset(mira)
+    master.cv = {}
+    choose(0)
+    S.summon(mira, 'GARUDA', clock + 500, nil, 0)
+    mira.lv.SMN_SWAP_NEXT, mira.lv.SMN_LAST_TGT = clock + 545, 0
+    S.combatTick(mira, master, enemy, clock + 510, nil, nil)
+    check(petName(mira) == 'GARUDA' and (mira.lv.SMN_LAST_TGT or 0) == 0, 'switch hold on: Garuda for now, the enemy not marked')
+    S.combatTick(mira, master, enemy, clock + 546, nil, nil)
+    check(petName(mira) == 'LEVIATHAN', 'hold over: Auto switches to Leviathan')
+    do
+        local src = assert(io.open(LUA_DIR .. '/squad_summoner.lua', 'rb')):read('*a')
+        check(src:find("or choiceNow == 0) and 1 or 0)", 1, true) and src:find("if choiceNow == 0 then\n            mob:setLocalVar('SMN_LAST_TGT', 0)", 1, true),
+              'squad_summoner.lua progressIntent: a pact that switches avatars under Auto marks the borrow and clears the look')
+    end
+    S.getRules = savedRules
     enemy.sdt, xi.combat, xi.element = nil, savedCombat, savedElement
     master.cv, master.lv, master.effects, master.printed = {}, {}, {}, {}
 end
@@ -762,6 +801,8 @@ end
 xi.squad.levelsFor = function(mate) return mate.jobs[mate.mjob].level, 0, 0 end
 local function run(line) out = {}; G.handle(gp, line); return out end
 local function fields(line) return G.splitPlain(line, '|') end
+-- (2026-12-11) the hello answer among its lines (caps lines come before it once the server has caps beyond the hello line)
+local function helloLine(lines) for _, l in ipairs(lines) do if l:find('|hello|', 1, true) then return l end end return lines[1] end
 local caps = fields(run('hello 1')[1])
 check((caps[8] or ''):find('smn') and (caps[8] or ''):find('wsset'), 'hello carries the capabilities smn and wsset')
 
@@ -1015,9 +1056,9 @@ section('Blood Pacts as Rule Set rules (G_REACTION::PACT, cap pact1, Gambits 0.4
 local R = require('modules/custom/lua/squad_rulesets')
 SquadPactEngine = nil
 check(R.pactProblem('CLAW', 'TARGET') ~= nil, 'an older map server (no SquadPactEngine): a pact rule is refused, with the reason')
-check(not (fields(run('hello 40')[1])[8] or ''):find('pact1'), '... and hello does not offer pact1')
+check(not (fields(helloLine(run('hello 40')))[8] or ''):find('pact1'), '... and hello does not offer pact1')
 SquadPactEngine = function() return 1 end
-check((fields(run('hello 41')[1])[8] or ''):find('pact1'), 'with the engine: hello carries pact1')
+check((fields(helloLine(run('hello 41')))[8] or ''):find('pact1'), 'with the engine: hello carries pact1')
 check(R.pactProblem('CLAW', 'TARGET') == nil and R.pactProblem('CLAW', 'TRIGGER_SELF_ACTION_TARGET') == nil,
     'Claw on Enemy / Self->Enemy: fine')
 check(R.pactProblem('CLAW', 'PARTY') ~= nil, 'Claw on a party target: refused (it goes on the enemy)')
@@ -1134,7 +1175,7 @@ check(S.avatarReady({ getCurrentAction = function() return 1 end, getID = functi
     'sizes unknown: the old margin (3 + 1 = 4)')
 
 -- default avatar None (10): no avatar of its own; one only for a pact, released when the pact is done
-check((fields(run('hello 60')[1])[8] or ''):find('smn4'), 'hello carries smn4 (the avatar choice None)')
+check((fields(helloLine(run('hello 60')))[8] or ''):find('smn4'), 'hello carries smn4 (the avatar choice None)')
 check(fields(run('sms 61 1 10 1 2 2 0 0 1')[1])[3] == 'smn', 'the avatar choice 10 (None) is accepted')
 S.state[kiri:getID()] = nil
 kiri.lv = { SQUAD_ID = 301, SQUAD_PACT_RULES = 1 }
@@ -1162,7 +1203,7 @@ S.state[kiri:getID()] = nil
 xi.element = { FIRE = 1, ICE = 2, WIND = 3, EARTH = 4, THUNDER = 5, WATER = 6, LIGHT = 7, DARK = 8 }
 xi.combat = xi.combat or {}
 xi.combat.magicBurst = { getMagicBurstTier = function(t, el) return (t.burst and t.burst[el]) or 0 end }
-check((fields(run('hello 70')[1])[8] or ''):find('pact2'), 'hello carries pact2 (Burst pact)')
+check((fields(helloLine(run('hello 70')))[8] or ''):find('pact2'), 'hello carries pact2 (Burst pact)')
 check(R.pactProblem('BURST', 'TARGET') == nil and R.pactProblem('BURST', 'PARTY') ~= nil, 'Burst pact: on the enemy only')
 local burstRule = { on = true, target = 'TARGET', cond = { 'MB_AVAILABLE', 0 }, action = { 'pact', 'BURST' } }
 check(R.unusableReason(burstRule, { job = 15, level = 9 }) ~= nil and R.unusableReason(burstRule, { job = 15, level = 10 }) == nil,
@@ -1191,6 +1232,122 @@ ES.server.caps.pact2 = true
 local burstNames, burstLabels = Ed.pact_choices({ { name = 'CLAW', avatar = 'GARUDA', kind = 'rage', level = 1, usable = true } }, nil)
 check(burstNames[1] == 'BURST' and burstLabels.BURST == Ed.BURST_PACT_LABEL, 'the picker offers Burst pact first (cap pact2)')
 check(Ed.action_text({ kind = 'pact', name = 'BURST' }) == 'Burst pact', 'a Burst pact rule reads "Burst pact"')
+
+-- (2026-12-11, Discord thecursedcometh / Jaymz) the elemental weakness from the resistance rank, "Auto (weakness)", and the two
+-- Weakness pacts. The stand-in mods are the server's ids (mod.codegen.lua); the data table rows as element_tables.lua:
+-- [5] SDT, [6] RES_RANK, [7] NULL, [8] ABSORB
+section('2026-12-11: elemental weakness by resistance rank, Auto (weakness), Weakness pact (element / physical)')
+do
+    local M_ = { FIRE_SDT = 54, ICE_SDT = 55, WIND_SDT = 56, EARTH_SDT = 57, THUNDER_SDT = 58, WATER_SDT = 59, LIGHT_SDT = 60, DARK_SDT = 61,
+                 FIRE_RES_RANK = 192, ICE_RES_RANK = 193, WIND_RES_RANK = 194, EARTH_RES_RANK = 195, THUNDER_RES_RANK = 196,
+                 WATER_RES_RANK = 197, LIGHT_RES_RANK = 198, DARK_RES_RANK = 199, ICE_NULL = 470, ICE_ABSORB = 480,
+                 SLASH_SDT = 49, PIERCE_SDT = 50, IMPACT_SDT = 51, HTH_SDT = 52 }
+    for k, v in pairs(M_) do xi.mod[k] = v end
+    local E = xi.element
+    xi.data = xi.data or {}
+    xi.data.element = xi.data.element or {}
+    xi.data.element.dataTable = {}
+    for name, id in pairs({ FIRE = E.FIRE, ICE = E.ICE, WIND = E.WIND, EARTH = E.EARTH, THUNDER = E.THUNDER, WATER = E.WATER, LIGHT = E.LIGHT, DARK = E.DARK }) do
+        xi.data.element.dataTable[id] = { 0, 0, 0, 0, xi.mod[name .. '_SDT'], xi.mod[name .. '_RES_RANK'], xi.mod[name .. '_NULL'] or 0, xi.mod[name .. '_ABSORB'] or 0 }
+    end
+    xi.combat.damage = { magicalElementSDT = function(t, el)
+        return 1 + t:getMod(xi.data.element.dataTable[el][5]) / 10000
+    end }
+    -- the Crab family of mob_resistances.sql: fire -2, ice -3, wind -2, earth -2, lightning -3, water +2, light -2, dark -2
+    local crab = newEntity({ id = 610, name = 'Clipper', mob = true })
+    for name, rank in pairs({ FIRE = -2, ICE = -3, WIND = -2, EARTH = -2, THUNDER = -3, WATER = 2, LIGHT = -2, DARK = -2 }) do
+        crab.mods[xi.mod[name .. '_RES_RANK']] = rank
+    end
+    check(S.elementScore(crab, 'ICE') == 3 and S.elementScore(crab, 'THUNDER') == 3 and S.elementScore(crab, 'WIND') == 2
+        and S.elementScore(crab, 'WATER') == -2, 'a crab: ice and lightning weakest by rank (no elemental SDT in the data)')
+    local best = S.bestFor(crab, 75, nil, nil)
+    check(best == 'SHIVA', 'Auto (weakness) against a crab: Shiva (was the default pick: Garuda): ' .. tostring(best))
+    check(S.bestFor(crab, 75, nil, 'RAMUH') == 'RAMUH', '... Ramuh already out: Ramuh stays (as weak, no switch)')
+    local plain = newEntity({ id = 611, name = 'Plain', mob = true })
+    check(S.bestFor(plain, 75, nil, nil) == nil, 'a monster with no weakness: nothing stands out (Auto keeps its default)')
+    local nulled = newEntity({ id = 612, name = 'IceNull', mob = true })
+    nulled.mods[xi.mod.ICE_RES_RANK], nulled.mods[xi.mod.ICE_NULL] = -3, 1
+    check(S.elementScore(nulled, 'ICE') == false, 'an element it nullifies: never chosen')
+    local sdtOnly = newEntity({ id = 613, name = 'SdtOnly', mob = true })
+    sdtOnly.mods[xi.mod.FIRE_SDT] = 5000
+    check(S.bestFor(sdtOnly, 75, nil, nil) == 'IFRIT', 'an elemental SDT (+50% fire) still counts: Ifrit')
+
+    -- Weakness pact (element)
+    S.state[kiri:getID()] = nil
+    kiri.lv = { SQUAD_ID = 301, SQUAD_PACT_RULES = 1 }
+    kiri.pet, kiri.lvl, kiri.engaged = nil, 75, true
+    check(S.weakElementPact(kiri, gp, crab) == 'BLIZZARD_IV', 'Weakness pact (element), a crab at 75: Blizzard IV (Shiva)')
+    kiri.lvl = 40
+    check(S.weakElementPact(kiri, gp, crab) == 'BLIZZARD_II', '... at 40: Blizzard II')
+    kiri.lvl = 75
+    kiri.pet = newPet(xi.petId.RAMUH)
+    check(S.weakElementPact(kiri, gp, crab) == 'THUNDER_IV', '... Ramuh out (as weak): Thunder IV, no switch')
+    kiri.pet = newPet(xi.petId.IFRIT)
+    check(S.weakElementPact(kiri, gp, plain) == 'FIRE_IV', 'no weakness, Ifrit out: Ifrit\'s own Fire IV (no switch)')
+    kiri.pet = nil
+    kiri.lvl = 9
+    check(S.weakElementPact(kiri, gp, crab) == nil, 'below level 10: no magic pact yet (the rule tries the next one)')
+    kiri.lvl = 75
+    check(R.pactProblem('WEAK_ELEMENT', 'TARGET') == nil and R.pactProblem('WEAK_ELEMENT', 'PARTY') ~= nil,
+        'Weakness pact (element): on the enemy only')
+    local weRule = { on = true, target = 'TARGET', cond = { 'ALWAYS' }, action = { 'pact', 'WEAK_ELEMENT' } }
+    check(R.unusableReason(weRule, { job = 15, level = 9 }) ~= nil and R.unusableReason(weRule, { job = 15, level = 10 }) == nil,
+        '... from level 10 (the II pacts)')
+    check(S.requestFromEngine(kiri, crab, S.WEAK_IDS.WEAK_ELEMENT, 1) == true and S.state[kiri:getID()].intent.name == 'BLIZZARD_IV',
+        'the engine\'s request (ability ' .. S.WEAK_IDS.WEAK_ELEMENT .. ') becomes Blizzard IV against a crab')
+    S.state[kiri:getID()] = nil
+
+    -- Weakness pact (physical)
+    local bird = newEntity({ id = 614, name = 'Bird', mob = true })
+    bird.mods[xi.mod.PIERCE_SDT] = 2500
+    check(S.weakPhysicalPact(kiri, gp, bird) == 'CRESCENT_FANG' or S.weakPhysicalPact(kiri, gp, bird) == 'CLAW',
+        'Weakness pact (physical), a bird (+25% piercing): a piercing Rage: ' .. tostring(S.weakPhysicalPact(kiri, gp, bird)))
+    kiri.pet = newPet(xi.petId.GARUDA)
+    check(S.weakPhysicalPact(kiri, gp, bird) == 'CLAW', '... Garuda out: Claw (no switch)')
+    kiri.pet = nil
+    check(S.weakPhysicalPact(kiri, gp, crab) == nil and S.weakPhysicalPact(kiri, gp, plain) == nil,
+        'no physical weakness: nothing (the rule tries the next one)')
+    local corse = newEntity({ id = 615, name = 'Corse', mob = true })
+    corse.mods[xi.mod.SLASH_SDT], corse.mods[xi.mod.PIERCE_SDT], corse.mods[xi.mod.IMPACT_SDT] = -1250, -5000, 2500
+    local blunt = S.weakPhysicalPact(kiri, gp, corse)
+    check(blunt ~= nil and S.PHYS_TYPE[blunt] == 'BLUNT', 'a Corse (+25% blunt, less from slashing / piercing): a blunt Rage: ' .. tostring(blunt))
+    kiri.pet = newPet(xi.petId.SHIVA)
+    check(S.weakPhysicalPact(kiri, gp, corse) == 'RUSH', '... Shiva out at 75: Rush (her own blunt Rage)')
+    kiri.pet = nil
+    kiri.lvl = 5
+    local low = S.weakPhysicalPact(kiri, gp, bird)
+    check(low == 'POISON_NAILS', 'level 5 against a bird: Poison Nails (Carbuncle, the only avatar below 10): ' .. tostring(low))
+    kiri.lvl = 75
+    check(R.pactProblem('WEAK_PHYSICAL', 'TARGET') == nil, 'Weakness pact (physical): on the enemy')
+    local wpRule = { on = true, target = 'TARGET', cond = { 'ALWAYS' }, action = { 'pact', 'WEAK_PHYSICAL' } }
+    check(R.unusableReason(wpRule, { job = 15, level = 4 }) ~= nil and R.unusableReason(wpRule, { job = 15, level = 5 }) == nil,
+        '... from level 5 (Poison Nails, the first physical Rage)')
+    check(S.requestFromEngine(kiri, bird, S.WEAK_IDS.WEAK_PHYSICAL, 1) == true and S.PHYS_TYPE[S.state[kiri:getID()].intent.name] == 'PIERCE',
+        'the engine\'s request becomes a piercing Rage against a bird')
+    S.state[kiri:getID()] = nil
+    check(S.requestFromEngine(kiri, plain, S.WEAK_IDS.WEAK_PHYSICAL, 1) == false, '... against a monster with no physical weakness: not taken on')
+    S.state[kiri:getID()] = nil
+    kiri.engaged = nil
+    local capsText = table.concat(fields(run('hello 71')[1]) or {}, '|')
+    for _, line in ipairs(run('hello 72')) do capsText = capsText .. '|' .. line end
+    check(capsText:find('pact3', 1, true) ~= nil, 'the server offers pact3 (the Weakness pacts, on the caps line)')
+
+    -- the editor
+    ES.server.caps.pact3 = true
+    local names, labels = Ed.pact_choices({ { name = 'CLAW', avatar = 'GARUDA', kind = 'rage', level = 1, usable = true } }, nil)
+    check(names[1] == 'BURST' and names[2] == 'WEAK_PHYSICAL' and names[3] == 'WEAK_ELEMENT' and names[4] == 'CLAW'
+        and labels.WEAK_ELEMENT == Ed.WEAK_PACT_LABEL.WEAK_ELEMENT, 'the picker: Burst pact, Weakness pact (physical), (element), then the pacts')
+    ES.server.caps.pact3 = nil
+    local oldNames = Ed.pact_choices({}, nil)
+    check(#oldNames == 1 and oldNames[1] == 'BURST', 'an older server (no pact3): no Weakness pacts offered')
+    check(Ed.action_text({ kind = 'pact', name = 'WEAK_PHYSICAL' }) == 'Weakness pact (physical)'
+        and Ed.action_text({ kind = 'pact', name = 'WEAK_ELEMENT' }) == 'Weakness pact (element)', 'the rules read "Weakness pact (...)"')
+    local stockNames = {}
+    for _, r in ipairs(Ed.STOCK_TEMPLATES.SMN.rules) do stockNames[#stockNames + 1] = r.name end
+    local joined = table.concat(stockNames, ',')
+    check(joined:find('WEAK_PHYSICAL,WEAK_ELEMENT', 1, true) ~= nil and not joined:find('CLAW', 1, true),
+        'Stock Summoner: Weakness pact (physical), then (element), instead of Claw: ' .. joined)
+end
 
 -- the Summoner section: how many pact rules the chosen set has, and the copy into a Rule Set
 local smnFields = fields(run('smg 50 1')[1])
