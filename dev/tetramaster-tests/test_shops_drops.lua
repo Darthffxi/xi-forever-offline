@@ -42,6 +42,10 @@ local D = require('modules/custom/lua/tetramaster_data')
 
 local failures, checks = 0, 0
 local function check(ok, msg) checks = checks + 1; if not ok then failures = failures + 1; print('FAIL: ' .. msg) end end
+local Cards = require('modules/custom/lua/tetramaster_cards')
+local Looks = require('modules/custom/lua/tetramaster_monster_cards')
+-- the card id in a saved TM_A value (2026-12-12: ids above 255 keep their high bits at 262144 and up)
+local function cardId(a) return a % 256 + 256 * math.floor(a / 262144) end
 
 local zone = newZone(230, 'Southern_San_dOria')
 local function newPlayer()
@@ -159,9 +163,15 @@ for k = 1, 5000 do
 end
 local n = q.vars.TM_N or 0
 check(n > 50 and n < 160, 'goblins: about 1 in 50 kills drops a card, got ' .. n .. ' in 5000')
-local onlyGoblin = true
-for i = 1, n do if q.vars['TM_A' .. i] % 256 ~= 1 then onlyGoblin = false end end
-check(onlyGoblin, 'goblins only drop the Goblin card')
+local onlyGoblin, family, look = true, 0, 0
+local thugLook = Looks.cards['Goblin_Thug']
+for i = 1, n do
+    local id = cardId(q.vars['TM_A' .. i])
+    if id == 1 then family = family + 1 elseif id == thugLook then look = look + 1 else onlyGoblin = false end
+end
+check(thugLook ~= nil and thugLook > Cards.POL_COUNT, 'Goblin Thug has a monster card')
+check(onlyGoblin, 'goblins only drop the Goblin card or their own monster card')
+check(family > 15 and look > 15, 'goblins drop both kinds, got ' .. family .. ' Goblin and ' .. look .. ' monster cards')
 -- a family without cards drops nothing
 local r = newPlayer()
 for k = 1, 2000 do death(mob('Slime', 8, false, 20), r, true, false) end
@@ -169,22 +179,85 @@ check((r.vars.TM_N or 0) == 0, 'slimes drop no cards')
 -- low-level Tonberries never drop the Rare+ ones; NMs can drop Epic but never Legendary
 local t = newPlayer()
 for k = 1, 3000 do death(mob('Tonberry_Stalker', 71, false, 20), t, true, false) end
-for i = 1, (t.vars.TM_N or 0) do check(D.tier(t.vars['TM_A' .. i] % 256) <= 2, 'low-level drop tier') end
+for i = 1, (t.vars.TM_N or 0) do check(D.tier(cardId(t.vars['TM_A' .. i])) <= 2, 'low-level drop tier') end
 local u = newPlayer()
 for k = 1, 400 do death(mob('Some_Tonberry_NM', 71, true, 60), u, true, false) end
 local maxTier = 0
-for i = 1, (u.vars.TM_N or 0) do maxTier = math.max(maxTier, D.tier(u.vars['TM_A' .. i] % 256)) end
+for i = 1, (u.vars.TM_N or 0) do maxTier = math.max(maxTier, D.tier(cardId(u.vars['TM_A' .. i]))) end
 check((u.vars.TM_N or 0) > 20 and maxTier <= 4, 'NM drops up to Epic, got ' .. tostring(u.vars.TM_N) .. ' cards, tier ' .. maxTier)
 -- named fight
 local v = newPlayer()
 for k = 1, 300 do death(mob('King_Behemoth', 39, true, 85), v, true, false) end
 local kb = 0
-for i = 1, (v.vars.TM_N or 0) do if v.vars['TM_A' .. i] % 256 == 237 then kb = kb + 1 end end
+for i = 1, (v.vars.TM_N or 0) do if cardId(v.vars['TM_A' .. i]) == 237 then kb = kb + 1 end end
 check(kb > 8 and kb < 45 and kb == v.vars.TM_N, 'King Behemoth drops Behemoth King about 8%, got ' .. kb)
 -- beastmaster pets and monstrosity players get nothing
 local w = newPlayer(); w.job = 23
 for k = 1, 500 do death(mob('Goblin_Thug', 58, false, 20), w, true, false) end
 check((w.vars.TM_N or 0) == 0, 'no cards for monstrosity')
+
+-- monster cards (2026-12-12): a monster drops the card of its look
+do
+    check(Cards.COUNT == 459 and Cards.POL_COUNT == 250, 'card counts 459 / 250, got ' .. tostring(Cards.COUNT) .. ' / ' .. tostring(Cards.POL_COUNT))
+    local tierCount = { 0, 0, 0, 0, 0 }
+    for id = Cards.POL_COUNT + 1, Cards.COUNT do
+        local cd = Cards.get(id)
+        check(cd ~= nil and cd.attack ~= nil and cd.pdef ~= nil and cd.mdef ~= nil and ('PMXA'):find(cd.type, 1, true) ~= nil, 'card ' .. id .. ' reads')
+        tierCount[D.tier(id)] = tierCount[D.tier(id)] + 1
+    end
+    check(tierCount[1] == 35 and tierCount[2] == 75 and tierCount[3] == 52 and tierCount[4] == 20 and tierCount[5] == 27,
+        'monster card tiers 35/75/52/20/27, got ' .. table.concat(tierCount, '/'))
+    local names = {}
+    for id = 1, Cards.COUNT do
+        local nm = Cards.get(id).name
+        if id > Cards.POL_COUNT then check(names[nm] == nil, 'monster card name used twice: ' .. nm) end
+        names[nm] = true
+    end
+    for name, id in pairs(Looks.cards) do
+        if id <= Cards.POL_COUNT or id > Cards.COUNT then check(false, 'drop table: ' .. name .. ' gives card ' .. tostring(id)) break end
+    end
+
+    -- a crab has no family card: only its monster card, about 1 kill in 50
+    local crab = Looks.cards['River_Crab']
+    check(crab ~= nil and D.tier(crab) == 1, 'River Crab has a Common monster card')
+    math.randomseed(21)
+    local a = newPlayer()
+    for k = 1, 5000 do death(mob('River_Crab', 77, false, 8), a, true, false) end
+    local na, allCrab = a.vars.TM_N or 0, true
+    for i = 1, na do if cardId(a.vars['TM_A' .. i]) ~= crab then allCrab = false end end
+    check(na > 60 and na < 150 and allCrab, 'crabs: about 1 in 50 kills gives the Crab card, got ' .. na)
+    -- the saved card reads back whole (id above 255)
+    local big = nil
+    for name, id in pairs(Looks.cards) do if id > 300 and D.tier(id) <= 2 then big = name break end end
+    local b2 = newPlayer()
+    for k = 1, 3000 do death(mob(big, 77, false, 40), b2, true, false) end
+    check((b2.vars.TM_N or 0) > 20 and cardId(b2.vars.TM_A1) == Looks.cards[big] and b2.vars.TM_A1 >= 262144,
+        'a card above 255 is saved with its high bits: ' .. tostring(big) .. ' -> ' .. tostring(b2.vars.TM_A1))
+    commands.tm.onTrigger(b2, 'cards')
+    local listed = false
+    for _, line in ipairs(b2.lines) do if line:find(Cards.get(Looks.cards[big]).name, 1, true) then listed = true end end
+    check(listed, 'the monster card is listed by name in !tm cards')
+    -- a Rare monster card needs a monster of level 30 or more; a notorious monster gives its card far more often
+    local rare = nil
+    for name, id in pairs(Looks.cards) do if D.tier(id) == 3 and not Looks.bosses[name] then rare = name break end end
+    local lo, hi, nmp = newPlayer(), newPlayer(), newPlayer()
+    for k = 1, 4000 do death(mob(rare, 77, false, 20), lo, true, false) end
+    for k = 1, 4000 do death(mob(rare, 77, false, 50), hi, true, false) end
+    for k = 1, 400 do death(mob(rare, 77, true, 50), nmp, true, false) end
+    check((lo.vars.TM_N or 0) == 0, 'Rare monster card: none below level 30, got ' .. tostring(lo.vars.TM_N))
+    check((hi.vars.TM_N or 0) > 5 and (hi.vars.TM_N or 0) < 45, 'Rare monster card: about 1 in 200, got ' .. tostring(hi.vars.TM_N) .. ' in 4000')
+    check((nmp.vars.TM_N or 0) > 35 and (nmp.vars.TM_N or 0) < 90, 'notorious monster: about 15%, got ' .. tostring(nmp.vars.TM_N) .. ' in 400')
+    -- a boss a card is named after gives it at the notorious chance even when not flagged notorious
+    local boss = nil
+    for name in pairs(Looks.bosses) do boss = name break end
+    local bp = newPlayer()
+    for k = 1, 400 do death(mob(boss, 77, false, 75), bp, true, false) end
+    check((bp.vars.TM_N or 0) > 35 and (bp.vars.TM_N or 0) < 90, 'boss card about 15%: ' .. tostring(boss) .. ' gave ' .. tostring(bp.vars.TM_N) .. ' in 400')
+    -- !tmgive with an id above 255, then selling it at a trader keeps the collection straight
+    local g = newPlayer(); g.gm = 1
+    commands.tmgive.onTrigger(g, '459', '2')
+    check(g.vars.TM_N == 2 and cardId(g.vars.TM_A1) == 459 and cardId(g.vars.TM_A2) == 459, '!tmgive 459 gives card 459')
+end
 
 -- the launcher's sliders (settings/main.lua TM_*)
 xi.settings = { main = { TM_CARD_DROP_RATE = 0 } }
@@ -211,7 +284,9 @@ end
 got = c.vars.TM_N or 0
 check(got > 100 and got < 200, 'caskets: about 15% give a card, got ' .. got .. ' in 1000')
 local tiers = { 0, 0, 0, 0, 0 }
-for i = 1, got do local id = c.vars['TM_A' .. i] % 256; tiers[D.tier(id)] = tiers[D.tier(id)] + 1 end
+local monsterCards = 0
+for i = 1, got do local id = cardId(c.vars['TM_A' .. i]); tiers[D.tier(id)] = tiers[D.tier(id)] + 1; if id > Cards.POL_COUNT then monsterCards = monsterCards + 1 end end
+check(monsterCards == 0, 'caskets never give monster cards, got ' .. monsterCards)
 check(tiers[4] == 0 and tiers[5] == 0, 'no Epic or Legendary casket cards below level 50')
 local closed = newPlayer()
 for k = 1, 300 do

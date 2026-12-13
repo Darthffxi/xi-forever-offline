@@ -450,18 +450,21 @@ def tetra_cards(cur, charid):
     """(2026-11-25) The character's Tetra Master cards, as the server keeps them (modules/custom/lua/tetramaster.lua):
     TM_STARTER = 1 once Luto Mewrilah gave the starter deck (that unlocks Tetra Master in the app); TM_N cards,
     TM_A<i> = id + 256 * arrows + 65536 * class, TM_B<i> = attack + 256 * physical + 65536 * magical defence;
-    TM_D1..TM_D5 the deck (card numbers)."""
+    TM_D1..TM_D5 the deck (card numbers).
+    (2026-12-12) Monster cards have ids above 255: the id's high bits sit at 262144 and up in TM_A. The app and the
+    hub only know cards 1-250 so far, so the monster cards (and deck places holding one) are left out here."""
     v = {str(k): int(val or 0) for k, val in _all(cur, "SELECT varname, value FROM char_vars WHERE charid = ? AND varname LIKE ?",
                                                     (charid, "TM_%"))}
     cards = []
     for i in range(1, min(v.get("TM_N", 0), 200) + 1):
         a, b = v.get(f"TM_A{i}", 0), v.get(f"TM_B{i}", 0)
-        cid = a % 256
+        cid = a % 256 + 256 * (a // 262144)
         if a <= 0 or not 1 <= cid <= 250:
             continue
         cards.append({"uid": i, "id": cid, "arrows": (a // 256) % 256, "type": TM_TYPES[(a // 65536) % 4],
                       "atk": b % 256, "pdef": (b // 256) % 256, "mdef": (b // 65536) % 256})
-    deck = [v.get(f"TM_D{k}", 0) for k in range(1, 6) if v.get(f"TM_D{k}", 0)]
+    known = {c["uid"] for c in cards}
+    deck = [v.get(f"TM_D{k}", 0) for k in range(1, 6) if v.get(f"TM_D{k}", 0) in known]
     return {"unlocked": v.get("TM_STARTER", 0) == 1, "cards": cards, "deck": deck}
 
 
@@ -1059,12 +1062,12 @@ def apply_reports(conn, reports, log=print, trove=False, news=None):
                 if kind not in ("X", "A") or not 1 <= uid <= 200:
                     continue
                 row = _one(cur, "SELECT value FROM char_vars WHERE charid = ? AND varname = ?", (charid, f"TM_A{uid}"))
-                if not row or int(row[0]) % 256 != cid:
+                if not row or int(row[0]) % 256 + 256 * (int(row[0]) // 262144) != cid:   # the whole id (2026-12-12)
                     continue                          # that card was sold or changed in the game since
                 a = int(row[0])
                 old = TM_TYPES[(a // 65536) % 4]
                 if TM_TYPES.index(kind) > TM_TYPES.index(old):
-                    a = (a % 65536) + 65536 * TM_TYPES.index(kind)
+                    a = (a % 65536) + 65536 * TM_TYPES.index(kind) + 262144 * (a // 262144)  # keeps a monster card's high id bits
                     cur.execute("UPDATE char_vars SET value = ? WHERE charid = ? AND varname = ?", (a, charid, f"TM_A{uid}"))
                     upgraded += 1
             # (2026-11-29) online Tetra Master matches finished in the app: counted in TM_PVP (20 earn a mount in the game)

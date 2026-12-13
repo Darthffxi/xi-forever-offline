@@ -125,6 +125,8 @@ song that plays and who made it.
 - **[Nalfey](https://github.com/Nalfey/TetraMaster)**: all the card art, character portraits, board graphics, coin,
   cursor and explosion animations and the sounds in `tetramaster/assets/` (his own redrawn work), and the original
   Tetra Master add-on for FFXI, whose rules our server version follows exactly. Used with his permission.
+- **SeraphisXI**: the pictures and card numbers behind the 209 monster cards (251-459) come from their MoogleTactics
+  add-on, used with their permission; pixelized to match Nalfey's cards and refitted to Tetra Master's rules.
 - Cinzel font: Natanael Gama (SIL Open Font License).
 - Kanit font (the lettering on the XIFO banner): Cadson Demak (SIL Open Font License).
 - Righteous font (the neon sign on the XIFO banner): Astigmatic (SIL Open Font License).

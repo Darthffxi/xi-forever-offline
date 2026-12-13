@@ -1,0 +1,210 @@
+new_id,name,tier,code,attack,type,pdef,mdef,strength,element,mt_stars,mt_numbers,level_from,expansion,monsters_with_this_look,stats_taken_from,strongest_with_this_look,source_portrait,species,server_monsters,server_notorious,models
+251,Bumblebee,Common,0M00,0,M,0,0,0,earth,1,2/1/2/2,1,Original (Vana'diel),15,Bumblebee,Soldier Pephredo,m273.png,yellow_bee,24,6,273
+252,Calf,Common,0M00,0,M,0,0,0,earth,1,4/1/1/1,1,Original (Vana'diel),3,Calf [Herd2],Calf,m2920.png,sheep,3,0,2920
+253,Crab,Common,0P00,0,P,0,0,0,ice,1,1/2/2/2,1,Original (Vana'diel),80,River Crab,Ayapec,m356.png,crab,133,29,356 357 358
+254,Forest Hare,Common,0P00,0,P,0,0,0,thunder,1,1/2/2/2,1,Original (Vana'diel),21,Wild Rabbit,Void Hare,m268.png,rabbit,30,7,268
+255,Lizard,Common,0P00,0,P,0,0,0,earth,1,2/2/2/1,1,Original (Vana'diel),38,Grylio,Amemet,m328.png,hill_lizard,60,15,328 329
+256,Opo-opo,Common,0M00,0,M,0,0,0,earth,1,2/2/1/2,1,Rise of the Zilart,15,Nutcracker,Tipha,m416.png,opo_opo,24,7,416
+257,Raid Raptor,Common,0P00,0,P,0,0,0,earth,1,1/2/1/3,1,Treasures of Aht Urhgan,12,Raid Raptor,Venomfang,m317.png,raptor,18,4,317
+258,Wraith Bat,Common,1P00,1,P,0,0,1,thunder,1,2/1/2/2,1,Original (Vana'diel),101,Wraith Bat,Hazhalm Bats,m256.png,bat,188,12,256 260
+259,Beetle,Common,0P10,0,P,1,0,1,wind,1,1/1/3/3,1,Original (Vana'diel),29,Scarab Beetle,Raker Bee,m408.png,beetle,42,14,408 409
+260,Cardian,Common,1P10,1,P,1,0,2,light,1,3/2/2/1,1,Original (Vana'diel),54,Two of Coins,King of Swords,m431.png,batons,60,22,431
+261,Funguar,Common,1P01,1,P,0,1,2,light,1,2/3/1/2,1,Original (Vana'diel),35,Forest Funguar,Fairy Ring,m376.png,funguar,48,14,376
+262,Hound,Common,1P10,1,P,1,0,2,dark,1,2/2/3/1,1,Original (Vana'diel),35,Mad Fox,Gorehound,m364.png,hound,46,13,364
+263,Huge Hornet,Common,1M01,1,M,0,1,2,wind,1,4/1/1/2,1,Original (Vana'diel),26,Huge Hornet,Rummager Beetle,m272.png,yellow_bee,33,9,272
+264,Magic Pot,Common,1P10,1,P,1,0,2,ice,1,1/2/4/1,1,Rise of the Zilart,35,Jackpot,Olla Grande,m412.png,magic_pot,38,12,412
+265,Morbol,Common,1P10,1,P,1,0,2,light,1,2/3/2/1,1,Rise of the Zilart,23,Kedgebelly Kate,Awoken Morbol Emperor,m380.png,morbol,29,14,380 381
+266,Pugil,Common,1M10,1,M,1,0,2,water,1,3/1/2/2,1,Original (Vana'diel),62,Mud Pugil,Quagmire Pugil,m348.png,pugil,96,14,348
+267,Sapling,Common,1P10,1,P,1,0,2,light,1,2/2/2/2,1,Original (Vana'diel),25,Walking Sapling,Leshonki,m392.png,sapling,40,10,392
+268,Seeker,Common,1M11,1,M,1,1,3,fire,1,1/1/2/4,1,Original (Vana'diel),18,Pyracmon,Margygr,m264.png,ahriman,25,10,264
+269,Tunnel Worm,Common,1P11,1,P,1,1,3,water,1,2/4/1/1,1,Original (Vana'diel),22,Stone Eater,Ground Guzzler,m424.png,worm,35,6,424
+270,Doll,Common,2P10,2,P,1,0,3,ice,1,3/4/1/1,1,Rise of the Zilart,35,Eraser,Faust,m304.png,doll,58,37,304 305
+271,Manticore,Common,1M11,1,M,1,1,3,earth,1,2/1/2/4,1,Rise of the Zilart,19,Satyral,Frostmane,m402.png,manticore,24,9,402
+272,Orcish Warmachine,Common,2P11,2,P,1,1,4,fire,1,3/2/3/1,1,Original (Vana'diel),11,Orcish Stonelauncher,Reaper Clan Warmachine,m428.png,orcish_warmachine,14,7,428
+273,Tiger,Common,1P21,1,P,2,1,4,thunder,1,1/1/4/3,1,Original (Vana'diel),29,Plumbago,Saehrimnir,m308.png,tiger,42,19,308 2386
+274,Tiny Mandragora,Common,1P12,1,P,1,2,4,earth,1,1/3/1/4,1,Original (Vana'diel),16,Tiny Mandragora,Murderous Mandragora,m300.png,mandragora,22,5,300 2352
+275,Will-o-the-Wisp,Common,2P11,2,P,1,1,4,light,1,1/4/1/3,1,Original (Vana'diel),66,Balloon OHR,Ancient Bombs,m280.png,bomb,80,29,280 290 291 282 281
+276,Air Elemental,Common,2M11,2,M,1,1,4,thunder,1,3/2/1/4,1,Original (Vana'diel),4,Yagudos Elemental,Auspicious Entity Wind,m91002.png,air_elemental,4,2,91002
+277,Goblin Mugger,Common,1P21,1,P,2,1,4,wind,1,2/2/4/2,1,Original (Vana'diel),56,Goblin Thug,Sword Sorcerer Solisoq,m484.png,goblin,68,13,484 682 505 507 506 489 485 502 494 500 686
+278,Orcish Stonechucker,Common,2M21,2,M,2,1,5,fire,1,4/1/3/2,1,Original (Vana'diel),31,Orcish Grappler,Orcish Axeman,m624.png,orc,37,20,624 614 613 631 632 633
+279,Patrol Worm,Common,2M12,2,M,1,2,5,earth,1,3/2/1/4,1,Original (Vana'diel),7,Dirt Eater,Cave Worm,m425.png,worm,9,0,425
+280,Raptor,Common,2M12,2,M,1,2,5,fire,1,3/2/2/3,1,Original (Vana'diel),13,Tsaagan,Zmey Gorynych,m316.png,raptor,19,5,316
+281,Savanna Rarab,Common,2M21,2,M,2,1,5,earth,1,4/1/3/2,1,Original (Vana'diel),12,Savanna Rarab,Black Coney,m269.png,rabbit,21,6,269
+282,Sheep,Common,2P21,2,P,2,1,5,thunder,1,2/4/3/1,1,Original (Vana'diel),18,Thunderhead,Prickly Sheep,m340.png,sheep,23,6,340
+283,Slime,Common,2P21,2,P,2,1,5,water,1,2/2/4/2,1,Original (Vana'diel),61,Oil Slick RP,Berry Syrup,m292.png,slime,76,21,292 293
+284,Treant,Common,2P21,2,P,2,1,5,light,1,3/3/2/2,1,Original (Vana'diel),26,Kumbaba,Stcemqestcint,m388.png,treant,35,14,388 391
+285,Vulture,Common,2P12,2,P,1,2,5,wind,1,2/3/2/3,1,Original (Vana'diel),14,Vulture,Huginn,m444.png,bird,25,12,444
+286,Carrion Crow,Uncommon,3M21,3,M,2,1,6,wind,1,4/2/3/2,1,Original (Vana'diel),18,Carrion Crow,Muninn,m445.png,bird,31,12,445
+287,Orcish Grunt,Uncommon,3P21,3,P,2,1,6,wind,1,3/3/3/2,11,Original (Vana'diel),36,Orcish Grunt,Rojgnojs Right Hand,m612.png,orc,44,24,612 616 630 627 615 620 636 622 1003 1019 641 618 1015 625
+288,Leech,Uncommon,2P31,2,P,3,1,6,earth,1,2/4/4/2,11,Original (Vana'diel),43,Wadi Leech,Hazhalm Leech,m276.png,leech,69,12,276
+289,Evil Weapon,Uncommon,2M22,2,M,2,2,6,light,1,4/3/2/4,11,Original (Vana'diel),35,Poltergeist,Brigandish Blade,m451.png,evil_weapon,40,18,451 478 422 461 468 467 477
+290,Ghost,Uncommon,2P22,2,P,2,2,6,dark,1,2/4/3/4,11,Chains of Promathia,62,Erdgeist,Airi,m368.png,ghost,77,34,368
+291,Scorpion,Uncommon,2P22,2,P,2,2,6,wind,1,2/4/3/4,11,Original (Vana'diel),41,Mine Scorpion,Mind-warped Scorpion,m284.png,scorpion,64,20,284 2243
+292,Skeleton Warrior,Uncommon,2P22,2,P,2,2,6,ice,1,2/2/5/4,11,Original (Vana'diel),48,Skeleton Warrior GM,Bodach,m572.png,skeleton,63,14,572
+293,Dhalmel,Uncommon,2P31,2,P,3,1,6,thunder,1,2/5/5/2,11,Original (Vana'diel),12,Wild Dhalmel,Nightmare Dhalmel,m332.png,dhalmel,21,5,332
+294,Cockatrice,Uncommon,2P22,2,P,2,2,6,thunder,2,2/4/2/3,1,Rise of the Zilart,14,Kaneakeluh,Warblade Beak,m288.png,cockatrice,21,12,288
+295,Golem,Uncommon,2P22,2,P,2,2,6,ice,2,2/3/3/3,1,Rise of the Zilart,27,Ruebezahl,Suttung,m432.png,golem,32,21,432
+296,Goobbue,Uncommon,3P21,3,P,2,1,6,light,2,3/4/2/2,1,Original (Vana'diel),15,Urayuli,Lost Nantina,m296.png,goobbue,23,12,296
+297,Orcish Serjeant,Uncommon,2P31,2,P,3,1,6,fire,2,2/2/5/3,1,Original (Vana'diel),9,One-eyed Gwajboj,Darokbok of Clan Reaper,m629.png,orc,11,3,629 634 635
+298,Flytrap,Uncommon,3M22,3,M,2,2,7,light,2,5/2/2/3,21,Chains of Promathia,17,Flytrap,Lizardtrap,m1345.png,flytrap,30,10,1345
+299,Gadfly,Uncommon,3P22,3,P,2,2,7,earth,2,3/3/3/3,21,Original (Vana'diel),28,Gadfly,Farruca Fly,m448.png,fly,49,12,448
+300,Yagudo,Uncommon,3M22,3,M,2,2,7,fire,2,6/2/2/4,11,Original (Vana'diel),121,Juu Duzu the Whirlwind,Xuu Bhoqa the Enigma,m588.png,dynamis_yagudo,204,74,588 1082 1085 1084 1081 598 1083 584 583 580 591 587 596 590 582 593 603 604 601 606 605 1069 597 589 581 592 599 585 594 600 586 607 595 602
+301,Wanderer,Uncommon,3M22,3,M,2,2,7,light,2,5/2/3/4,21,Chains of Promathia,3,Wanderer,Deviator,m1111.png,wanderer,2,2,1111
+302,Antican,Uncommon,3P22,3,P,2,2,7,wind,2,3/4/3/4,31,Rise of the Zilart,57,Antican Faber,Centurio XX-I,m1263.png,antica,60,33,1263 1281 1297
+303,Bugard,Uncommon,3P22,3,P,2,2,7,earth,2,4/4/3/3,31,Chains of Promathia,16,Bugard,Bugard-X,m1351.png,bugard,26,7,1351
+304,Bugbear,Uncommon,3M22,3,M,2,2,7,wind,2,6/2/3/3,31,Chains of Promathia,12,Bugbear Servingman,Bugbear Matman,m90004.png,bugbear,12,6,90004
+305,Fomor,Uncommon,3P22,3,P,2,2,7,dark,2,3/6/2/3,31,Chains of Promathia,144,Fomor Samurai,Assimilators,m90000.png,fomor,145,74,90000 533 551 531 547 534 532 549
+306,Fomor Knight,Uncommon,3P31,3,P,3,1,7,ice,2,2/6/4/2,31,Original (Vana'diel),14,Giollemitte B Feroun,Portia,m538.png,shadow,16,5,538 536 535 537
+307,Pond Sahagin,Uncommon,3P22,3,P,2,2,7,fire,2,3/4/3/4,31,Rise of the Zilart,27,Pond Sahagin,Fistweaver Mufaal Ja,m1299.png,blue_sahagin,28,18,1299
+308,Uragnite,Uncommon,4M22,4,M,2,2,8,water,2,6/3/2/3,31,Chains of Promathia,13,Uragnite,Shen,m1361.png,uragnite,16,7,1361
+309,Vanguard Maestro,Uncommon,3P32,3,P,3,2,8,fire,2,3/4/3/4,31,Chains of Promathia,44,Moblin Ragman,Slackjawed Mukdrom,m691.png,dynamis_goblin,54,16,691 1090 1089
+310,Dahak,Uncommon,3P32,3,P,3,2,8,dark,2,3/2/5/5,1,Original (Vana'diel),36,Kulili,Arch Apocalyptic Beast,m420.png,dragon,46,38,420 421
+311,Vanguard Dollmaster,Uncommon,3M23,3,M,2,3,8,wind,2,4/2/3/6,21,Original (Vana'diel),12,Orcish Chasseur,Taruroaster Biggsjig,m1049.png,dynamis_orc,24,11,1049
+312,Clot,Uncommon,4P22,4,P,2,2,8,water,2,5/5/2/3,31,Chains of Promathia,13,Clot,Claret,m294.png,clot,19,7,294
+313,Jagil,Uncommon,3P32,3,P,3,2,8,ice,2,4/4/3/4,31,Treasures of Aht Urhgan,10,Ocean Jagil,Capricornus,m349.png,pugil,27,6,349
+314,Korrigan,Uncommon,4P31,4,P,3,1,8,light,2,4/5/4/2,31,Chains of Promathia,10,Alraune,Killer Korrigan,m301.png,korrigan,25,11,301 2377
+315,Ram,Uncommon,3M23,3,M,2,3,8,earth,2,5/2/3/6,11,Original (Vana'diel),13,Rambukk,Flockbock,m344.png,ram,17,10,344
+316,Thunder Elemental,Uncommon,3M32,3,M,3,2,8,water,2,4/2/4/6,11,Original (Vana'diel),5,Water Elemental,Lacus,m91001.png,thunder_elemental,5,3,91001 91005
+317,Gorger,Uncommon,3P32,3,P,3,2,8,light,2,2/5/6/3,21,Chains of Promathia,12,Neosatiator,Neoingurgitator,m1133.png,gorger,15,8,1133
+318,Orcish Cursemaker,Uncommon,3P32,3,P,3,2,8,fire,2,4/2/6/4,21,Original (Vana'diel),18,Orcish Cursemaker,Wraithdancer Gidbnod,m628.png,orc,33,13,628 637 1050 621 1009 638
+319,Seether,Uncommon,3P32,3,P,3,2,8,light,2,3/2/6/5,21,Chains of Promathia,3,Seether,Provoker,m90010.png,seether,3,1,90010
+320,Weeper,Uncommon,3P32,3,P,3,2,8,light,2,4/5/4/3,21,Chains of Promathia,2,Weeper,Wailer,m90011.png,weeper,2,1,90011
+321,Wyvern,Uncommon,4M22,4,M,2,2,8,fire,2,5/5/2/4,21,Original (Vana'diel),22,Orcs Wyvern,Ark Angels Wyvern,m24.png,blue_wyvern,30,6,24 761 780
+322,Doomed,Uncommon,3P32,3,P,3,2,8,ice,2,3/2/7/4,31,Chains of Promathia,32,Addled Tumor,Feuerunke,m320.png,doomed,34,16,320
+323,Lake Sahagin,Uncommon,4P32,4,P,3,2,9,wind,2,4/7/3/2,31,Rise of the Zilart,21,Lake Sahagin,Abyss Sahagin,m1338.png,yellow_sahagin,21,10,1338 1327
+324,Gladiatorial Weapon,Uncommon,4M23,4,M,2,3,9,light,2,5/4/2/6,21,Original (Vana'diel),3,Gladiatorial Weapon,Juggler Hecatomb,m479.png,evil_weapon,3,2,479 423 483
+325,Craver,Uncommon,3P42,3,P,4,2,9,dark,2,3/6/6/3,21,Chains of Promathia,7,Craver,Solicitor,m1139.png,craver,10,7,1139
+326,Gigas,Uncommon,3P42,3,P,4,2,9,fire,2,4/5/6/3,21,Original (Vana'diel),77,Giant Ranger,Gration,m708.png,gigas,92,43,708 709 711 710 643 640 707 642 720
+327,Sea Monk,Uncommon,3M33,3,M,3,3,9,ice,2,4/4/4/6,21,Original (Vana'diel),36,Sea Monk,Pekapeka,m352.png,sea_monk,47,24,352 353
+328,Earth Elemental,Uncommon,4M32,4,M,3,2,9,earth,2,6/4/4/5,11,Original (Vana'diel),4,Earth Elemental,Eorthe,m439.png,earth_elemental,9,4,439 11
+329,Tarantula,Uncommon,4P32,4,P,3,2,9,earth,2,6/4/6/3,21,Original (Vana'diel),16,Gigass Spider,Sand Tarantula,m310.png,spider,22,6,310
+330,Thinker,Uncommon,4P32,4,P,3,2,9,light,2,6/4/5/4,21,Chains of Promathia,7,Thinker,Agonizer,m1128.png,thinker,9,6,1128
+331,Canal Leech,Uncommon,4M32,4,M,3,2,9,earth,2,7/4/4/4,31,Rise of the Zilart,13,Goblins Leech SoZT,Lamprey Lord,m277.png,leech,17,5,277
+332,Taurus,Uncommon,3P33,3,P,3,3,9,dark,2,2/3/7/7,31,Chains of Promathia,15,Taurus,Magnotaur,m1359.png,taurus,21,7,1359
+333,Eft,Uncommon,3P42,3,P,4,2,9,earth,2,5/5/7/3,31,Chains of Promathia,10,Eft,Intuila,m1349.png,eft,24,6,1349
+334,Maat,Uncommon,4P32,4,P,3,2,9,light,2,8/8/8/8,1,Original (Vana'diel),1,Maat,Maat,m762.png,humes,16,16,762
+335,Orcish Bowshooter,Uncommon,4P32,4,P,3,2,9,wind,3,4/3/4/4,21,Original (Vana'diel),13,Hawkeyed Dnatbat,Yukvok of Clan Death,m626.png,orc,14,6,626 623 619 1002 1001 617
+336,Hippogryph,Uncommon,3P33,3,P,3,3,9,wind,3,3/3/4/5,41,Chains of Promathia,11,Hippogryph,Nightmare Hippogryph,m1365.png,hippogryph,15,7,1365
+337,Moblin,Uncommon,3P42,3,P,4,2,9,wind,3,3/3/7/2,41,Chains of Promathia,4,Moblin Ashman,Mythril Mouth Monamaq,m696.png,moblin,5,2,696
+338,Ophiotaurus,Uncommon,3P42,3,P,4,2,9,thunder,3,4/3/5/3,41,Original (Vana'diel),1,Ophiotaurus,Ophiotaurus,m2922.png,red_yztarg,2,0,2922
+339,Millstone,Uncommon,5P22,5,P,2,2,9,ice,3,6/5/2/2,51,Chains of Promathia,3,Magic Millstone,Maledict Millstone,m413.png,magic_pot,5,1,413
+340,Poroggo,Uncommon,3X32,3,X,3,2,10,fire,3,3/2/6/4,51,Treasures of Aht Urhgan,6,Poroggo Casanova,Experimental Poroggo,m2238.png,green_poroggo,22,2,2238
+341,Snoll,Uncommon,3X32,3,X,3,2,10,ice,3,4/4/5/3,41,Chains of Promathia,14,Snowball,Father Frost,m278.png,snoll,24,7,278 283
+342,Grossular Bat,Uncommon,2X33,2,X,3,3,10,wind,3,2/2/6/7,21,Original (Vana'diel),8,Colo-colo,Stringes,m257.png,bat,24,12,257 263
+343,Goblin Leecher,Uncommon,3X32,3,X,3,2,10,fire,3,3/3/7/4,31,Original (Vana'diel),22,Hobgoblin Ranger,Goblin Archaeologist,m499.png,goblin,36,10,499 488 493 504 486 675 490 487 496 498
+344,Mourning Crawler,Uncommon,3X32,3,X,3,2,10,earth,3,4/5/4/4,31,Original (Vana'diel),4,Bitoso,Awd Goggie,m397.png,crawler,7,4,397
+345,Apkallu,Uncommon,5M32,5,M,3,2,10,thunder,3,8/3/3/3,51,Treasures of Aht Urhgan,10,Apkallu,Restless Apkallu,m1723.png,apkallu,13,7,1723
+346,Pixie,Uncommon,4P33,4,P,3,3,10,light,3,3/5/3/6,51,Original (Vana'diel),6,Sprite,Skuld,m2030.png,pixie,20,8,2030
+347,Spriggan,Uncommon,3M43,3,M,4,3,10,dark,3,5/2/5/5,51,Original (Vana'diel),5,Specter rng,Spriggan,m540.png,shadow,6,0,540 539 541 542
+348,Fire Elemental,Uncommon,4P42,4,P,4,2,10,fire,3,2/6/6/4,21,Original (Vana'diel),6,Fire Elemental,Puretos,m91000.png,fire_elemental,6,2,91000
+349,Tonberry Stabber,Uncommon,4M33,4,M,3,3,10,fire,3,5/3/5/5,41,Rise of the Zilart,50,Tonberry Harasser,Cook Solberry,m1200.png,tonberry,52,32,1200 1197
+350,Moo Ouzi the Swiftblade,Uncommon,3P43,3,P,4,3,10,wind,3,3/4/6/6,21,Original (Vana'diel),1,Moo Ouzi the Swiftblade,Moo Ouzi the Swiftblade,m90007.png,yagudo,1,1,90007
+351,Light Elemental,Uncommon,4M33,4,M,3,3,10,light,3,5/3/4/7,31,Original (Vana'diel),3,Light Elemental,Beorht,m91006.png,light_elemental,3,2,91006
+352,Black Pudding,Uncommon,4P33,4,P,3,3,10,earth,3,3/7/3/6,41,Treasures of Aht Urhgan,13,Pudding Master,Liquified Einherjar,m1799.png,flan,18,9,1799
+353,Drake,Uncommon,5P32,5,P,3,2,10,fire,3,6/6/4/3,41,Chains of Promathia,29,Firedrake,Coca,m398.png,wyvern,45,10,398 318 2245
+354,Goblin Reaper,Uncommon,4M33,4,M,3,3,10,wind,3,6/4/2/7,41,Original (Vana'diel),2,Goblin Reaper,Swashstox Beadblinker,m501.png,goblin_s,8,1,501 702
+355,Roc,Uncommon,5M32,5,M,3,2,10,wind,3,7/5/3/4,41,Rise of the Zilart,20,Diatryma,Vedrfolnir,m336.png,roc,28,15,336
+356,Cryptonberry,Uncommon,4P42,4,P,4,2,10,wind,3,5/2/8/4,51,Chains of Promathia,7,Cryptonberry Cutter,Golden-Tongued Culberry,m1196.png,tonberry,8,3,1196 1192 1190 1195 1185 1262 1186
+357,Imp,Uncommon,4M33,4,M,3,3,10,fire,3,8/2/2/7,51,Treasures of Aht Urhgan,25,Imp,Odins Fool,m90002.png,imp,25,6,90002
+358,Ice Elemental,Uncommon,4P42,4,P,4,2,10,ice,3,4/7/5/4,31,Original (Vana'diel),3,Ice Elemental,Pruina,m91004.png,ice_elemental,3,2,91004
+359,Bearclaw Rabbit,Uncommon,4P33,4,P,3,3,10,earth,3,4/6/4/6,41,Treasures of Aht Urhgan,8,Coney,Skvader,m270.png,rabbit,13,6,270
+360,Cave Antlion,Uncommon,4P42,4,P,4,2,10,wind,3,4/5/7/4,41,Chains of Promathia,19,Burrow Antlion,Alastor Antlion,m1348.png,antlion,22,12,1348 1347
+361,Dark Elemental,Rare,4P43,4,P,4,3,11,thunder,3,4/7/6/3,41,Original (Vana'diel),7,Demons Elemental,Auspicious Entity Dark,m91007.png,dark_elemental,7,3,91007
+362,Sabotender,Rare,4M34,4,M,3,4,11,earth,3,3/7/3/7,41,Rise of the Zilart,17,Sabotender,Sabotender Bailarina,m372.png,sabotender,24,12,372 373
+363,Cursed Chest,Rare,3P44,3,P,4,4,11,light,3,3/3/8/6,51,Chains of Promathia,5,Treasure Chest,Mimic Jester,m258.png,mimic,5,2,258 960 967
+364,Demon,Rare,5P42,5,P,4,2,11,fire,3,5/7/6/2,51,Original (Vana'diel),116,Demon Aristocrat,Marquis Andras,m747.png,kindred,146,57,747 742 741 756 698 755 752 743 751 740 744 750 745 753 754 746 749 748
+365,Void Worm,Rare,4M34,4,M,3,4,11,water,3,7/4/4/6,21,Original (Vana'diel),8,Morion Worm,Einherjar Eater,m426.png,worm,15,5,426
+366,Elder Treant,Rare,4M34,4,M,3,4,11,light,3,7/3/3/8,31,Original (Vana'diel),5,Dosetsu Tree,Modrons Druid,m395.png,treant,10,6,395
+367,Chigoe,Rare,4P43,4,P,4,3,11,earth,3,3/7/7/4,41,Treasures of Aht Urhgan,8,Augmented Chigoe,Chelicerata,m1747.png,chigoe,14,6,1747
+368,Shantotto,Rare,4M43,4,M,4,3,11,light,3,7/4/5/5,51,Original (Vana'diel),7,Shantotto,Atori-Tutori ???,m787.png,tarutaru,8,4,787
+369,Ajido-Marujido,Rare,4P43,4,P,4,3,11,wind,3,4/7/7/4,51,Original (Vana'diel),1,Ajido-Marujido,Ajido-Marujido,m775.png,tarutaru,1,0,775
+370,Diremite,Rare,5M33,5,M,3,3,11,wind,3,8/7/3/5,31,Chains of Promathia,11,Diremite,Diremite Dominator,m1353.png,diremite,17,6,1353
+371,Ameretat,Rare,4P34,4,P,3,4,11,earth,4,2/7/2/5,61,Treasures of Aht Urhgan,8,Ameretat,Devoted Darla,m382.png,ameretat,13,8,382
+372,Orobon,Rare,5P42,5,P,4,2,11,ice,4,3/7/4/2,61,Treasures of Aht Urhgan,11,Gugru Orobon,Hakenmann,m1729.png,orobon,19,5,1729
+373,Marid,Rare,4M34,4,M,3,4,11,earth,4,5/3/2/7,61,Treasures of Aht Urhgan,8,Marid,Awoken Hildesvini,m1738.png,marid,14,7,1738
+374,Shadow,Rare,4P43,4,P,4,3,11,ice,4,3/5/7/3,51,Original (Vana'diel),4,Doman,Orientalis Shadow,m552.png,shadow,4,4,552
+375,Xzomit,Rare,4M43,4,M,4,3,11,thunder,4,6/4/5/3,61,Chains of Promathia,5,Aerns Xzomit,Jailer of Justice,m528.png,xzomit,14,7,528 529
+376,Centurio,Rare,4P43,4,P,4,3,11,fire,4,4/5/7/3,51,Rise of the Zilart,4,Sagittarius X-XIII,Antican Tribunus,m1276.png,antica,5,5,1276
+377,Corse,Rare,4M43,4,M,4,3,11,dark,4,4/5/5/5,51,Chains of Promathia,8,Elel,Awoken Andhrimnir,m1363.png,corse,12,5,1363
+378,Pyxis,Rare,4M43,4,M,4,3,11,ice,4,3/4/6/6,51,Original (Vana'diel),6,Medium Box,Mimic King,m259.png,mimic,9,7,259 267
+379,Buffalo,Rare,5P33,5,P,3,3,11,thunder,4,3/8/4/4,61,Chains of Promathia,14,Buffalo,Geush Urvan,m1357.png,buffalo,18,6,1357
+380,Euvhi,Rare,4M34,4,M,3,4,11,thunder,4,7/2/3/7,61,Chains of Promathia,5,Aerns Euvhi,Jailer of Faith,m526.png,euvhi,12,4,526
+381,Khimaira,Rare,4P53,4,P,5,3,12,ice,4,2/7/7/3,61,Treasures of Aht Urhgan,11,Khimaira 13,Mired Khimaira,m1805.png,khimaira,14,11,1805 1807
+382,Rampart,Rare,5P43,5,P,4,3,12,thunder,4,5/7/5/2,61,Treasures of Aht Urhgan,6,Reactionary Rampart,Archaic Rampart,m90005.png,rampart,6,1,90005
+383,Draugar,Rare,4P53,4,P,5,3,12,dark,4,3/4/8/4,71,Treasures of Aht Urhgan,6,Lamias Skeleton,Bloody Bones,m1758.png,draugar,14,6,1758
+384,Gate Widow,Rare,5P43,5,P,4,3,12,earth,4,3/6/6/4,71,Treasures of Aht Urhgan,2,Gate Widow,Anansi,m313.png,spider,7,1,313
+385,Moogle,Rare,5M43,5,M,4,3,12,wind,4,6/4/5/4,71,Original (Vana'diel),2,Henchman Moogle,Henchman Moogle,m90012.png,moogle,2,0,90012
+386,Mystic Weapon,Rare,5P43,5,P,4,3,12,light,4,4/5/6/4,71,Rise of the Zilart,1,Mystic Weapon,Mystic Weapon,m482.png,evil_weapon,1,0,482
+387,Vanguard Grappler,Rare,5M43,5,M,4,3,12,wind,4,7/4/4/4,71,Original (Vana'diel),20,Vanguard Grappler,Elvaansticker Bxafraff,m1046.png,dynamis_orc,40,19,1046 1048
+388,Mamool Ja,Rare,5M34,5,M,3,4,12,fire,4,5/7/3/5,61,Treasures of Aht Urhgan,74,Whitetattoo Rahool Ja,Gotoh Zha the Redolent,m90003.png,warrior,72,11,90003
+389,Puk,Rare,3M54,3,M,5,4,12,dark,4,3/2/8/7,61,Treasures of Aht Urhgan,14,Puk WW,Nis Puk,m1744.png,puk,23,4,1744
+390,Qiqirn,Rare,4M44,4,M,4,4,12,wind,4,4/2/7/7,61,Treasures of Aht Urhgan,23,Qiqirn Miner,Cookieduster Lipiroon,m1735.png,qiqirn,27,3,1735
+391,Son of Anansi,Rare,6M33,6,M,3,3,12,earth,4,7/7/3/3,61,Original (Vana'diel),1,Son of Anansi,Son of Anansi,m311.png,anansi,1,0,311
+392,Wivre,Rare,4M45,4,M,4,5,13,earth,4,3/2/7/8,61,Treasures of Aht Urhgan,6,Locus Wivre,Wivre-X,m2233.png,wivre,14,7,2233
+393,Bhoot,Rare,5M53,5,M,5,3,13,dark,4,8/3/6/3,71,Treasures of Aht Urhgan,10,Kudagitsune,Deviate Bhoot,m369.png,bhoot,17,5,369
+394,Dark Quadav,Rare,5M53,5,M,5,3,13,wind,4,7/4/6/3,71,Original (Vana'diel),37,Vanguard Militant,KoDho Cannonball,m1054.png,dynamis_quadav,72,26,1054 1055 648 649 650 660 689 645 658 659 644
+395,Goblin Butcher,Rare,6M43,6,M,4,3,13,wind,4,9/3/5/3,71,Original (Vana'diel),82,Vanguard Enchanter,Prowlox Barrelbelly,m1087.png,dynamis_goblin,118,57,1087 1086 1088 508 497 492 700 491 509 495 503
+396,Goblin Hangman,Rare,5P44,5,P,4,4,13,wind,4,4/5/6/5,71,Chains of Promathia,2,Goblin Hangman,Dread Dealing Dredodak,m719.png,moblin,2,0,719
+397,Quadav,Rare,4M45,4,M,4,5,13,wind,4,3/3/5/9,71,Original (Vana'diel),80,Vanguard Defender,TeZha Ironclad,m1053.png,quadav,141,42,1053 646 651 1051 657 663 668 1052 647 664 671 669 656 670 661 666 652 655 667 665 653 662 654
+398,Siren,Rare,4M54,4,M,5,4,13,thunder,4,4/4/6/6,71,Rise of the Zilart,1,Siren,Siren,m2610.png,garuda,2,1,2610
+399,Vanguard Gutslasher,Rare,4M36,4,M,3,6,13,fire,4,3/3/4/10,71,Original (Vana'diel),9,Vanguard Gutslasher,Bladeburner Rokgevok,m1047.png,dynamis_orc,21,7,1047
+400,Colibri,Rare,5M45,5,M,4,5,14,wind,4,5/3/6/7,61,Treasures of Aht Urhgan,9,Lesser Colibri,Ravenous Colibri,m1720.png,colibri,13,7,1720
+401,Wamouracampa,Rare,5P45,5,P,4,5,14,earth,4,2/7/4/8,61,Treasures of Aht Urhgan,9,Wamouracampa,Copper Borer,m1802.png,wamouracampa,14,4,1802
+402,Hydra,Rare,6P44,6,P,4,4,14,fire,4,4/7/5/5,81,Treasures of Aht Urhgan,8,Orochi,Thuban,m1796.png,hydra,11,8,1796
+403,Shade,Rare,5M54,5,M,5,4,14,dark,4,5/5/6/6,41,Original (Vana'diel),3,Marchelute,Drexerion the Condemned,m543.png,shadow,3,2,543
+404,Attercop,Rare,6M35,6,M,3,5,14,earth,4,4/8/3/7,61,Treasures of Aht Urhgan,5,Aht Urhgan Attercop,Gardsvor,m312.png,spider,13,3,312
+405,Eruca,Rare,5X44,5,X,4,4,15,wind,4,3/8/4/7,61,Treasures of Aht Urhgan,7,Carmine Eruca,Crimson Eruca,m406.png,eruca,14,4,406
+406,Jotunn Gatekeeper,Rare,5X53,5,X,5,3,15,fire,4,7/4/7/4,61,Original (Vana'diel),3,Jotunn Gatekeeper,Nephiyl Rampartbreacher,m703.png,gigas,4,2,703
+407,Karakul,Rare,5X35,5,X,3,5,15,earth,4,7/4/3/8,61,Treasures of Aht Urhgan,4,Wild Karakul,Heithrun,m341.png,karakul,7,4,341
+408,Soulflayer,Rare,6X43,6,X,4,3,15,fire,4,7/8/4/3,61,Treasures of Aht Urhgan,11,Psycheflayer,Soulflayer,m1775.png,soulflayer,15,8,1775
+409,Wamoura,Rare,6P54,6,P,5,4,15,wind,4,5/7/5/5,61,Treasures of Aht Urhgan,8,Wamoura,Ignamoth,m1808.png,wamoura,13,5,1808
+410,Hpemde,Rare,4A44,4,A,4,4,16,light,4,6/4/6/6,71,Chains of Promathia,4,Ulhpemde,Jailer of Prudence,m1152.png,hpemde,8,4,1152
+411,Qutrub,Rare,7X43,7,X,4,3,16,dark,4,8/8/4/2,71,Treasures of Aht Urhgan,11,Qutrub,Dimgruzub,m2096.png,qutrub,10,5,2096
+412,Assassin Fly,Rare,6X44,6,X,4,4,16,earth,4,7/8/4/4,41,Chains of Promathia,4,Carmine Dobsonfly,Nightmare Fly,m449.png,fly,10,2,449
+413,Toad,Epic,6P65,6,P,6,5,17,water,4,4/7/7/5,41,Treasures of Aht Urhgan,7,Mikilulu,Mikirulu,m1812.png,toad,20,6,1812 2239
+414,Automaton,Epic,9M44,9,M,4,4,17,dark,4,9/8/3/3,51,Chains of Promathia,10,Fantoccini Automaton,Ob,m1974.png,automaton,10,3,1974
+415,Shadow Lord,Epic,6M65,6,M,6,5,17,wind,4,6/3/8/6,51,Original (Vana'diel),3,Shadow Lord,Arch Dynamis Lord,m789.png,shadow_lord,4,4,789
+416,Trion,Epic,7P73,7,P,7,3,17,light,4,5/7/8/3,51,Original (Vana'diel),1,Trion,Trion,m774.png,elvaan,2,1,774
+417,Dark Stalker,Epic,7P64,7,P,6,4,17,ice,4,4/8/7/4,61,Original (Vana'diel),6,Jeumouque B DAurphe,Rompaulion S Citalle,m546.png,shadow,8,1,546 544 545
+418,Seasonal Treant,Epic,5M76,5,M,7,6,18,light,4,4/3/8/8,61,Treasures of Aht Urhgan,2,Seasonal Treant,Gilagoge Tlugvi,m394.png,treant,2,0,394
+419,Ziz,Epic,6P75,6,P,7,5,18,wind,4,4/4/8/7,61,Treasures of Aht Urhgan,5,Ziz,Zebra Zachary,m289.png,cockatrice,10,3,289
+420,Diabolos,Epic,7P74,7,P,7,4,18,dark,4,4/7/8/5,41,Chains of Promathia,10,Diabolos,Diabolos Letum,m1145.png,diabolos,14,13,1145
+421,Ancient Weapon,Epic,5M76,5,M,7,6,18,light,4,4/3/8/9,51,Original (Vana'diel),1,Gerwitzs Sword,Gerwitzs Sword,m455.png,evil_weapon,1,1,455
+422,Gerwitz's Scythe,Epic,6M66,6,M,6,6,18,light,4,4/6/5/9,51,Original (Vana'diel),2,Gerwitzs Scythe,Ancient Weapon,m476.png,evil_weapon,2,2,476
+423,Zdei,Epic,9P56,9,P,5,6,20,light,4,5/9/3/7,71,Chains of Promathia,3,Eozdei,Qnzdei,m1157.png,zdei,10,1,1157
+424,Aern,Epic,8X65,8,X,6,5,21,light,4,9/6/5/6,141,Chains of Promathia,63,Temenos Aern,Absolute Virtue,m90001.png,aern,63,16,90001
+425,Phuabo,Epic,8P67,8,P,6,7,21,thunder,4,4/10/4/9,71,Chains of Promathia,4,Ulphuabo,Jailer of Hope,m1155.png,phuabo,8,5,1155
+426,Vampyr,Epic,9P84,9,P,8,4,21,ice,4,9/7/8/3,71,Treasures of Aht Urhgan,11,Count Dracula,Tolimi Vampyr,m1845.png,vampyr,17,13,1845 1846
+427,Adamantoise,Epic,6A66,6,A,6,6,22,fire,4,5/5/9/9,131,Rise of the Zilart,13,Ark Angels Adamantoise,Xuan Wu,m401.png,adamantoise,17,14,401 400 407
+428,Cyhiraeth,Epic,7X76,7,X,7,6,22,dark,4,5/5/9/9,141,Chains of Promathia,2,Apollyon Cyhiraeth,Pandemonium Lamp,m1841.png,corpselight,11,4,1841
+429,Spheroid,Epic,8X75,8,X,7,5,22,ice,5,6/5/5/4,61,Chains of Promathia,10,Warder Thalia,Omegas Bit,m778.png,spheroid,17,9,778 315 314
+430,Grimoire,Epic,8X75,8,X,7,5,22,light,5,5/6/5/5,61,Original (Vana'diel),2,Crimson Grimoire,Rw Nw Prt M Hrw,m2228.png,grimoire,3,3,2228 2068
+431,Mouu the Waverider,Epic,8X57,8,X,5,7,22,wind,5,8/3/3/9,61,Rise of the Zilart,2,Mouu the Waverider,Zuug the Shoreleaper,m1312.png,blue_sahagin,2,2,1312
+432,Makki-Chebukki,Epic,7X85,7,X,8,5,22,light,5,6/4/8/6,61,Chains of Promathia,1,Makki-Chebukki,Makki-Chebukki,m1179.png,humes,2,2,1179
+433,Tenzen,Legendary,8M96,8,M,9,6,23,wind,5,6/4/8/6,61,Chains of Promathia,1,Tenzen,Tenzen,m1182.png,humes,2,2,1182
+434,Cryptonberry Executor,Legendary,9M68,9,M,6,8,23,wind,5,4/9/3/9,61,Chains of Promathia,1,Cryptonberry Executor,Cryptonberry Executor,m1189.png,tonberry,3,1,1189
+435,Gears,Legendary,BP85,11,P,8,5,24,earth,5,8/9/5/3,61,Treasures of Aht Urhgan,7,Archaic Gears,Armed Gears,m1820.png,triple_gear,14,13,1820 1819
+436,Southern Shadow,Legendary,9P97,9,P,9,7,25,ice,5,4/8/8/5,61,Original (Vana'diel),2,Southern Shadow,Australis Shadow,m550.png,shadow,2,2,550
+437,Tsui-Goab,Legendary,9PA6,9,P,10,6,25,earth,5,8/4/9/4,61,Chains of Promathia,1,Tsui-Goab,Tsui-Goab,m2095.png,golden_mantid,2,2,2095
+438,Alexander,Legendary,AP78,10,P,7,8,25,thunder,5,5/9/5/9,61,Treasures of Aht Urhgan,3,Alexander Image,Alexander,m90009.png,alexander,2,2,90009
+439,Ark Angel EV,Legendary,9P97,9,P,9,7,25,wind,5,6/7/11/7,71,Rise of the Zilart,1,Ark Angel EV,Ark Angel EV,m785.png,elvaan,3,2,785
+440,Custard,Legendary,BM87,11,M,8,7,26,water,5,11/8/7/6,71,Treasures of Aht Urhgan,10,Mint Custard,Nutmeg Custard,m1800.png,flan,12,11,1800
+441,Ark Angel HM,Legendary,APA6,10,P,10,6,26,wind,5,11/6/11/6,71,Rise of the Zilart,1,Ark Angel HM,Ark Angel HM,m784.png,humes,3,2,784
+442,Chariot,Legendary,AP97,10,P,9,7,26,earth,5,7/11/9/7,71,Treasures of Aht Urhgan,7,Shielded Chariot,Battleclad Chariot,m1824.png,chariot,19,16,1824 1821 1823
+443,Kam'lanaut,Legendary,APA6,10,P,10,6,26,light,5,7/10/11/6,71,Original (Vana'diel),1,Kamlanaut,Kamlanaut,m799.png,humes,3,2,799
+444,Shadow of Rage,Legendary,9X88,9,X,8,8,27,light,5,6/9/8/11,71,Original (Vana'diel),1,Shadow of Rage,Shadow of Rage,m772.png,galks,1,1,772
+445,Ark Angel MR,Legendary,9X88,9,X,8,8,27,light,5,11/6/8/10,71,Rise of the Zilart,1,Ark Angel MR,Ark Angel MR,m786.png,mithra,3,2,786
+446,Long-Gunned Chariot,Legendary,AX97,10,X,9,7,28,thunder,5,9/8/11/7,71,Treasures of Aht Urhgan,2,Long-Gunned Chariot,Long-Armed Chariot,m1825.png,chariot,4,4,1825
+447,Orcish Overlord,Legendary,BX79,11,X,7,9,29,wind,5,7/11/6/11,71,Original (Vana'diel),3,Orcish Overlord,Overlord Bakgodek,m1011.png,warchief,4,3,1011
+448,Zeid,Legendary,BX88,11,X,8,8,29,light,5,11/10/6/8,71,Original (Vana'diel),1,Zeid,Zeid,m771.png,galks,1,1,771
+449,Za'Dha Adamantking,Legendary,CX87,12,X,8,7,29,wind,5,11/12/6/7,81,Original (Vana'diel),1,ZaDha Adamantking,ZaDha Adamantking,m782.png,quadav_s,3,3,782
+450,Deep Eye,Legendary,9A89,9,A,8,9,30,fire,5,6/11/8/12,71,Original (Vana'diel),6,Prototype Eye,Vanguard Eye,m265.png,ahriman,15,10,265 2109
+451,Eald'narche,Legendary,AA97,10,A,9,7,30,light,5,8/11/10/8,71,Rise of the Zilart,1,Ealdnarche,Ealdnarche,m776.png,humes,2,0,776
+452,Promathia,Legendary,AAA6,10,A,10,6,30,dark,5,7/11/12/7,71,Chains of Promathia,2,Promathia,Promathia,m2939.png,promathia,1,1,2939
+453,Wyrm,Legendary,BX7A,11,X,7,10,30,dark,5,11/8/6/12,71,Original (Vana'diel),10,Wyrm,Hidhaegg,m783.png,black_wyrm,24,23,783 609 608 610
+454,Yovra,Legendary,CA88,12,A,8,8,32,thunder,5,12/11/7/7,71,Chains of Promathia,3,Ulyovra,Ulyovra,m1148.png,yovra,5,5,1148
+455,Tzee Xicu the Manifest,Legendary,9AA9,9,A,10,9,32,fire,5,7/7/12/11,81,Original (Vana'diel),1,Tzee Xicu the Manifest,Tzee Xicu the Manifest,m781.png,manifest,2,1,781
+456,Ixzdei,Legendary,BA99,11,A,9,9,33,light,5,8/11/8/11,71,Chains of Promathia,2,Ixzdei,Ixzdei,m1158.png,zdei,4,4,1158
+457,Virvatuli,Legendary,CA9A,12,A,9,10,35,dark,5,8/12/7/11,81,Original (Vana'diel),1,Virvatuli,Virvatuli,m2215.png,corpselight,8,3,2215
+458,Vrtra,Legendary,CACA,12,A,12,10,38,dark,5,8/7/12/11,81,Original (Vana'diel),1,Vrtra,Vrtra,m611.png,black_wyrm,4,4,611
+459,Armored Chariot,Legendary,CACB,12,A,12,11,39,thunder,5,8/8/12/11,81,Treasures of Aht Urhgan,1,Armored Chariot,Armored Chariot,m1822.png,chariot,3,2,1822

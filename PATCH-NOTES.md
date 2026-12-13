@@ -5,6 +5,7 @@ Newest first. The launcher shows this file on SYSTEM > Patch notes; the same not
 ## v0.4.24 (next)
 
 ### New
+• Tetra Master: 209 monster cards of Vana'diel join the 250 PlayOnline cards (459 in all). Every card belongs to a look: Crab, Yagudo, Tonberry Stabber, Fomor, Shadow Lord, the Ark Angels, Kam'lanaut, Promathia and many more. A monster drops the card of its own look, notorious monsters and bosses far more often, and monster cards never come from shops or caskets. Pictures and card numbers come from SeraphisXI's MoogleTactics (thank you, SeraphisXI!), pixelized to sit beside Nalfey's cards.
 • XITrove 0.5.6 by wildcabbagepatch: store straight from your Mog Satchel, Mog Sack or Mog Case (pick the bag above the left list), and Store all puts every stack of an item into the trove in one go, then merges them into full stacks. Thanks Minx and Akiraheaven.
 • XITrove now stores fish, shells and everything else that can be fished up (also Silver Rings, Copper Rings and Mythril Swords), weapons that teach a weapon skill (Main Gauche, Elder Staff, Killer Bow...) and furniture (not mannequins). Fish entered in a fishing contest stay out. Thanks Jaymz and Fishsticks.
 
