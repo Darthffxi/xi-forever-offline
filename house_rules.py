@@ -22,6 +22,9 @@ RULES = [
      "Chariot Band: 3 charges, 16 hours between uses"),
     ("UPDATE item_usable SET maxCharges = ? WHERE itemid = ?", (3, 15840),
      "Forever Ring (Kupofried's Ring): 3 charges, never recharged"),
+    # (2026-12-12, Hurami) the Fisher's Torque is a level 81 item on retail; this world stops at 75 (the game file: fishers_torque.py)
+    ("UPDATE item_equipment SET level = ? WHERE itemId = ? AND level = ?", (75, 10925, 81),
+     "Fisher's Torque: level 75"),
 ]
 
 

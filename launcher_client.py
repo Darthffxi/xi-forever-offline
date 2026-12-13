@@ -348,6 +348,15 @@ def all_jobs_crossbow(kit, game, log=print):
     return "Crossbow: the Light Crossbow and the level-1 bolts can be worn by every job."
 
 
+# ----- 4d. The Fisher's Torque at level 75 (2026-12-12, Hurami) -----
+def fishers_torque(kit, game, log=print):
+    """The game's item file says level 81; this world stops at 75 and the server's table says 75 (house_rules.py), so
+    the game file gets 75 too. See fishers_torque.py."""
+    if _kit_module(kit, "fishers_torque").apply_dat(game, os.path.join(kit, "backups", "fishers-torque-dat")) != "changed":
+        return None
+    return "Fisher's Torque: level 75 in the game file."
+
+
 # ----- 5. Forever Beta Shirt -----
 def forever_beta_shirt(kit, game, log=print):
     """Its own look and item entry. Checks first; rebuilds only what an update or the era pack replaced."""
@@ -877,6 +886,7 @@ def apply_all(kit, game, server, log=print, ashita=None):
              ("Item stacks", lambda: item_stacks(kit, game, server, log)),
              ("Dynamis currency", lambda: dyna_currency(kit, game, log)),
              ("Crossbow for every job", lambda: all_jobs_crossbow(kit, game, log)),
+             ("Fisher's Torque", lambda: fishers_torque(kit, game, log)),
              *beta_gear_steps(kit, game, log),
              ("Pankration skill rings", lambda: _kit_module(kit, "pankration_rings").apply(game, log=log)),   # (2026-12-12)
              # Zandjarl's rings, items 23876-23886 (pankration_rings.py)
