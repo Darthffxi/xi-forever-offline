@@ -6022,6 +6022,15 @@ class App(tk.Tk):
         try:
             import launcher_armory
             import launcher_ventures
+            # (2026-12-12) loot that waited for the Ephemeral Moogle or XITrove is put away now, while the servers are down
+            try:
+                held_conn = launcher_armory.connect(self.cfg)
+                try:
+                    launcher_ventures.put_away_held(held_conn, HERE, log=self.say)
+                finally:
+                    held_conn.close()
+            except Exception as e:
+                self.say(f"Ventures: the held loot was not put away ({e}) - it waits for the next PLAY.")
             relay = launcher_ventures.Relay(self.cfg, HERE, log=lambda text: self.q.put(("log", text)))
             if launcher_armory.load(HERE).get("paired"):
                 try:

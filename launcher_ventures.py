@@ -449,6 +449,123 @@ def deliver(conn, char, items, log=print):
 
 
 # ----------------------------------------------------------------------------------------------- the relay
+# ----------------------------------------------------------------------------------------------- loot for the Moogle and the trove
+# (2026-12-12, blitz, FalconX51; Hurami: "have ventures first send crystals to the Ephemeral Moogle (if it's turned on), then to
+# XITrove if it's turned on, then the delivery box", held until the next PLAY) A venture's items come home while the game
+# is running. The delivery box can take them then; a logged-in character's crystal storage and the trove cannot be
+# written from outside the game. So what is meant for those two WAITS in the launcher's own notes ("held") and is put
+# away at the next PLAY, before the servers start. Rare and Exclusive items, and everything when both switches are off,
+# go to the delivery box at once, as before.
+CRYSTALS = {4096: "fire_crystals", 4097: "ice_crystals", 4098: "wind_crystals", 4099: "earth_crystals",
+            4100: "lightning_crystals", 4101: "water_crystals", 4102: "light_crystals", 4103: "dark_crystals"}
+MOOGLE_CAP = 5000                  # scripts/globals/hobbies/crafting/ephemeral_moogle.lua: 5000 of each crystal
+
+
+def routes(kit=HERE):
+    """(Ephemeral Moogles on, XITrove on) by the launcher's own switches. Unreadable: both off (the old way)."""
+    moogle = trove = False
+    try:
+        import launcher_core as core
+        moogle = int(float(core.load_rates(kit).get("main.EPHEMERAL_MOOGLES", 0) or 0)) == 1
+    except Exception:
+        pass
+    try:
+        import app_trove
+        trove = bool(app_trove.switched_on(kit))
+    except Exception:
+        pass
+    return moogle, trove
+
+
+def split_held(conn, items, moogle, trove):
+    """(items for the delivery box now, items that wait for the next PLAY). Crystals wait when either switch is on;
+    anything else waits only for the trove, and never a Rare or Exclusive item."""
+    if not (moogle or trove):
+        return list(items), []
+    ids = sorted({int(i) for i, _n in items})
+    flags = {}
+    if ids and trove:
+        cur = conn.cursor()
+        try:
+            marks = ",".join("?" * len(ids))
+            flags = {int(r[0]): int(r[1] or 0) for r in A._all(cur, f"SELECT itemid, flags FROM item_basic WHERE itemid IN ({marks})", ids)}
+        except Exception:
+            flags = {}
+        finally:
+            cur.close()
+    now, held = [], []
+    for iid, count in items:
+        iid = int(iid)
+        if iid in CRYSTALS:
+            held.append([iid, int(count)])
+        elif trove and iid in flags and not flags[iid] & (A.RARE | A.EX):
+            held.append([iid, int(count)])
+        else:
+            now.append([iid, int(count)])
+    return now, held
+
+
+def put_away_held(conn, kit=HERE, log=print):
+    """At PLAY, before the servers start: what the ventures brought home for the Ephemeral Moogle and the trove.
+    Crystals into the character's crystal storage (up to 5000 of each) when Ephemeral Moogles are on, then everything
+    left into the trove when XITrove is on, then the delivery box. One venture = one transaction; one that fails stays
+    held for the next PLAY. Returns how many ventures were put away."""
+    data = A.load(kit)
+    st = data.get("ventures") or {}
+    held = list(st.get("held") or [])
+    if not held:
+        return 0
+    moogle, trove = routes(kit)
+    home = {n.lower(): (cid, n) for cid, n in A.home_characters(conn)}
+    left, done = [], 0
+    for entry in held:
+        who = home.get(str(entry.get("char", "")).lower())
+        if not who:
+            left.append(entry)                                   # (away visiting, or gone: it waits)
+            continue
+        charid, name = who
+        stacks = {}
+        for iid, count in entry.get("items") or []:
+            if int(iid) and int(iid) != A.GIL and int(count) > 0:
+                stacks[int(iid)] = stacks.get(int(iid), 0) + int(count)
+        cur = conn.cursor()
+        try:
+            stored = 0
+            if moogle and A._has(cur, "char_points"):
+                for iid, column in CRYSTALS.items():
+                    if stacks.get(iid, 0) <= 0:
+                        continue
+                    row = A._one(cur, f"SELECT {column} FROM char_points WHERE charid = ?", (charid,))
+                    if not row:
+                        continue
+                    add = max(0, min(stacks[iid], MOOGLE_CAP - int(row[0] or 0)))
+                    if add:
+                        cur.execute(f"UPDATE char_points SET {column} = {column} + ? WHERE charid = ?", (add, charid))
+                        stacks[iid] -= add
+                        stored += add
+            rest = {i: n for i, n in stacks.items() if n > 0}
+            total = A.deliver(cur, charid, name, rest, SENDER, storage=False, trove=("v" + str(entry.get("id", ""))) if trove else None) if rest else 0
+            in_trove = A.last_trove[0] if rest else 0
+            conn.commit()
+            done += 1
+            parts = ([f"{stored} crystal(s) to the Ephemeral Moogle"] if stored else []) + ([f"{in_trove} in XITrove"] if in_trove else []) \
+                + ([f"{total - in_trove} in the delivery box"] if total - in_trove > 0 else [])
+            if parts:
+                log(f"Ventures: {name}'s squad loot put away - " + ", ".join(parts) + ".")
+        except Exception as e:
+            conn.rollback()
+            left.append(entry)
+            log(f"Ventures: {name}'s held loot was not put away ({e}) - it waits for the next PLAY.")
+        finally:
+            cur.close()
+    data = A.load(kit)
+    st = data.get("ventures") or {}
+    st["held"] = left
+    data["ventures"] = st
+    A.save(data, kit)
+    return done
+
+
 class Relay:
     """While the game runs: who is away, what came home, and what the in-game window asks for. One thread.
     Two planners can be at work: the hub (when an app is paired) and this launcher's own."""
@@ -653,15 +770,24 @@ class Relay:
             if vid in applied:
                 conn = self.connect()
                 try:
-                    deliver(conn, v["char"], v["items"])
+                    # (2026-12-12) what is meant for the Ephemeral Moogle or the trove waits for the next PLAY (put_away_held)
+                    try:
+                        now_items, held_items = split_held(conn, v["items"], *routes(self.kit))
+                    except Exception:
+                        now_items, held_items = v["items"], []
+                    deliver(conn, v["char"], now_items)
                 finally:
                     conn.close()
+                if held_items:
+                    st.setdefault("held", []).append({"id": vid, "char": v["char"], "items": held_items})
                 finished[v.get("src", "hub")].append(vid)
                 delivered.append(vid)
                 del handed[vid]
                 if v["items"]:
-                    self.log(f"Ventures: {v['char']}'s squad brought home {sum(c for _, c in v['items'])} item(s) - "
-                             "they are in the delivery box.")
+                    n_now, n_held = sum(c for _, c in now_items), sum(c for _, c in held_items)
+                    self.log(f"Ventures: {v['char']}'s squad brought home {n_now + n_held} item(s)"
+                             + (f" - {n_now} in the delivery box" if n_now else "")
+                             + (f" - {n_held} wait for your next PLAY (Ephemeral Moogle, XITrove)" if n_held else "") + ".")
         for v in again:
             finished[v["src"]].append(v["id"])
         if not handed:                                              # everything taken in: start in.txt afresh
