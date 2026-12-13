@@ -247,7 +247,7 @@ class Item:
 NPC_PRICE_FILE = "ah_npc_prices.json"         # dev/ah/make_npc_prices.py: the lowest NPC shop price per item
 FAMOUS_PRICE_FILE = "ah_famous_prices.json"   # famous era items Horizon's market has no price for (edit freely); its "instead" part: hand prices used instead of the market's
 CRAFT_PRICE_FILE = "ah_craft_prices.json"     # dev/ah/make_craft_prices.py: prices that close the gap where a recipe's result sold for far more than its materials
-PRICE_RULES = "npc2+dyna10k+hqera+cursed+stacks+hqall+craft+herald"   # part of the price stamp: a change restocks at the new prices (dyna10k: the 10,000 pieces, ah_famous_prices.json; herald: Herald's Gaiters hand price, same file; cursed, hqall: hq_floor; stacks: market_pair; craft: ah_craft_prices.json)
+PRICE_RULES = "npc2+dyna10k+hqera+cursed+stacks+hqall+craft+herald+nmgear"   # part of the price stamp: a change restocks at the new prices (dyna10k: the 10,000 pieces, ah_famous_prices.json; herald, nmgear: Herald's Gaiters and other rare NM drops priced by hand, same file; cursed, hqall: hq_floor; stacks: market_pair; craft: ah_craft_prices.json)
 
 
 def load_id_prices(name, here=HERE):
