@@ -311,10 +311,18 @@ class CrystalPage(tk.Frame):
         # wheel as mouse buttons 4 (up) and 5 (down)
         for wheel in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.sheet.bind(wheel, self.wheel)
-            self.cv.bind(wheel, self.wheel)            # (2026-12-13, a Steam Deck player) the wheel anywhere on the page
+            self.cv.bind(wheel, self.cv_wheel)         # (2026-12-13, a Steam Deck player) the wheel anywhere on the page
         # (2026-12-13, Steam Deck: no scroll bar, touch drag did nothing) a press and drag on the sheet scrolls it, as a finger
         # on a touch screen expects (a slider being dragged still moves its slider); a scroll bar at the sheet's right
         self.touch = None
+        self.cat_first, self.cat_room = 0, 1
+        # (2026-12-13, Albe: a controller on a TV) keys scroll the settings: Page Up / Page Down, the up and down arrows,
+        # Home and End; Tab and Shift+Tab go to the next and previous category. Not while typing in a box.
+        for key in ("<Prior>", "<Next>", "<Up>", "<Down>", "<Home>", "<End>", "<Tab>", "<Shift-Tab>", "<ISO_Left_Tab>"):
+            try:
+                app.bind(key, self.key_scroll, add="+")
+            except tk.TclError:
+                pass
         self.sheet.bind("<ButtonPress-1>", self.touch_start, add="+")
         self.sheet.bind("<B1-Motion>", self.drag_to)
         self.sheet.bind("<ButtonRelease-1>", self.drag_end)
@@ -365,8 +373,13 @@ class CrystalPage(tk.Frame):
         self.L["sheet_x"] = self.L["cats_x"] + self.L["cats_w"] + 24
         self.L["sheet_y"], self.L["sheet_w"], self.L["sheet_h"] = 30, width - self.L["sheet_x"] - 30, height - 30 - 60
         self.bg_name = None
-        room = self.L["bottom"] - 12 - self.L["cats_y"]
-        self.slab_h = max(28, min(self.SLAB_H, room // max(1, len(self.categories)) - self.SLAB_GAP))
+        # (2026-12-13, Albe: a laptop on a TV, the menus too big to see) the categories fit as before; when they cannot,
+        # even at 28 px, they keep a readable height and the list scrolls (wheel, its own bar, keys, a pick scrolls to it)
+        room = self.L["bottom"] - 12 - self.L["cats_y"] - getattr(self, "CATS_FOOT", 0)
+        fit = room // max(1, len(self.categories)) - self.SLAB_GAP
+        self.slab_h = max(28, min(self.SLAB_H, fit)) if fit >= 28 else 34
+        self.cat_room = max(1, (room + self.SLAB_GAP) // (self.slab_h + self.SLAB_GAP))
+        self.cat_first = max(0, min(getattr(self, "cat_first", 0), len(self.categories) - self.cat_room))
         self.draw_frame()
         self.draw_background(force=True)
         self.redraw_sheet()
@@ -389,7 +402,7 @@ class CrystalPage(tk.Frame):
         cx, cy, cw = L["cats_x"], L["cats_y"], L["cats_w"]
         slab = self.photo(("slab", cw), lambda: glass((cw, self.slab_h), pal.PANEL, 200, 60, bottom=(pal.GLOW, 36)))
         for i, (name, _blurb, names) in enumerate(self.categories):
-            y = cy + i * (self.slab_h + self.SLAB_GAP)
+            y = self.cat_y(i)
             cv.create_image(cx, y, image=slab, anchor="nw", tags=("chrome", f"cat{i}"))
             cv.create_text(cx + 18, y + self.slab_h // 2, text=name, anchor="w", font=(pal.font, 11 if self.slab_h >= 34 else 10), tags=("chrome", f"cat{i}", f"catname{i}"))
             cv.create_text(cx + cw - 16, y + self.slab_h // 2, text=str(self.count(names)), anchor="e", font=(pal.font, 8),
@@ -397,12 +410,17 @@ class CrystalPage(tk.Frame):
             cv.tag_bind(f"cat{i}", "<Button-1>", lambda e, i=i: self.pick(i))
             cv.tag_bind(f"cat{i}", "<Enter>", lambda e, i=i: (self.cv.configure(cursor="hand2"), self.say(self.categories[i][1])))
             cv.tag_bind(f"cat{i}", "<Leave>", lambda e: self.cv.configure(cursor=""))
+            if not self.cat_shown(i):
+                cv.itemconfigure(f"cat{i}", state="hidden")
         hl = self.photo(("hl", cw), lambda: glass((cw, self.slab_h), pal.GLOW, 92, 0, left_bar=mix(pal.GLOW, pal.CORE, 0.25)))
-        y = cy + self.cat * (self.slab_h + self.SLAB_GAP)
+        y = self.cat_y(self.cat)
         self.hl_y = y
         cv.create_image(cx, y, image=hl, anchor="nw", tags=("chrome", "hl"))
         self.hl_line = cv.create_image(cx, y + self.slab_h - 1, anchor="w", tags=("chrome", "hl"))
+        if not self.cat_shown(self.cat):
+            cv.itemconfigure("hl", state="hidden")
         self.mark_cats()
+        self.draw_cat_bar()
         # the help line
         cv.create_line(0, L["bottom"] + 8, self.size[0], L["bottom"] + 8, fill=mix(pal.BG, pal.GLOW, 0.20), tags="chrome")
         self.help = cv.create_text(self.size[0] // 2, (L["bottom"] + 8 + self.size[1]) // 2, text=self.categories[self.cat][1],
@@ -658,8 +676,12 @@ class CrystalPage(tk.Frame):
     def pick(self, index):
         if index == self.cat:
             return
+        if not self.cat_shown(index):                  # (2026-12-13) a category scrolled out of the list: scroll to it first
+            self.cat_first = max(0, min(index - self.cat_room // 2, len(self.categories) - self.cat_room))
+            self.draw_frame()
         self.cat = index
-        self.glide = {"from": self.hl_y, "to": self.L["cats_y"] + index * (self.slab_h + self.SLAB_GAP), "born": self.clock()}
+        self.cv.itemconfigure("hl", state="normal")
+        self.glide = {"from": self.hl_y, "to": self.cat_y(index), "born": self.clock()}
         self.line_anim["born"] = self.clock()
         self.mark_cats()
         self.say(self.categories[index][1])
@@ -1027,6 +1049,91 @@ class CrystalPage(tk.Frame):
         self.after_scroll()
         return "break"
 
+    # ----- (2026-12-13) the categories, when there are more than fit -----
+    def cat_y(self, i):
+        return self.L["cats_y"] + (i - getattr(self, "cat_first", 0)) * (self.slab_h + self.SLAB_GAP)
+
+    def cat_shown(self, i):
+        first = getattr(self, "cat_first", 0)
+        return first <= i < first + getattr(self, "cat_room", len(self.categories))
+
+    def cats_scroll(self, first):
+        first = max(0, min(int(first), len(self.categories) - self.cat_room))
+        if first != self.cat_first:
+            self.cat_first = first
+            self.draw_frame()
+            self.draw_bar()
+
+    def cv_wheel(self, event):
+        """The wheel over the left side moves the categories when they scroll; anywhere else it scrolls the settings."""
+        if len(self.categories) > self.cat_room and event.x < self.L["sheet_x"] - 4:
+            num, delta = getattr(event, "num", None), getattr(event, "delta", 0) or 0
+            step = -1 if (num == 4 or delta > 0) else 1 if (num == 5 or delta < 0) else 0
+            self.cats_scroll(self.cat_first + step)
+            return "break"
+        return self.wheel(event)
+
+    def draw_cat_bar(self):
+        cv, pal, L = self.cv, self.pal, self.L
+        cv.delete("cbar")
+        n = len(self.categories)
+        if n <= self.cat_room:
+            return
+        x = L["cats_x"] + L["cats_w"] + 10
+        y0 = L["cats_y"]
+        view = self.cat_room * (self.slab_h + self.SLAB_GAP) - self.SLAB_GAP
+        size = max(28.0, view * self.cat_room / n)
+        ty = y0 + (view - size) * self.cat_first / max(1, n - self.cat_room)
+        cv.create_line(x, y0, x, y0 + view, fill=mix(pal.BG, pal.FG, 0.18), width=2, capstyle="round", tags=("chrome", "cbar"))
+        cv.create_line(x, ty, x, ty + size, fill=mix(pal.FG, pal.GLOW, 0.55), width=8, capstyle="round", tags=("chrome", "cbar"))
+        cv.create_rectangle(x - 12, y0, x + 12, y0 + view, fill="", outline="", tags=("chrome", "cbar"))
+        self.cbar = {"y0": y0, "view": view, "size": size, "ty": ty, "grab": None}
+        cv.tag_bind("cbar", "<ButtonPress-1>", self.cat_bar_press)
+        cv.tag_bind("cbar", "<B1-Motion>", self.cat_bar_move)
+
+    def cat_bar_press(self, event):
+        bar = self.cbar
+        if bar["ty"] <= event.y <= bar["ty"] + bar["size"]:
+            bar["grab"], bar["from"] = event.y, self.cat_first
+        else:
+            self.cats_scroll(self.cat_first + (self.cat_room - 1 if event.y > bar["ty"] else 1 - self.cat_room))
+
+    def cat_bar_move(self, event):
+        bar = getattr(self, "cbar", None)
+        if not bar or bar.get("grab") is None:
+            return
+        n = len(self.categories)
+        per = (bar["view"] - bar["size"]) / max(1, n - self.cat_room)
+        grab, start = bar["grab"], bar["from"]
+        self.cats_scroll(start + round((event.y - grab) / max(1.0, per)))
+        self.cbar.update(grab=grab, **{"from": start})
+
+    def key_scroll(self, event):
+        try:
+            if not self.winfo_ismapped():
+                return None
+            focus = self.focus_get()
+        except (tk.TclError, KeyError):
+            focus = None
+        if isinstance(focus, (tk.Entry, tk.Text)) or getattr(focus, "winfo_class", lambda: "")() in ("TEntry", "TCombobox"):
+            return None
+        key = event.keysym
+        if key in ("Tab", "ISO_Left_Tab"):
+            back = key == "ISO_Left_Tab" or bool(event.state & 0x1)
+            self.pick((self.cat + (-1 if back else 1)) % len(self.categories))
+            return "break"
+        view, top = self.L["sheet_h"], self.sheet.canvasy(0)
+        moves = {"Prior": -view * 0.9, "Next": view * 0.9, "Up": -60, "Down": 60}
+        if key == "Home":
+            self.scroll_top(0)
+        elif key == "End":
+            self.scroll_top(self.content_height())
+        elif key in moves:
+            self.scroll_top(top + moves[key])
+        else:
+            return None
+        return "break"
+
     # ----- (2026-12-13) touch scrolling and the scroll bar -----
     def touch_start(self, event):
         if getattr(self, "drag", None) is None:
@@ -1080,15 +1187,15 @@ class CrystalPage(tk.Frame):
         ty = y0 + (view - size) * (top / max(1.0, total - view))
         if not cv.find_withtag("sbar"):
             cv.create_line(x, y0, x, y1, fill=mix(pal.BG, pal.FG, 0.18), width=2, capstyle="round", tags=("sbar", "sbar-track"))
-            cv.create_line(x, ty, x, ty + size, fill=mix(pal.FG, pal.GLOW, 0.55), width=6, capstyle="round", tags=("sbar", "sbar-knob"))
-            cv.create_rectangle(x - 9, y0, x + 9, y1, fill="", outline="", tags=("sbar", "sbar-hit"))
+            cv.create_line(x, ty, x, ty + size, fill=mix(pal.FG, pal.GLOW, 0.55), width=8, capstyle="round", tags=("sbar", "sbar-knob"))
+            cv.create_rectangle(x - 12, y0, x + 12, y1, fill="", outline="", tags=("sbar", "sbar-hit"))
             cv.tag_bind("sbar", "<ButtonPress-1>", self.bar_press)
             cv.tag_bind("sbar", "<B1-Motion>", self.bar_move)
             cv.tag_bind("sbar", "<Enter>", lambda e: cv.configure(cursor="hand2"))
             cv.tag_bind("sbar", "<Leave>", lambda e: cv.configure(cursor=""))
         cv.coords("sbar-track", x, y0, x, y1)
         cv.coords("sbar-knob", x, ty, x, ty + size)
-        cv.coords("sbar-hit", x - 9, y0, x + 9, y1)
+        cv.coords("sbar-hit", x - 12, y0, x + 12, y1)
         cv.tag_raise("sbar")
         held = getattr(self, "bar", None) or {}
         self.bar = {"y0": y0, "view": view, "size": size, "ty": ty, "total": total, "grab": held.get("grab"), "from": held.get("from")}
