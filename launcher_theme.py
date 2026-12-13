@@ -84,6 +84,10 @@ DEFAULT = "default"              # the launcher's own look, as the Theme page an
 PALETTE = ("BG", "PANEL", "PANEL2", "FG", "DIM", "BORDER", "LINE", "OFF", "GOLD", "GOLD_LIT", "GOLD_DIM", "PARCH", "ACCENT", "GREEN", "RED", "GREY")
 OWN = {}                         # the launcher's own colours, noted as its files hand them to colours(): what Default looks like
 FONT_NAMES = ("UI_FONT", "_UI_FONT")               # the names the launcher's files keep their text font under
+# (2026-12-10, live theme switching) each launcher file's own colours and font, as it defined them before any theme:
+# {module name: {"BG": ..., "UI_FONT": ...}}. switch_live() puts these back, then lays the new theme over them.
+ORIGINAL = {}
+_USUAL = {}                      # what _font_elsewhere() replaced: launcher_core.ui_fonts and launcher_widgets._HEAD
 
 
 def today():
@@ -374,12 +378,14 @@ def _font_elsewhere():
     core = sys.modules.get("launcher_core")
     usual = getattr(core, "ui_fonts", None)
     if callable(usual) and not getattr(usual, "themed", False):
+        _USUAL["ui_fonts"] = usual                    # (live switching) to put back when the next theme has no font
         def ui_fonts():
             return (FONT,) + tuple(usual())[1:]
         ui_fonts.themed = True
         core.ui_fonts = ui_fonts
     widgets = sys.modules.get("launcher_widgets")
     if widgets is not None and hasattr(widgets, "_HEAD"):
+        _USUAL.setdefault("head", widgets._HEAD)
         widgets._HEAD = FONT
 
 
@@ -405,6 +411,12 @@ def colours(names):
     """The worn look's colours (and, if it has one, its font) for the names this file defines (BG, PANEL, GOLD ... UI_FONT): {} when
     the launcher wears its own, so nothing changes. On the way it notes the file's own colours (OWN): the Theme page shows them
     beside Default."""
+    try:                                              # (live switching) the file's own values, before any theme
+        module = names.get("__name__")
+        if isinstance(module, str) and module not in ORIGINAL:
+            ORIGINAL[module] = {key: names[key] for key in PALETTE + FONT_NAMES if key in names}
+    except Exception:
+        pass
     try:
         for key in PALETTE:
             if key not in OWN and is_colour(names.get(key)):
@@ -421,6 +433,55 @@ def colours(names):
         except Exception:
             pass
     return out
+
+
+def switch_live():
+    """(2026-12-10, live themes: a theme changes without restarting the launcher, and does what it does at a start) Wears the theme config.json picks now, in this
+    running program, the way a fresh start would: the look, its picture loader, its font, and every launcher file's
+    colour and font names (each file's own values first, then the theme's over them, as colours() does at a start).
+    It does not touch the window: launcher_gui makes the window again afterwards (App.rebuild_for_theme), with the same
+    code a start uses, so each theme changes exactly what it changes at a start. Returns the worn theme's key ("" = own)."""
+    global LOOK, FONT, _FONT_APPLIED
+    widgets = sys.modules.get("launcher_widgets")
+    before = {key: getattr(widgets, key) for key in PALETTE + FONT_NAMES if hasattr(widgets, key)} if widgets else {}
+    uninstall()
+    core = sys.modules.get("launcher_core")          # the last theme's font, out of the two places colours() cannot name
+    if core is not None and getattr(getattr(core, "ui_fonts", None), "themed", False) and "ui_fonts" in _USUAL:
+        core.ui_fonts = _USUAL.pop("ui_fonts")
+    if widgets is not None and "head" in _USUAL:
+        widgets._HEAD = _USUAL.pop("head")
+    _ADDON_ON.clear()                                 # add-ons asked again (a VSR theme needs vanasync on)
+    LOOK = load_look()
+    install()
+    FONT = load_font(LOOK)
+    _FONT_APPLIED = False
+    for module_name, own in ORIGINAL.items():
+        module = sys.modules.get(module_name)
+        if module is None:
+            continue
+        values = dict(own)
+        values.update(colours(dict(own, __name__=module_name)))
+        for key, value in values.items():
+            setattr(module, key, value)
+    for module_name in ORIGINAL:                      # launcher_coop_gui takes _UI_FONT from core.ui_fonts() after its colours
+        module = sys.modules.get(module_name)
+        if module is not None and "_UI_FONT" in vars(module) and "_UI_FONT" not in ORIGINAL[module_name] and core is not None:
+            try:
+                module._UI_FONT = core.ui_fonts()[0]
+            except Exception:
+                pass
+    # names other files copied from launcher_widgets when they loaded (launcher_pages: from launcher_widgets import BG, ...,
+    # LINE as LINE_COLOUR): the same name gets launcher_widgets' new value
+    if widgets is not None:
+        for module_name, module in list(sys.modules.items()):
+            if module is None or module is widgets or module_name in ORIGINAL or not module_name.startswith("launcher_"):
+                continue
+            for key, old in before.items():
+                if key in vars(module) and vars(module)[key] == old:
+                    setattr(module, key, getattr(widgets, key))
+            if vars(module).get("LINE_COLOUR") == before.get("LINE"):
+                module.LINE_COLOUR = getattr(widgets, "LINE")
+    return worn()
 
 
 # ---------- the tint of the painted buttons ----------
@@ -948,8 +1009,9 @@ class Controls:
         self.refresh()
 
     def set_theme(self, key):
-        """Picks a theme. The whole launcher changes, so it counts from the next start; it offers to restart right away."""
-        if key == self.pick or self.theme(key) is None:
+        """Picks a theme. (2026-12-10) The window is made again in it right away (App.rebuild_for_theme), no restart. While
+        the world runs that would cut the launcher off from it, so then it counts from the next start, as before."""
+        if (key == self.pick and key == self.worn) or self.theme(key) is None:
             self.refresh()
             return
         self.pick = key
@@ -966,8 +1028,11 @@ class Controls:
             return
         name = self.name(key)
         try:
-            if getattr(self.app, "running", False):
-                messagebox.showinfo("XI: Forever Offline", f"{name} is the theme from the next time you open the launcher.")
+            if getattr(self.app, "running", False):    # a new window now would cut the launcher off from the world
+                messagebox.showinfo("XI: Forever Offline", f"{name} is the theme from the next time you open the launcher.",
+                                    parent=self.app)
+            elif callable(getattr(self.app, "rebuild_for_theme", None)):
+                self.app.rebuild_for_theme()             # (live switching) the window again, in the new theme
             elif messagebox.askyesno("XI: Forever Offline", f"{name} is the theme from the next time the launcher opens.\n\nRestart the launcher now?"):
                 restart(self.app)
         except Exception:
@@ -982,6 +1047,19 @@ def controls(app):
     if _CONTROLS is None or _CONTROLS.app is not app:
         _CONTROLS = Controls(app)
     return _CONTROLS
+
+
+# ---------- (2026-12-12) a theme's colours, for the theme cards on the Options page (launcher_crystal_options) ----------
+
+def shades_of(theme):
+    """A theme's 16 colours: the launcher's own, with the theme's laid over them."""
+    shades = dict(OWN)
+    for key, value in (("BG", "#0a1118"), ("PANEL", "#101c28"), ("PANEL2", "#162634"), ("FG", "#e9f1f5"), ("DIM", "#8aa0ad"),
+                       ("BORDER", "#1d3445"), ("LINE", "#2a4358"), ("OFF", "#5c7488"), ("GOLD", "#e6be64"), ("GOLD_LIT", "#f3d58c"),
+                       ("GOLD_DIM", "#6b5a2e"), ("ACCENT", "#35c4e0")):
+        shades.setdefault(key, value)
+    shades.update((theme or {}).get("colours") or {})
+    return shades
 
 
 def add_page(app, tabs):

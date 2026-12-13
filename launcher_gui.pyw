@@ -4141,6 +4141,11 @@ class App(tk.Tk):
 
     def go(self, name):
         """Opens a page by its name (Rates, Addons, Settings...)."""
+        try:                                           # (2026-12-12) Graphics, Addons, Theme...: categories of the Options page
+            import launcher_crystal_options
+            name = launcher_crystal_options.redirect(self, name)
+        except Exception:
+            pass
         index = getattr(self, "page_index", {}).get(name)
         if index is not None:
             self.select_tab(index)
@@ -5110,6 +5115,35 @@ class App(tk.Tk):
         self.stop_requested = True
         self.say("Stopping...")
 
+    def rebuild_for_theme(self):
+        """(2026-12-10, the user: change the theme "on the fly ... without restarts") Closes this window the way quitting
+        does (settings kept, helpers stopped), and main() makes it again in the theme config.json now picks, at the same
+        place and on the same page: the same code as a start, so each theme changes exactly what it changes at a start.
+        Not while the world runs (launcher_theme's set_theme waits for the next start then)."""
+        if self.running:
+            return
+        try:
+            x, y = self.winfo_x(), self.winfo_y()
+        except tk.TclError:
+            x = y = None
+        self.theme_rebuild = {"x": x, "y": y, "page": "Theme"}
+        self.on_close()
+        try:
+            if self.winfo_exists():
+                self.theme_rebuild = None              # it stayed open (co-op visitors): the theme waits for the next start
+        except tk.TclError:
+            pass                                       # closed: main() makes the window again
+
+    def reopen_after_theme(self, where):
+        """The new window after a theme change: where the old one was, on the page it was on."""
+        try:
+            if where.get("x") is not None:
+                self.geometry(f"+{where['x']}+{where['y']}")
+            if where.get("page"):
+                self.go(where["page"])
+        except tk.TclError:
+            pass
+
     def on_close(self):
         if self.running and not messagebox.askyesno("Quit", "The servers are running. Stop them and quit?"):
             return
@@ -5140,8 +5174,9 @@ class App(tk.Tk):
         # the kit's own MariaDB (player installs) is stopped whoever started it. (2026-11-21, Meli) It used to be left
         # running when an earlier launcher had started it and was then closed from Task Manager: every launcher after
         # that found it running, so none of them stopped it. Only one launcher runs at a time (one_launcher_only) and
-        # the servers are stopped by now, so nothing else is using it.
-        if self.cfg.get("mariadb_dir"):
+        # the servers are stopped by now, so nothing else is using it. (2026-12-12) A theme change keeps it up: the window
+        # is made again at once (rebuild_for_theme).
+        if self.cfg.get("mariadb_dir") and not getattr(self, "theme_rebuild", None):
             try:
                 import launcher_setup
                 launcher_setup.stop_portable(self.cfg)
@@ -6844,24 +6879,34 @@ def main():
                 os.makedirs(LOGS, exist_ok=True)
                 with open(os.path.join(LOGS, "setup-again-error.log"), "w") as f:
                     f.write(traceback.format_exc())
-        theme = globals().get("launcher_theme")
-        if theme and theme.worn() == "playoffline":
-            try:
-                import launcher_playoffline
-                launcher_playoffline.splash(HERE)
+        # (2026-12-10, live themes) the window is made again, in the same program, when a theme is picked on OPTIONS > Theme
+        # (App.rebuild_for_theme): the same steps as a start, so each theme changes exactly what it changes at a start
+        where = None
+        while True:
+            theme = globals().get("launcher_theme")
+            if theme and theme.worn() == "playoffline":
+                try:
+                    import launcher_playoffline
+                    launcher_playoffline.splash(HERE)
+                except Exception:
+                    theme.note("PlayOffline splash: " + traceback.format_exc())
+            app = App()
+            if where:
+                app.reopen_after_theme(where)
+            bring_to_front(app)
+            try:                                  # the opening theme of a limited-time look, while one is in date
+                import launcher_theme
+                launcher_theme.start(app)
             except Exception:
-                theme.note("PlayOffline splash: " + traceback.format_exc())
-        app = App()
-        bring_to_front(app)
-        try:                                      # the opening theme of a limited-time look, while one is in date
-            import launcher_theme
-            launcher_theme.start(app)
-        except Exception:
-            try:                                  # (2026-11-23) the reason the song (and theme strip) did not come, in logs\theme-music.log
-                launcher_theme.note("start failed: " + traceback.format_exc().strip().replace("\n", " | "))
-            except Exception:
-                pass
-        app.mainloop()
+                try:                              # (2026-11-23) the reason the song (and theme strip) did not come, in logs\theme-music.log
+                    launcher_theme.note("start failed: " + traceback.format_exc().strip().replace("\n", " | "))
+                except Exception:
+                    pass
+            app.mainloop()
+            where = getattr(app, "theme_rebuild", None)
+            if not where:
+                break
+            wear_new_theme()
     except Exception:
         os.makedirs(LOGS, exist_ok=True)
         err = traceback.format_exc()
@@ -6871,6 +6916,59 @@ def main():
             messagebox.showerror("Launcher crashed", err[-1500:])
         except Exception:
             pass
+
+
+def wear_new_theme():
+    """(2026-12-10, live themes) Between the old window and the new one: the theme config.json now picks is put on
+    (launcher_theme.switch_live: colours, fonts, the button pictures' loader), and what this file worked out from the old
+    theme when it loaded is worked out again: the add-on list's tag colours, the faces made for the old window, and the
+    picture size launcher_pages.prepare() starts from."""
+    import launcher_theme
+    launcher_theme.switch_live()
+    _face_cache.clear()                           # PhotoImages belong to the window that made them
+    CheckList.TAG_COLORS = {"XI: Forever Offline": GOLD, "download": ACCENT, "added by you": GREEN, "Ashita": DIM}
+    pages = sys.modules.get("launcher_pages")
+    if pages is not None:
+        pages.BANNER = (800, 320)                 # launcher_pages' own size; prepare() picks this screen's and look's again
+
+
+def database_time_limit():
+    """(2026-12-12) Every database connection the launcher makes gives up after 5 seconds unless it asks otherwise. A
+    MariaDB whose port is open but never answers made mariadb.connect wait forever and froze the window; now the page
+    that asked says the database could not be reached, as it does when the database is off."""
+    try:
+        import mariadb
+        usual = mariadb.connect
+        if getattr(usual, "time_limited", False):
+            return
+
+        def connect(*args, **kwargs):
+            kwargs.setdefault("connect_timeout", 5)
+            return usual(*args, **kwargs)
+
+        connect.time_limited = True
+        mariadb.connect = connect
+    except Exception:
+        pass
+
+
+def crystal_menus():
+    """(2026-12-12) WORLD, RULES and OPTIONS in the crystal menu look (launcher_crystal.py, launcher_crystal_options.py).
+    Without them (or when they fail) the usual pages stay; the reason goes to logs\\crystal-menus.log."""
+    try:
+        import launcher_crystal
+        launcher_crystal.install()
+    except Exception:
+        try:
+            os.makedirs(LOGS, exist_ok=True)
+            with open(os.path.join(LOGS, "crystal-menus.log"), "w", encoding="utf-8") as f:
+                f.write(traceback.format_exc())
+        except Exception:
+            pass
+
+
+database_time_limit()
+crystal_menus()
 
 
 if __name__ == "__main__":
