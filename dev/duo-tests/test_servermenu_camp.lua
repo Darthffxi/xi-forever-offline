@@ -164,6 +164,15 @@ W.openCombo = nil; W.run(1)
 check(W.sentAll():find('/say !squad pull me', 1, true) ~= nil, 'picking You sends !squad pull me')
 check(W.sentAll():find('/say !squad panel', 1, true) ~= nil, 'and the menu asks the server again after a camp command')
 
+section('the puller list follows your call order (1.76, Discord blitz)')
+W = boot(); open(W)
+answer(W, { KYO, KAS, 'squadpanel:camp|1|1|0|3', 'squadpanel:adv|0|1|21', 'squadpanel:end' })
+W.openCombo = '##camppuller'; W.frame()
+listed = table.concat(W.selects, ',')
+local first, second = listed:find('##camppullerKasumi', 1, true), listed:find('##camppullerKyo', 1, true)
+check(first and second and first < second, 'Kasumi is called first: listed before Kyo: ' .. listed)
+W.openCombo = nil
+
 section('a server answer without camp after one with: the row goes away')
 answer(W, { KYO, 'squadpanel:end' })
 check(not W.has('Set camp here##campset') and not W.has('Move camp here##campset'), 'hidden again')

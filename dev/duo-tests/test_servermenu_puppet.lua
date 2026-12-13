@@ -455,7 +455,7 @@ sent = {}
 check(view(2, sheet), 'drawn')
 check(shown('Automatons are switched off for your squad.') and shown('[Switch on]'), 'off: said, with a way back')
 check(shown('Ayame is level 5: the other heads and frames are for level 10 and up.'), 'level 5: said')
-check(shown('"Squad gets all gear" is on'), 'all gear: said')
+check(shown('Squad gear is set to All gear'), 'all gear: said')
 check(shown('<None>') and not shown('<Fire>'), 'no maneuvers: three lists on None')
 picks['pupframe2'] = 'valoredge'
 view(2, sheet)

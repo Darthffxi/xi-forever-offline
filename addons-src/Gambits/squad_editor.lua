@@ -10173,7 +10173,7 @@ function M.wx_block(mate)
     same_if_fits(s(260))
     if x.choices == nil or x.choicesFor ~= x.eq then
         if button('Show items##gsq-wx-list') then M.wx_list(mate.slot, x.eq) end
-        tooltip('The items ' .. mate.name .. ' may wear there (given to your squad, or all gear with "Squad gets all gear").')
+        tooltip('The items ' .. mate.name .. ' may wear there (given to your squad, or all gear with Squad gear set to All gear).')
     else
         local ids = {}
         local names = {}
