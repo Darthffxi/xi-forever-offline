@@ -193,7 +193,8 @@ Settings live in `config/addons/GambitsV2/` (per character). An unsaved draft is
   a name you already have gets a number ("My set 2"). A code holds everything (rule order, on/off, conditions, song
   tiers, role filters, actions, waits, levels, ids) and a check number; it is only data (never run). A cut or changed
   code, a newer format or a broken rule is refused with the reason. Older shared text (`GRS1|...`) still imports.
-  **Save** then checks the set on the server as any other.
+  **Save** then checks the set on the server as any other. Since 0.4.40 rules about "Its pet" and with the role Healer as a filter can be
+  shared too; an older Gambits answers "update Gambits" on those codes.
 - **Level Sync** does not change the choices; the server runs each rule at the mate's current level, and Check says
   which level it checked.
 - **Saved rules are never rewritten:** a spell or ability that is not in the list any more stays as saved, with a note;
