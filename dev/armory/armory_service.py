@@ -51,6 +51,11 @@ try:                                        # (2026-12-10) recruits' merits, set
 except Exception as _e:                     # (the rest of the armory keeps working without it)
     recruit_merits_hub = None
     print("recruits' merits off:", _e, flush=True)
+try:                                        # (2026-12-12) the app's tackle box, shared between a player's devices
+    import tackle_hub
+except Exception as _e:                     # (the rest of the armory keeps working without it)
+    tackle_hub = None
+    print("shared tackle off:", _e, flush=True)
 try:                                        # (2026-11-25) Tetra Master PvP in the app
     import tetra_hub
 except Exception as _e:
@@ -406,6 +411,7 @@ class Armory:
         self.lock = threading.RLock()
         self.ventures = ventures_hub.Ventures(folder, self.lock) if ventures_hub else None
         self.recruits = recruit_merits_hub.RecruitMerits(folder, self.lock) if recruit_merits_hub else None
+        self.tackle = tackle_hub.Tackle(folder, self.lock) if tackle_hub else None
         self.tetra = None
         os.makedirs(os.path.join(folder, "cards"), exist_ok=True)
         os.makedirs(os.path.join(folder, "market"), exist_ok=True)
@@ -653,6 +659,12 @@ class Armory:
 
     def owner_of_phone(self, phone):
         return (self.state["phones"].get(phone) or {}).get("owner")
+
+    def own_character(self, owner, char):
+        """The character's name as its card has it, when it is one of this owner's; else None."""
+        with self.lock:
+            rec = self.cards.get(str(char or "").lower())
+            return rec["card"]["name"] if rec and rec["owner"] == owner and not rec.get("memorial") else None
 
     def me(self, owner):
         with self.lock:
@@ -1102,6 +1114,18 @@ def make_handler(arm, static):
                 if not owner:
                     return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
                 return self.reply(200, arm.me(owner))
+            if path == "/armory/api/tackle":
+                # (2026-12-12) the app's tackle box of one character, the same on every paired device (tackle_hub.py)
+                if not arm.tackle:
+                    return self.reply(503, {"error": "The shared tackle box is not running on this server yet."})
+                phone = self.phone()
+                owner = phone and arm.owner_of_phone(phone)
+                if not owner:
+                    return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
+                char = arm.own_character(owner, qs.get("char", [""])[0])
+                if not char:
+                    return self.reply(200, {"error": "not one of your characters"})
+                return self.reply(200, arm.tackle.get(owner, char))
             if path == "/armory/api/recruits":
                 # (2026-12-10) recruits' merits for the paired phone: what the launcher last sent, and what waits
                 if not arm.recruits:
@@ -1221,6 +1245,17 @@ def make_handler(arm, static):
                 if path == "/armory/api/unpair":
                     return self.reply(200, arm.unpair(owner))
                 return self.reply(200, arm.reports_done(owner, body.get("ids")))
+            if path == "/armory/api/tackle":
+                if not arm.tackle:
+                    return self.reply(503, {"error": "The shared tackle box is not running on this server yet."})
+                phone = self.phone()
+                owner = phone and arm.owner_of_phone(phone)
+                if not owner:
+                    return self.reply(403, {"error": "This phone is not paired."})
+                char = arm.own_character(owner, body.get("char"))
+                if not char:
+                    return self.reply(200, {"error": "not one of your characters"})
+                return self.reply(200, arm.tackle.change(owner, char, body))
             if path in ("/armory/api/claim", "/armory/api/fish"):
                 phone = self.phone()
                 if not phone:
