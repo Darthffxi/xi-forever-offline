@@ -1179,6 +1179,18 @@ def _main(argv):
             ok = sum(1 for r in results.values() if r == "ok")
             print(f"character pages: {ok} character(s) synced to xiforever.com" if ok else "character pages: nothing synced")
         elif what == "fish":
+            # (2026-12-13, Hasuko, Amikron) before anything else, with XITrove on: the trove stacks the app or a venture
+            # made before v0.4.25 lacked their extra bytes and showed as invalid data. Mended once, paired or not.
+            if _trove_on():
+                try:
+                    import app_trove
+                    conn = connect(cfg)
+                    try:
+                        app_trove.repair_world(conn)
+                    finally:
+                        conn.close()
+                except Exception as e:
+                    print(f"XITrove: the app's stacks were not mended ({e})", file=sys.stderr)
             if not data.get("paired"):
                 return 0
             n = fish(cfg)
