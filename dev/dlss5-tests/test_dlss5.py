@@ -474,6 +474,14 @@ class ChatAi(unittest.TestCase):
     def test_unknown_card_counts_as_small(self):
         self.assertTrue(d.session_rates(self.kit({"enabled": True}), {}, memory=0)[1])
 
+    def test_own_choice_wins(self):
+        mine = {"crowds_chat_ai": True}
+        self.assertEqual(d.session_rates(self.kit({"enabled": True, "keep_ai": True}), mine, memory=12282), (mine, {}))
+        self.assertTrue(d.session_rates(self.kit({"enabled": True, "keep_ai": False}), mine, memory=24564)[1])
+        kit = self.kit({"enabled": True})
+        self.assertTrue(d.set_keep_ai(kit, True))
+        self.assertTrue(d.keeps_ai(d.load_state(kit), 12282))
+
     def test_card_memory(self):
         self.assertEqual(d.card_memory_mb(lambda: "12282\n24564\n"), 24564)
         self.assertEqual(d.card_memory_mb(lambda: "no card"), 0)

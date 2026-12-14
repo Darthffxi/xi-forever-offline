@@ -494,8 +494,25 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
 # (2026-12-13, Zadagast: 7 fps with DLSS 5 on an RTX 4070 SUPER, 58 fps with the chat AI kept away) the local AI model
 # (Ollama) takes about 9 GB of the card's memory when the world starts; DLSS 5's relighting model then has no room on a
 # 12 GB card and each frame takes 70-140 ms instead of 8. While DLSS 5 is on, nothing talks through the AI: the squad
-# uses its written lines and the crowds theirs. A card with AI_ROOM_MB or more holds both and is left alone.
+# uses its written lines and the crowds theirs. It is a switch on the DLSS 5 page ("keep_ai" in dlss5.json): off to begin
+# with on a card under AI_ROOM_MB, on where the card holds both.
 AI_ROOM_MB = 20000
+
+
+def keeps_ai(state, memory=None):
+    """True when the chat AI stays on beside DLSS 5: the player's own choice, else by the card's memory."""
+    if isinstance((state or {}).get("keep_ai"), bool):
+        return state["keep_ai"]
+    return (card_memory_mb() if memory is None else memory) >= AI_ROOM_MB
+
+
+def set_keep_ai(kit, keep):
+    state = load_state(kit)
+    if not state:
+        return False
+    state["keep_ai"] = bool(keep)
+    save_state(kit, state)
+    return True
 
 
 def card_memory_mb(run=None):
@@ -517,7 +534,7 @@ def session_rates(kit, rates, memory=None):
     state = load_state(kit)
     if not state or not state.get("enabled", True):
         return rates, {}
-    if (card_memory_mb() if memory is None else memory) >= AI_ROOM_MB:
+    if keeps_ai(state, memory):
         return rates, {}
     wanted = {"crowds_chat_ai": False, "squad_chat_written": True}
     changed = {k: rates.get(k, k == "crowds_chat_ai") for k, v in wanted.items() if bool(rates.get(k, k == "crowds_chat_ai")) != v}
@@ -687,7 +704,6 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
     tk.Label(page, text="DLSS anti-aliasing and DLSS 5's AI relighting, through FFXI-DLSS5-Clarity. NVIDIA RTX cards only "
                         "(RTX 30 or newer is best). It is heavy, and a \"DLSS 5 Feed host\" window opens beside the game. "
-                        "While it is on, squad and crowd chat use written lines (the chat AI needs the card's memory). "
                         "With TrueFPS, cap it at 30 fps." +
                         (" While it is installed the Shaders page stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
@@ -737,6 +753,15 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                             selectcolor=PANEL, activebackground=BG, activeforeground=FG)
     switch.pack(side="left", padx=(0, 12))
     remove_btn = button(bar2, "Remove", lambda: do_remove())
+    # (2026-12-13, Zadagast: "the AI chat rule should be a toggle; high-end cards can still use it")
+    keep_ai = tk.BooleanVar(value=False)
+    tk.Checkbutton(there, text="Chat AI with DLSS 5", variable=keep_ai, command=lambda: set_keep_ai(kit, keep_ai.get()), bg=BG,
+                   fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG).pack(anchor="w")
+    tk.Label(there, text="Off: squad and crowd chat use written lines while DLSS 5 is on. On: the chat AI (Ollama) runs too; "
+                         "it needs about 9 GB of the card's memory, so only for cards with 20 GB or more (very slow otherwise).",
+             bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
+    threading.Thread(target=lambda: (lambda keep: page.after(0, lambda: keep_ai.set(keep)))(keeps_ai(load_state(kit))),
+                     daemon=True).start()
     tk.Label(there, text="The switch works even in game; close the game before removing. In game: Ctrl+Shift+F3 relighting off, "
                          "Ctrl+Shift+F4 / F5 / F6 Default / Natural / Cinematic, Ctrl+F9 the DLSS 5 window.",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
