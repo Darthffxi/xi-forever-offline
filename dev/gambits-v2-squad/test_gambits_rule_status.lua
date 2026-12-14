@@ -297,7 +297,7 @@ do
     check(ok, 'the editor draws: ' .. tostring(err))
     check(balanced(g) and g.formats == 0, 'ImGui balanced, no format call')
     check(hasText(g, 'used 4 s ago on Lyra'), 'rule 1: used, when and on whom')
-    check(hasText(g, 'not now: HP < 50%'), 'rule 2: the condition that does not hold')
+    check(hasText(g, 'waits for: HP < 50%'), 'rule 2: the condition that does not hold')
     check(hasText(g, 'used 1 min ago on Mira - not enough MP'), 'rule 3: last used and why not now')
     check(hasText(g, 'cannot be used now'), 'rule 4: left out')
     check(hasTip(g, 'Last used 4 s ago on Lyra') and hasTip(g, 'Not used since the mate was called'), 'the tooltips say both')
@@ -425,7 +425,7 @@ do
             check(type(a) == 'string' and (b == 'ok' or b == 'note' or b == 'gold') and type(c) == 'string', 'state ' .. state .. ' / ' .. arg)
         end
     end
-    check(text(orRule, { state = 7, arg = 2 }) == 'not now: MP < 20%', 'the second condition: ' .. tostring(text(orRule, { state = 7, arg = 2 })))
+    check(text(orRule, { state = 7, arg = 2 }) == 'waits for: MP < 20%', 'the second condition: ' .. tostring(text(orRule, { state = 7, arg = 2 })))
     check(text(orRule, { state = 7, arg = 0 }) == 'condition not met', 'one that has no number')
     check(text(orRule, { state = 21, arg = 14 }) == 'waits 14 s', 'the rule\'s own wait')
     check(text(orRule, { state = 99, arg = 0 }) == nil, 'a state from a newer server: nothing')
@@ -440,6 +440,51 @@ do
         end
         check(known == 13, 'every state of gambits_rule_note.h: ' .. known)
     end
+end
+
+section('a Skillchain condition stays about the enemy (0.4.41, Discord Jaymz)')
+do
+    local had = M.f22_ready
+    M.f22_ready = function() return true end
+    local function jaymz(target, kind, of)
+        return { on = true, target = target, cond = 'TP_GTE', arg = '1000', of1 = 'SELF', cond2 = 'SC_AVAILABLE', of2 = of, kind = kind, name = 'BEST' }
+    end
+    local CHAIN = 'is about a skillchain, which is always on the enemy'
+    -- draws the editor of the Thief with this rule, choosing one entry of one list
+    local function drawn(r, list, entry)
+        local g = fakeGui({ hover = true, combos = list and { [list] = true } or {} })
+        if list then g.picks[list] = entry end
+        setup(g, 6, { num = 3, job = 'THF', name = 'T', rules = { r } })
+        S.server = { version = 12, maxRules = 32, maxLine = 120, maxChunks = 64, caps = { subj = true, ws1 = true, sata1 = true, wsonly1 = true } }
+        S.moreConds = true
+        local ok, err = pcall(M.draw)
+        check(ok, 'draws: ' .. tostring(err))
+        check(balanced(g), 'ImGui balanced')
+        return r, g
+    end
+
+    local r = drawn(jaymz('TARGET', 'ws'), '##gsq-kind', M.kind_label('sata'))
+    check(r.kind == 'sata' and r.target == 'SELF', 'the action moves the rule to the mate: ' .. tostring(r.kind) .. ' ' .. tostring(r.target))
+    check(r.of2 == 'ENEMY' and r.of1 == 'SELF', 'and its skillchain stays the enemy\'s: ' .. tostring(r.of2))
+    check(M.rule_short(r, CAT[6]):find('Enemy Skillchain open', 1, true) ~= nil, M.rule_short(r, CAT[6]))
+    r = drawn(jaymz('TARGET', 'ws'), '##gsq-target', M.target_label('SELF'))
+    check(r.target == 'SELF' and r.of2 == 'ENEMY', 'the same when the target is chosen by hand: ' .. tostring(r.target) .. ' ' .. tostring(r.of2))
+
+    local g
+    r, g = drawn(jaymz('SELF', 'sata'))
+    check(r.of2 == nil and hasTip(g, CHAIN), 'a saved one about the mate is kept and marked')
+    r, g = drawn(jaymz('SELF', 'sata', 'ENEMY'))
+    check(not hasTip(g, CHAIN), 'about the enemy: no mark')
+    r, g = drawn(jaymz('TARGET', 'ws'))
+    check(r.of2 == nil and not hasTip(g, CHAIN), 'a rule on the enemy: as it was, no mark')
+    local plain = { on = true, target = 'SELF', cond = 'HPP_LT', arg = '50', cond2 = 'SC_AVAILABLE', of2 = 'ENEMY_TARGET', kind = 'ws', name = 'BEST' }
+    M.fit_enemy_conds(plain)
+    check(plain.of1 == nil and plain.of2 == 'ENEMY_TARGET', 'other conditions and a named one are left alone')
+    M.f22_ready = function() return false end
+    r = jaymz('SELF', 'ws')
+    M.fit_enemy_conds(r)
+    check(r.of2 == nil, 'an older server does not know "Its enemy": unchanged')
+    M.f22_ready = had
 end
 
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))

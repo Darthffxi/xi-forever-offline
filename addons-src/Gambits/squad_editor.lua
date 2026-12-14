@@ -300,6 +300,22 @@ function M.is_raise(r)
 end
 
 -- that target was chosen: the action becomes a Raise when it is something else
+-- (0.4.41, 2026-12-14, Discord Jaymz) a skillchain or an enemy action is read on the enemy. A rule whose target goes from the
+-- enemy to a member keeps such a condition about the enemy: without it "Target" would mean the member, and never hold.
+M.READS_ENEMY = { TARGET = true, ENEMY_ADD = true } -- (the rule's "Target" is a monster)
+function M.fit_enemy_conds(r)
+    if M.READS_ENEMY[r.target or ''] or not M.f22_ready() then
+        return
+    end
+
+    for _, slot in ipairs(M.COND_SLOTS) do
+        local info = r[slot[1]] and M.SUBJECT_OF[r[slot[1]]]
+        if info and info.subj.enemyOnly and r[slot[3]] == nil then
+            r[slot[3]] = 'ENEMY'
+        end
+    end
+end
+
 function M.fit_fallen(r)
     if r.target == 'PARTY_FALLEN' and not M.is_raise(r) then
         r.kind, r.name = 'family', 'RAISE'
@@ -4332,7 +4348,7 @@ function M.rule_status_text(r, e, cat)
                     return table.concat(out, ' or ')
                 end
 
-                short, long, found = 'not now: ' .. said(M.cond_short), long .. ': ' .. said(M.cond_text), true
+                short, long, found = 'waits for: ' .. said(M.cond_short), long .. ': ' .. said(M.cond_text), true
                 break
             end
 
@@ -6316,6 +6332,8 @@ function M.set_action(r, kind, name)
         if kind == 'ws' and r.target ~= 'SELF' and r.target ~= 'TARGET' then
             r.target = 'SELF'
         end
+
+        M.fit_enemy_conds(r) -- (0.4.41: the action may have moved the rule from the enemy to the mate)
     end
 
     if M.NAMED_KINDS[kind] then
@@ -6371,6 +6389,16 @@ function M.subject_misfit(subj, target, of)
         end
 
         return 'Aggro always asks whether THIS mate has the monster\'s attention, not this member'
+    end
+
+    return nil
+end
+
+-- (0.4.41) a saved skillchain condition about a member: there is never one there (a newer server reads it on the enemy in a
+-- rule on the mate itself). Apart from subject_misfit, which also decides what the list offers.
+function M.chain_misfit(subj, target, of)
+    if subj and subj.key == 'SKILLCHAIN' and (of == 'SELF' or of == nil and not M.READS_ENEMY[target or '']) then
+        return 'is about a skillchain, which is always on the enemy: choose "Its enemy" before it'
     end
 
     return nil
@@ -6771,7 +6799,7 @@ local function condition_editor(r, slot, cat, labelW)
     end
 
     -- (0.4.9) a saved condition that can never be true here (or reads differently): kept as it is, said in one line
-    local misfit = info and M.subject_misfit(info.subj, r.target, r[ok])
+    local misfit = info and (M.subject_misfit(info.subj, r.target, r[ok]) or M.chain_misfit(info.subj, r.target, r[ok]))
     if misfit then
         same(s(4))
         colored(M.theme.gold, '(!)')
@@ -8339,6 +8367,7 @@ local function rule_editor(d, r, cat, readonly)
     if r.target ~= oldTarget then
         M.fit_roles(r)
         M.fit_fallen(r)
+        M.fit_enemy_conds(r)
     end
 
     -- (0.3.3) a role target: for each other role ONE choice - ignored, Include (also counts) or Exclude (never counts);
