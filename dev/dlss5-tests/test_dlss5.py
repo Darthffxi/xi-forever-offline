@@ -108,5 +108,27 @@ class Remove(unittest.TestCase):
         self.assertTrue(d.remove(kit, log=lambda *_: None))
         self.assertIsNone(d.load_state(kit))
 
+    def test_changed_settings_file_is_accepted(self):
+        # (2026-12-14, Wizardmanguy) the preset was saved from ReShade's overlay and no copy matches: Remove goes ahead
+        open(os.path.join(self.boot, "FFXI-Clarity.ini"), "wb").write(b"[clarity]\nmode=9\n")
+        open(os.path.join(self.pkg, "payload", "FFXI-Clarity.ini"), "wb").write(b"other")
+        kit = os.path.join(self.t, "kit"); os.makedirs(kit)
+        d.save_state(kit, dict(self.state, version=1, card="rtx50", depth=4096, enabled=True))
+        ran = []
+        d._run_setup = lambda *a, **k: (ran.append(a), (0, ""))[1]
+        self.assertTrue(d.remove(kit, log=lambda *_: None))
+        self.assertEqual(len(ran), 1)
+        self.assertTrue(os.path.isfile(os.path.join(self.bak, "receipt.json.before-xifo")))
+        self.assertEqual(d.repair_for_restore(self.state, log=lambda *_: None), (0, [], []))
+
+    def test_changed_binary_still_stops(self):
+        open(os.path.join(self.game, "d3d8.dll"), "wb").write(b"changed")
+        os.remove(os.path.join(self.pkg, "payload", "d3d8.dll"))
+        kit = os.path.join(self.t, "kit"); os.makedirs(kit)
+        d.save_state(kit, dict(self.state, version=1, card="rtx50", depth=4096, enabled=True))
+        d._run_setup = lambda *a, **k: (_ for _ in ()).throw(AssertionError("Restore must not run"))
+        with self.assertRaises(RuntimeError):
+            d.remove(kit, log=lambda *_: None)
+
 
 unittest.main()
