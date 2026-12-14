@@ -645,8 +645,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     on = tk.BooleanVar(value=bool((load_state(kit) or {}).get("enabled", True)))
     busy = [False]
 
+    sure = [""]         # the card's class when the system names an RTX 50 or RTX 20/30/40 card: then there is nothing to pick
+
     def key():
-        return next((k for k, label in CARD_CHOICES if label == card.get()), "none")
+        return sure[0] or next((k for k, label in CARD_CHOICES if label == card.get()), "none")
 
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
@@ -857,9 +859,18 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             page.after(100, show_cards)
             return
         names = found[0]
+        best = best_class(names)
         if not card.get():
-            card.set(dict(CARD_CHOICES)[best_class(names)])
+            card.set(dict(CARD_CHOICES)[best])
         seen.set(("Windows" if IS_WINDOWS else "Your system") + " reports: " + (", ".join(names) if names else "nothing (pick yours)"))
+        if best in ("rtx50", "rtx2040"):
+            # (2026-12-13, Zadagast: the list showed "RTX 50" on an RTX 4070 SUPER after Remove) a card the system names
+            # is not asked about: the list is only for a card it can't name (a workstation RTX, or no answer)
+            sure[0] = best
+            card.set(dict(CARD_CHOICES)[best])
+            box.grid_remove()
+            seen.set(", ".join(names) + "  (" + dict(CARD_CHOICES)[best] + ")")
+        refresh()
 
     def detect():
         try:
