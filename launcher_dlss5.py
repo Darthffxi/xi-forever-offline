@@ -334,15 +334,25 @@ def dlssnr_question(card):
             "that it is exactly the file that was tested.\n\nDownload it?" % (what, DLSSNR_HOST, mb))
 
 
+def dlssnr_cache(kit, card):
+    return os.path.join(kit, "downloads", "dlss5", "dlssnr-" + dlssnr_kind(card), "nvngx_dlssnr.dll")
+
+
+def have_dlssnr(kit, card):
+    """True when the exact pinned file is already downloaded (then Install has nothing to ask)."""
+    path = dlssnr_cache(kit, card)
+    return os.path.isfile(path) and sha256(path) == DLSSNR_PUBLIC[dlssnr_kind(card)][2]
+
+
 def fetch_dlssnr(kit, card, log=print, fetch=None):
     """nvngx_dlssnr.dll for this card from DLSSNR_PUBLIC into downloads/dlss5/dlssnr-<kind>/ (kept, both hashes checked)."""
     import zipfile
     import launcher_thirdparty as tp
     kind = dlssnr_kind(card)
     url, zip_sha, dll_sha, mb = DLSSNR_PUBLIC[kind]
-    folder = os.path.join(kit, "downloads", "dlss5", "dlssnr-" + kind)
-    path = os.path.join(folder, "nvngx_dlssnr.dll")
-    if os.path.isfile(path) and sha256(path) == dll_sha:
+    path = dlssnr_cache(kit, card)
+    folder = os.path.dirname(path)
+    if have_dlssnr(kit, card):
         return path
     log("Getting nvngx_dlssnr.dll (%s, %d MB) from %s..." % (kind, mb, DLSSNR_HOST))
     packed = tp.download_file(url, os.path.join(folder, "nvngx_dlssnr.zip"), log=log, sha256=zip_sha, fetch=fetch)
@@ -514,15 +524,15 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
                 shutil.copy2(full, dst)
     except (OSError, ValueError) as problem:
         log("DLSS 5: the installed files could not all be kept aside (%s); Remove may need Clarity's own files." % problem)
+    state = {"version": VERSION, "bootloader": bootloader, "package": package,
+             "backup": m.group(1).strip(), "card": card, "depth": int(depth), "enabled": True}
+    save_state(kit, state)  # before the steps below: if one of them stops, the page still knows it is installed (Remove works)
     if feeder:              # after the copies above: Remove puts Clarity's own two files back from them
         launcher_dlss5_linux.apply_feeder(bootloader, feeder)
     try:
         quiet_reshade(bootloader)
     except OSError as problem:
         log("DLSS 5: ReShade's welcome banner could not be switched off (%s)." % problem)
-    state = {"version": VERSION, "bootloader": bootloader, "package": package,
-             "backup": m.group(1).strip(), "card": card, "depth": int(depth), "enabled": True}
-    save_state(kit, state)
     return state
 
 
@@ -593,7 +603,8 @@ def _quiet_ini(path, counter_too):
     with open(path, encoding="utf-8", errors="replace", newline="") as f:
         old = f.read()
     end = "\r\n" if "\r\n" in old else "\n"
-    text = re.sub(r"(?mi)^TutorialProgress=0(\r?)$", r"TutorialProgress=4\1", old)       # 0: never started; 4: done
+    old_text = old if old.endswith("\n") or not old else old + end        # a last line without its line end
+    text = re.sub(r"(?mi)^TutorialProgress=0(\r?)$", r"TutorialProgress=4\1", old_text)  # 0: never started; 4: done
     if counter_too:
         text = re.sub(r"(?mi)^ShowFPS=[1-9]\d*(\r?)$", r"ShowFPS=0\1", text)
     lines = "".join(k + "=" + v + end for k, v in (("TutorialProgress", "4"), ("ShowFPS", "0"))
@@ -628,12 +639,12 @@ def set_enabled(kit, on):
     if not state:
         return False
     cfg = os.path.join(state["bootloader"], "dlss5-feed.cfg")
-    with open(cfg, encoding="utf-8", errors="replace") as f:
+    with open(cfg, encoding="utf-8", errors="replace", newline="") as f:      # newline="": CRLF stays CRLF
         text = f.read()
     line = "enabled=%d" % (1 if on else 0)
     text, n = re.subn(r"(?m)^enabled=\d+", line, text)
     if not n:
-        text = line + "\n" + text
+        text = line + ("\r\n" if "\r\n" in text else "\n") + text
     with open(cfg, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     state["enabled"] = bool(on)
@@ -709,6 +720,10 @@ def remove(kit, log=print):
     state = load_state(kit)
     if not state:
         return False
+    if not IS_WINDOWS:      # Windows keeps a running game's files locked; Linux would let Proton change under it
+        import launcher_dlss5_linux
+        if launcher_dlss5_linux.running_game():
+            raise RuntimeError("Close the game first, then press Remove again. Nothing was changed.")
     boot = state["bootloader"]
     snap = os.path.join(boot, SNAP_DIR)
     for rel in SNAP_FILES:
@@ -771,7 +786,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
     tk.Label(page, text="DLSS anti-aliasing and DLSS 5's AI relighting, through FFXI-DLSS5-Clarity. NVIDIA RTX cards only "
-                        "(RTX 30 or newer is best). It is heavy, and a \"DLSS 5 Feed host\" window opens beside the game. "
+                        "(RTX 30 or newer is best). It is heavy" + (", and a \"DLSS 5 Feed host\" window opens beside the game. "
+                                                                   if IS_WINDOWS else ". ") +
                         "With TrueFPS, cap it at 30 fps." +
                         (" While it is installed the Shaders page stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
@@ -831,8 +847,9 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     remove_btn = button(bar2, "Remove", lambda: do_remove())
     # (2026-12-13, Zadagast: "the AI chat rule should be a toggle; high-end cards can still use it")
     keep_ai = tk.BooleanVar(value=False)
-    tk.Checkbutton(there, text="Chat AI with DLSS 5", variable=keep_ai, command=lambda: set_keep_ai(kit, keep_ai.get()), bg=BG,
-                   fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG).pack(anchor="w")
+    keep_btn = tk.Checkbutton(there, text="Chat AI with DLSS 5", variable=keep_ai, command=lambda: set_keep_ai(kit, keep_ai.get()),
+                              bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)
+    keep_btn.pack(anchor="w")
     tk.Label(there, text="Off: squad and crowd chat use written lines while DLSS 5 is on. On: the chat AI (Ollama) runs too; "
                          "it needs about 9 GB of the card's memory, so only for cards with 20 GB or more (very slow otherwise).",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
@@ -918,7 +935,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     def work(job, done):
         busy[0] = True
-        for b in (install_btn, remove_btn):
+        for b in (install_btn, remove_btn, switch, keep_btn, own_btn):      # a switch pressed mid-Remove wrote dlss5.json back
             b.configure(state="disabled")
 
         def run():
@@ -929,6 +946,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                 err = str(e)
             def finish():
                 busy[0] = False
+                for b in (switch, keep_btn, own_btn):
+                    b.configure(state="normal")
                 if err:
                     write("Stopped: " + err)
                     result.set("Stopped: " + err.splitlines()[0])
@@ -945,9 +964,9 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             messagebox.showerror("DLSS 5", "Couldn't find Ashita's bootloader folder (the one with xiloader.exe).")
             return
         g = graphics_fn()
-        if not dlssnr.get().strip() and not os.path.isfile(os.path.join(kit, "downloads", "dlss5", "dlssnr-" + dlssnr_kind(key()),
-                                                                        "nvngx_dlssnr.dll")):
-            if not messagebox.askyesno("DLSS 5", dlssnr_question(key())):
+        card_key, own_dlss, own_dlssnr = key(), dlss.get().strip(), dlssnr.get().strip()     # read here, not on the worker thread
+        if not own_dlssnr and not have_dlssnr(kit, card_key):
+            if not messagebox.askyesno("DLSS 5", dlssnr_question(card_key)):
                 result.set("Nothing was installed. \"Use my own file\" takes an nvngx_dlssnr.dll you already have.")
                 return
 
@@ -957,9 +976,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             write("Downloading %s ..." % ZIP_NAME)
             z = download(os.path.join(kit, "downloads"))
             write("Checking and installing (Clarity's own Check, then Install) ...")
-            install(kit, boot, z, dlss.get().strip(), dlssnr.get().strip(), key(), depth=g["bg_w"], log=write)
+            install(kit, boot, z, own_dlss, own_dlssnr, card_key, depth=g["bg_w"], log=write)
         work(job, lambda: (on.set(True), write("Done."),
-                           result.set("Installed. Press PLAY: the \"DLSS 5 Feed host\" window opens beside the game.")))
+                           result.set("Installed. Press PLAY." + (" The \"DLSS 5 Feed host\" window opens beside the game."
+                                                                  if IS_WINDOWS else ""))))
 
     def do_switch():
         try:

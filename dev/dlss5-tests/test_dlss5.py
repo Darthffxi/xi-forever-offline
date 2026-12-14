@@ -390,10 +390,52 @@ class LinuxProton(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.proton, dl.PROTON_STAMP)))
         self.assertEqual(dl.show_wine_names(self.proton), 0)
 
-    def test_name_already_there(self):
-        open(os.path.join(self.wine, "odd.dll"), "wb").write(b"wine_gex_ already")
-        self.assertRaises(RuntimeError, self.dl.hide_wine_names, self.proton)
-        self.assertEqual(self.read("ntdll.dll"), self.files["ntdll.dll"])
+    def test_cut_off_run_is_finished(self):
+        dl = self.dl; real = dl._swap_names; calls = []
+        def fails_on_second(path, old, new):
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            return real(path, old, new)
+        dl._swap_names = fails_on_second; self.addCleanup(setattr, dl, "_swap_names", real)
+        self.assertRaises(OSError, dl.hide_wine_names, self.proton)                # half and half now, stamp says not done
+        dl._swap_names = real
+        self.assertGreaterEqual(dl.hide_wine_names(self.proton), 1)                # the next PLAY finishes it
+        for n in ("ntdll.dll", "kernel32.dll"):
+            self.assertNotIn(b"wine_get_", self.read(n))
+        self.assertEqual(dl.hide_wine_names(self.proton), 0)
+        self.assertEqual(dl.show_wine_names(self.proton), 2)
+        for n, b in self.files.items():
+            self.assertEqual(self.read(n), b)
+
+    def test_damaged_or_old_stamp(self):
+        dl = self.dl; stamp = os.path.join(self.proton, dl.PROTON_STAMP)
+        self.assertEqual(dl.hide_wine_names(self.proton), 2)
+        open(stamp, "w").write("{\"fil")                                           # cut off while being written
+        self.assertEqual(dl.hide_wine_names(self.proton), 0)                       # nothing left to hide; stamp is whole again
+        self.assertTrue(json.load(open(stamp))["done"])
+        open(stamp, "w").write("")
+        self.assertEqual(dl.show_wine_names(self.proton), 2)                       # ...and a damaged one still undoes all
+        for n, b in self.files.items():
+            self.assertEqual(self.read(n), b)
+        dl.hide_wine_names(self.proton); json.dump({"files": ["ntdll.dll"]}, open(stamp, "w"))   # a stamp from the first build
+        self.assertEqual(dl.hide_wine_names(self.proton), 0); self.assertEqual(dl.show_wine_names(self.proton), 2)
+
+    def test_lost_stamp(self):
+        dl = self.dl
+        dl.hide_wine_names(self.proton); os.remove(os.path.join(self.proton, dl.PROTON_STAMP))
+        self.assertEqual(dl.hide_wine_names(self.proton), 0)                       # ours: taken up again, no error
+        self.assertEqual(dl.show_wine_names(self.proton), 2)
+
+    def test_play_survives_a_failed_preparation(self):
+        dl = self.dl; real = dl._swap_names; said = []
+        dl._swap_names = lambda path, old, new: (_ for _ in ()).throw(OSError("read-only")) if old == dl.WINE_NAME else real(path, old, new)
+        self.addCleanup(setattr, dl, "_swap_names", real)
+        dl.prepare_proton(self.kit, self.proton, self.prefix, True, log=said.append, fetch=lambda url, timeout=0: b"")
+        self.assertTrue(any("won't work this time" in s for s in said))
+        self.assertFalse(os.path.exists(os.path.join(self.proton, dl.PROTON_STAMP)))
+        for n, b in self.files.items():
+            self.assertEqual(self.read(n), b)
 
     def test_cab_member(self):
         big = os.urandom(50000) + b"A" * 40000           # three blocks, the later ones leaning on the earlier
@@ -546,6 +588,34 @@ class QuietReshade(unittest.TestCase):
         text = "[OVERLAY]\nTutorialProgress=2\nShowFPS=2\n"
         self.assertEqual(self.run_on(text), (False, text))
         self.assertEqual(self.run_on("[OVERLAY]\nShowFPS=2\n"), (True, "[OVERLAY]\nTutorialProgress=4\nShowFPS=2\n"))
+
+class ReviewFixes(unittest.TestCase):
+    def test_remove_waits_for_the_game(self):
+        if d.IS_WINDOWS:
+            self.skipTest("Linux only")
+        import launcher_dlss5_linux as dl
+        kit = tempfile.mkdtemp(); d.save_state(kit, {"enabled": True, "bootloader": kit, "backup": kit})
+        real = dl.running_game; dl.running_game = lambda: ["xiloader.exe"]; self.addCleanup(setattr, dl, "running_game", real)
+        self.assertRaises(RuntimeError, d.remove, kit, log=lambda m: None)
+        self.assertTrue(d.load_state(kit))                                         # nothing was touched
+
+    def test_switch_keeps_line_endings(self):
+        kit = tempfile.mkdtemp(); d.save_state(kit, {"enabled": True, "bootloader": kit})
+        cfg = os.path.join(kit, "dlss5-feed.cfg")
+        open(cfg, "w", newline="").write("enabled=1\r\nmode=2\r\n")
+        self.assertTrue(d.set_enabled(kit, False))
+        self.assertEqual(open(cfg, newline="").read(), "enabled=0\r\nmode=2\r\n")
+
+    def test_question_only_for_a_missing_or_wrong_file(self):
+        kit = tempfile.mkdtemp(); self.assertFalse(d.have_dlssnr(kit, "rtx2040"))
+        path = d.dlssnr_cache(kit, "rtx2040"); os.makedirs(os.path.dirname(path)); open(path, "wb").write(b"damaged")
+        self.assertFalse(d.have_dlssnr(kit, "rtx2040"))
+
+    def test_banner_off_without_a_last_line_end(self):
+        folder = tempfile.mkdtemp(); open(os.path.join(folder, "ReShade.ini"), "w", newline="").write("[GENERAL]\nA=1\n[OVERLAY]")
+        self.assertTrue(d.quiet_reshade(folder))
+        self.assertEqual(open(os.path.join(folder, "ReShade.ini"), newline="").read(), "[GENERAL]\nA=1\n[OVERLAY]\nTutorialProgress=4\nShowFPS=0\n")
+
 
 
 unittest.main()

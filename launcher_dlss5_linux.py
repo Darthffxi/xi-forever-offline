@@ -522,42 +522,59 @@ def _swap_names(path, old, new):
     return True
 
 
-def hide_wine_names(proton):
-    """Hides Wine's own export names from dgVoodoo in this Proton's 32-bit files, once. Returns how many files changed."""
-    stamp = os.path.join(proton, PROTON_STAMP)
+def _stamp(proton):
+    """The stamp's content: None when there is none, {} when it can't be read (a run was cut off while writing it)."""
+    try:
+        with open(os.path.join(proton, PROTON_STAMP), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_stamp(proton, done):
+    path = os.path.join(proton, PROTON_STAMP)
+    with open(path + ".xifo", "w", encoding="utf-8") as f:
+        json.dump({"done": bool(done)}, f)
+    os.replace(path + ".xifo", path)
+
+
+def _wine_files(proton):
     folder = os.path.join(proton, WINE_PROGRAMS)
-    if os.path.isfile(stamp) or not os.path.isdir(folder):
+    if not os.path.isdir(folder):
+        return []
+    return [os.path.join(folder, n) for n in sorted(os.listdir(folder))
+            if not n.endswith(".xifo") and os.path.isfile(os.path.join(folder, n))]
+
+
+def hide_wine_names(proton):
+    """Hides Wine's own export names from dgVoodoo in this Proton's 32-bit files. Returns how many files changed.
+    The stamp says "done" only once every file is through: a run that was cut off (the launcher closed, a full disk) is
+    finished by the next one, and the files are never left half and half for good. (Nothing else writes HIDDEN_NAME,
+    so a file that has it is one of ours, stamp or no stamp.)"""
+    files = _wine_files(proton)
+    if not files or (_stamp(proton) or {}).get("done") is True:
         return 0
-    names = sorted(n for n in os.listdir(folder) if os.path.isfile(os.path.join(folder, n)))
-    for name in names:
-        with open(os.path.join(folder, name), "rb") as f:
-            if HIDDEN_NAME in f.read():
-                raise RuntimeError("%s already has the name this would use; Proton is left alone." % name)
-    done = []
-    with open(stamp, "w", encoding="utf-8") as f:          # first: a half-done run is still undone by show_wine_names
-        json.dump({"files": names}, f)
-    for name in names:
-        if _swap_names(os.path.join(folder, name), WINE_NAME, HIDDEN_NAME):
-            done.append(name)
-    with open(stamp, "w", encoding="utf-8") as f:
-        json.dump({"files": done}, f)
-    return len(done)
+    _write_stamp(proton, False)            # first: show_wine_names undoes a half-done run too
+    done = 0
+    for path in files:
+        if _swap_names(path, WINE_NAME, HIDDEN_NAME):
+            done += 1
+    _write_stamp(proton, True)
+    return done
 
 
 def show_wine_names(proton):
-    """Puts Wine's export names back in the files hide_wine_names changed. Returns how many."""
-    stamp = os.path.join(proton, PROTON_STAMP)
-    try:
-        with open(stamp, encoding="utf-8") as f:
-            names = [n for n in json.load(f).get("files") or [] if n == os.path.basename(n)]
-    except (OSError, ValueError):
+    """Puts Wine's export names back in every file hide_wine_names changed. Returns how many."""
+    if _stamp(proton) is None:
         return 0
     done = 0
-    for name in names:
-        path = os.path.join(proton, WINE_PROGRAMS, name)
-        if os.path.isfile(path) and _swap_names(path, HIDDEN_NAME, WINE_NAME):
+    for path in _wine_files(proton):
+        if _swap_names(path, HIDDEN_NAME, WINE_NAME):
             done += 1
-    os.remove(stamp)
+    os.remove(os.path.join(proton, PROTON_STAMP))
     return done
 
 
@@ -718,9 +735,17 @@ def prepare_proton(kit, proton, prefix, installed, log=print, fetch=None):
     ReShade need it; without, as it came. Only a missing shader compiler is survivable: it is logged and PLAY goes on."""
     if installed:
         if proton:
-            n = hide_wine_names(proton)
-            if n:
-                log("DLSS 5: Wine's own names hidden from dgVoodoo in %d of Proton's 32-bit files." % n)
+            try:
+                n = hide_wine_names(proton)
+                if n:
+                    log("DLSS 5: Wine's own names hidden from dgVoodoo in %d of Proton's 32-bit files." % n)
+            except OSError as problem:
+                # half-way is no state to play in: back to Proton as it came (the game then runs without DLSS 5)
+                log("DLSS 5: Proton's files could not be prepared (%s); DLSS 5 won't work this time." % problem)
+                try:
+                    show_wine_names(proton)
+                except OSError as second:
+                    log("DLSS 5: ...and could not be put back either (%s). PLAY tries again next time." % second)
         try:
             ensure_compiler(kit, prefix, log=log, fetch=fetch)
         except Exception as problem:
@@ -729,6 +754,9 @@ def prepare_proton(kit, proton, prefix, installed, log=print, fetch=None):
         return
     root = os.path.dirname(proton) if proton else ""
     for name in (os.listdir(root) if os.path.isdir(root) else []):          # an older Proton that was patched, too
-        if show_wine_names(os.path.join(root, name)):
-            log("DLSS 5: %s is as it came again." % name)
+        try:
+            if show_wine_names(os.path.join(root, name)):
+                log("DLSS 5: %s is as it came again." % name)
+        except OSError as problem:
+            log("DLSS 5: %s could not be put back as it came (%s); the next PLAY tries again." % (name, problem))
     restore_compiler(prefix, proton)
