@@ -247,7 +247,7 @@ class Item:
 NPC_PRICE_FILE = "ah_npc_prices.json"         # dev/ah/make_npc_prices.py: the lowest NPC shop price per item
 FAMOUS_PRICE_FILE = "ah_famous_prices.json"   # famous era items Horizon's market has no price for (edit freely); its "instead" part: hand prices used instead of the market's
 CRAFT_PRICE_FILE = "ah_craft_prices.json"     # dev/ah/make_craft_prices.py: prices that close the gap where a recipe's result sold for far more than its materials
-PRICE_RULES = "npc2+dyna10k+hqera+cursed+stacks+hqall+craft+herald+nmgear"   # part of the price stamp: a change restocks at the new prices (dyna10k: the 10,000 pieces, ah_famous_prices.json; herald, nmgear: Herald's Gaiters and other rare NM drops priced by hand, same file; cursed, hqall: hq_floor; stacks: market_pair; craft: ah_craft_prices.json)
+PRICE_RULES = "npc2+dyna10k+hqera+cursed+stacks+hqall+craft+herald+nmgear+hqrecipe"   # part of the price stamp: a change restocks at the new prices (dyna10k: the 10,000 pieces, ah_famous_prices.json; herald, nmgear: Herald's Gaiters and other rare NM drops priced by hand, same file; cursed, hqall, hqrecipe: hq_floor; stacks: market_pair; craft: ah_craft_prices.json)
 
 
 def load_id_prices(name, here=HERE):
@@ -577,7 +577,7 @@ def eligible_items(conn, settings, price_data=None):
             pieces = fair * stack_size
             stack_fair = max(basesell * stack_size + 1, min(int(STACK_HIGH * pieces), max(stack_fair, -int(-(STACK_LOW * pieces) // 1))))
         items[itemid] = Item(itemid, name, stack_size, basesell, level, equipment, fair, stack_fair, source, cap)
-    hq_floor(items, settings.get("stock", {}).get("price_jitter", 0.15))
+    hq_floor(items, settings.get("stock", {}).get("price_jitter", 0.15), recipe_hq_pairs(conn, items))
     return items
 
 
@@ -602,7 +602,26 @@ _CURSED_HQ = re.compile(r"^(cursed_.*)_-1$")
 # The rule that left such prices alone is gone. An HQ with a price of its own is now at least the piece below it times
 # the listing spread, so that even its cheapest listing is never under the dearest listing of the piece below (and
 # never above what an NPC shop asks for it). One with no price of its own: HQ_STEP and the cursed rule, as before.
-def hq_floor(items, jitter=0.15):
+# (2026-12-14, Torvo: "Shair Manteel 1mil, Sheikh Manteel which is the HQ is only 60k"; Igqira Huaraches 250k, Genie
+# Huaraches 25k) many HQs have a name of their own, not "+1", so the rule above never saw them. A crafting recipe names
+# both: Result is the NQ, ResultHQ1 its HQ (and HQ2, HQ3 the steps above). Each such pair of equipment is held to the
+# same floor as a "+1" and the piece below it.
+def recipe_hq_pairs(conn, items):
+    pairs = set()
+    try:
+        rows = query(conn, "SELECT Result, ResultHQ1, ResultHQ2, ResultHQ3 FROM synth_recipes WHERE Desynth = 0")
+    except Exception:
+        return []
+    for row in rows:
+        chain = [int(i or 0) for i in row]
+        for below, above in zip(chain, chain[1:]):
+            lo, hi = items.get(below), items.get(above)
+            if below and above and below != above and lo is not None and hi is not None and lo.equipment and hi.equipment:
+                pairs.add((below, above))
+    return sorted(pairs)
+
+
+def hq_floor(items, jitter=0.15, hq_pairs=()):
     by_name = {it.name: it for it in items.values()}
     own = ("horizon", "famous", "npc", "craft")
     spread = (1.0 + jitter) / (1.0 - jitter) if 0.0 <= jitter < 0.9 else 1.0
@@ -616,14 +635,24 @@ def hq_floor(items, jitter=0.15):
             if it.stack_fair:                         # (its stack follows: still STACK_LOW of its pieces or more)
                 it.stack_fair = max(it.stack_fair, -int(-(STACK_LOW * it.fair * it.stack_size) // 1))
 
-    for step in (1, 2, 3):
-        for it in items.values():
-            m = _HQ_NAME.match(it.name or "")
-            if not m or int(m.group(2)) != step:
-                continue
-            below = by_name.get(m.group(1) if step == 1 else "%s_+%d" % (m.group(1), step - 1))
-            if below is not None:
-                lift(it, int(below.fair * spread) + 1 if it.source in own else int(below.fair * HQ_STEP))
+    priced = {it.itemid for it in items.values() if it.source in own}   # (before any lift: a lifted one reads "hq")
+
+    def step_over(it, below):
+        lift(it, int(below.fair * spread) + 1 if it.itemid in priced else int(below.fair * HQ_STEP))
+
+    # (twice: a recipe's HQ can itself have a "+1", and a "+1" can be a recipe's NQ)
+    for _ in range(2):
+        for below_id, above_id in hq_pairs:
+            if below_id in items and above_id in items:
+                step_over(items[above_id], items[below_id])
+        for step in (1, 2, 3):
+            for it in items.values():
+                m = _HQ_NAME.match(it.name or "")
+                if not m or int(m.group(2)) != step:
+                    continue
+                below = by_name.get(m.group(1) if step == 1 else "%s_+%d" % (m.group(1), step - 1))
+                if below is not None:
+                    step_over(it, below)
     for it in items.values():
         m = _CURSED_HQ.match(it.name or "")
         if not m:
