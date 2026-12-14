@@ -523,6 +523,14 @@ class QuietReshade(unittest.TestCase):
         self.assertEqual(self.run_on("[GENERAL]\r\nA=1\r\n"),
                          (True, "[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nTutorialProgress=4\r\nShowFPS=0\r\n"))
 
+    def test_helper_window_too(self):
+        folder = tempfile.mkdtemp(); os.makedirs(os.path.join(folder, "host64"))
+        for rel in ("ReShade.ini", "host64/ReShade.ini"):
+            open(os.path.join(folder, rel), "w", newline="").write("[OVERLAY]\r\nClockFormat=0\r\n")
+        self.assertTrue(d.quiet_reshade(folder))
+        self.assertIn("TutorialProgress=4", open(os.path.join(folder, "host64", "ReShade.ini")).read())
+        self.assertFalse(d.quiet_reshade(folder))
+
     def test_own_values_kept(self):
         text = "[OVERLAY]\nTutorialProgress=2\nShowFPS=2\n"
         self.assertEqual(self.run_on(text), (False, text))

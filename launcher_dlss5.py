@@ -584,7 +584,13 @@ def quiet_reshade(bootloader):
     "ReShade is now installed successfully! Press 'F5' to start the tutorial." over the game until the tutorial is done,
     and an fps counter in the corner. TutorialProgress=4 is "done", ShowFPS=0 is off; a value the player's own ReShade
     already wrote is kept."""
-    path = os.path.join(bootloader, "ReShade.ini")
+    changed = [_quiet_ini(os.path.join(bootloader, *rel)) for rel in (("ReShade.ini",), ("host64", "ReShade.ini"))]
+    return any(changed)      # host64: the DLSS 5 Feed host window runs its own ReShade, with the same banner
+
+
+def _quiet_ini(path):
+    if not os.path.isfile(path):
+        return False
     with open(path, encoding="utf-8", errors="replace", newline="") as f:
         text = f.read()
     end = "\r\n" if "\r\n" in text else "\n"
