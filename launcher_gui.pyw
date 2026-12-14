@@ -4035,18 +4035,19 @@ class App(tk.Tk):
         if IS_WINDOWS:
             self.gfx_tab = GfxModTab(tabs, HERE, self.cfg)
             tabs.add(self.gfx_tab, text="  Shaders  ")
-            # (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity: the player picks the card and the two NVIDIA files (launcher_dlss5.py)
-            try:
-                import launcher_dlss5
-                self.dlss5_tab = launcher_dlss5.build_tab(
-                    tabs, HERE,
-                    lambda: core.gfx_find_target(self.cfg.get("gfxmod_target", ""), self.cfg.get("ashita_dir", "")),
-                    lambda: self.graphics_tab.collect() if self.graphics_tab is not None else self.graphics,
-                    {"bg": BG, "panel": PANEL, "panel2": PANEL2, "fg": FG, "dim": DIM, "accent": ACCENT, "bad": RED},
-                    (UI_FONT, MONO_FONT))
-                tabs.add(self.dlss5_tab, text="  DLSS 5  ")
-            except Exception as e:      # never let it stop the launcher
-                print("DLSS 5 page not shown:", e)
+        # (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity: the player picks the card and the two NVIDIA files (launcher_dlss5.py).
+        # (2026-12-13, Zadagast) on Linux too: launcher_dlss5_linux.py installs it, Proton loads it (launcher_linux.game_env)
+        try:
+            import launcher_dlss5
+            self.dlss5_tab = launcher_dlss5.build_tab(
+                tabs, HERE,
+                lambda: core.gfx_find_target(self.cfg.get("gfxmod_target", ""), self.cfg.get("ashita_dir", "")),
+                lambda: self.graphics_tab.collect() if self.graphics_tab is not None else self.graphics,
+                {"bg": BG, "panel": PANEL, "panel2": PANEL2, "fg": FG, "dim": DIM, "accent": ACCENT, "bad": RED},
+                (UI_FONT, MONO_FONT))
+            tabs.add(self.dlss5_tab, text="  DLSS 5  ")
+        except Exception as e:      # never let it stop the launcher
+            print("DLSS 5 page not shown:", e)
 
         # Updates tab: new Phoenix versions
         self.updates_tab = UpdatesTab(tabs, self)

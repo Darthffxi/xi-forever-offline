@@ -1,4 +1,4 @@
-import os, sys, json, tempfile, unittest, zipfile, struct
+import os, re, sys, json, tempfile, unittest, zipfile, struct
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import launcher_dlss5 as d
 
@@ -107,6 +107,315 @@ class Remove(unittest.TestCase):
         d._run_setup = lambda *a, **k: (_ for _ in ()).throw(AssertionError("Restore must not run"))
         self.assertTrue(d.remove(kit, log=lambda *_: None))
         self.assertIsNone(d.load_state(kit))
+
+
+class LinuxCards(unittest.TestCase):
+    """(2026-12-13) Linux has no Win32_VideoController: NVIDIA's driver, nvidia-smi or lspci name the card."""
+    def test_sources(self):
+        class P:
+            def __init__(self, out, code=0): self.stdout, self.returncode = out, code
+        info = "Model: \t\t NVIDIA GeForce RTX 4070 SUPER\nIRQ:   140\n"
+        real_listdir = os.listdir
+        os.listdir = lambda p: ["0000:01:00.0"] if p == "/proc/driver/nvidia/gpus" else real_listdir(p)
+        try:
+            self.assertEqual(d.linux_cards(read=lambda p: info), ["NVIDIA GeForce RTX 4070 SUPER"])
+        finally:
+            os.listdir = real_listdir
+        no_proc = lambda p: (_ for _ in ()).throw(OSError())
+        smi = lambda a, **k: P("NVIDIA GeForce RTX 3060 Laptop GPU\n") if a[0] == "nvidia-smi" else P("")
+        names = d.linux_cards(read=no_proc, run=smi)
+        if names != ["NVIDIA GeForce RTX 3060 Laptop GPU"]:      # a real /proc/driver/nvidia on this machine
+            self.assertTrue(names)
+        lspci = ('00:02.0 "VGA compatible controller" "Intel Corporation" "Alder Lake-P GT2 [Iris Xe Graphics]" -r0c "" ""\n'
+                 '01:00.0 "3D controller" "NVIDIA Corporation" "AD107M [GeForce RTX 4060 Max-Q / Mobile]" -ra1 "" ""\n'
+                 '00:1f.3 "Audio device" "Intel Corporation" "Alder Lake PCH-P High Definition Audio" -r01 "" ""\n')
+        run = lambda a, **k: P("", 6) if a[0] == "nvidia-smi" else P(lspci)
+        if not os.path.isdir("/proc/driver/nvidia/gpus"):
+            names = d.linux_cards(run=run)
+            self.assertEqual(names, ["Intel Corporation Iris Xe Graphics", "NVIDIA Corporation GeForce RTX 4060 Max-Q / Mobile"])
+            self.assertEqual(d.best_class(names), "rtx2040")
+
+
+class Signature(unittest.TestCase):
+    """(2026-12-13) Get-AuthenticodeSignature's Valid / HashMismatch, done in Python for Linux."""
+    def signed_pe(self, path):
+        import hashlib
+        b = bytearray(1024); b[:2] = b"MZ"; b[0x3C:0x40] = struct.pack("<I", 0x80)
+        b[0x80:0x84] = b"PE\0\0"; b[0x84:0x86] = struct.pack("<H", 0x8664)
+        opt = 0x80 + 24; b[opt:opt + 2] = struct.pack("<H", 0x20B)
+        sec = opt + 112 + 4 * 8
+        body = bytes(b)
+        blob = d.SPC_INDIRECT_DATA + b"\x30\x0d" + d.DIGEST_OIDS[0][0] + b"\x05\x00\x04\x20"
+        cert_at, cert_size = len(body), 8 + len(blob) + 32
+        b[sec:sec + 8] = struct.pack("<II", cert_at, cert_size)
+        h = hashlib.sha256(bytes(b[:opt + 64]) + bytes(b[opt + 68:sec]) + bytes(b[sec + 8:]))
+        open(path, "wb").write(bytes(b) + struct.pack("<IHH", cert_size, 0x200, 2) + blob + h.digest())
+
+    def test_status(self):
+        t = tempfile.mkdtemp(); p = os.path.join(t, "nvngx_dlssnr.dll")
+        self.signed_pe(p)
+        self.assertEqual(d.authenticode_status(p), "Valid")
+        data = bytearray(open(p, "rb").read()); data[0x300] ^= 1; open(p, "wb").write(bytes(data))
+        self.assertEqual(d.authenticode_status(p), "HashMismatch")
+        fake_dll(p); self.assertEqual(d.authenticode_status(p), "NotSigned")
+        if not d.IS_WINDOWS:
+            self.signed_pe(p); self.assertEqual(d.dlssnr_build(p), "original")
+            data = bytearray(open(p, "rb").read()); data[0x300] ^= 1; open(p, "wb").write(bytes(data))
+            self.assertEqual(d.dlssnr_build(p), "modified")
+
+
+class LinuxSetup(unittest.TestCase):
+    """(2026-12-13) Clarity's Setup.ps1 Check / Install / Restore, run by launcher_dlss5_linux on Linux."""
+    def setUp(self):
+        import launcher_dlss5_linux as dl
+        self.dl = dl
+        self.running, dl.running_game = dl.running_game, lambda: []      # not the game the tester has open
+        self.addCleanup(setattr, dl, "running_game", self.running)
+        self.t = tempfile.mkdtemp()
+        self.boot = os.path.join(self.t, "bootloader"); os.makedirs(self.boot)
+        open(os.path.join(self.boot, "xiloader.exe"), "wb").write(b"MZ")
+        self.pkg = os.path.join(self.boot, "FFXI-DLSS5-Clarity-%s" % d.VERSION)
+        payload = {"d3d8.dll": b"dgvoodoo", "dxgi.dll": b"reshade32", "host64/dxgi.dll": b"reshade64",
+                   "host64/winmm.dll": b"optiscaler", "FFXI-Clarity.ini": b"[clarity]\r\n",
+                   "ffxi-clarity-shaders/Shaders/DLSS5_Feed.fx": b"// feed"}
+        files = {}
+        for rel, data in payload.items():
+            p = os.path.join(self.pkg, "payload", *rel.split("/")); os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, "wb").write(data); files["payload\\" + rel.replace("/", "\\")] = d.sha256(p)
+        os.makedirs(os.path.join(self.pkg, "defaults")); os.makedirs(os.path.join(self.pkg, "Dependencies"))
+        open(os.path.join(self.pkg, "defaults", "OptiScaler.ini"), "w").write("[DLSS]\nEnabled=auto\n")
+        open(os.path.join(self.pkg, "defaults", "host64-ReShade.ini"), "w").write("[GENERAL]\n")
+        open(os.path.join(self.pkg, "defaults", "dlss5-feed.cfg"), "w").write("enabled=1\nhost_window=1\ncast_key=120\n")
+        json.dump({"Version": d.VERSION, "Files": files}, open(os.path.join(self.pkg, "manifest.json"), "w"))
+        for n in ("nvngx_dlss.dll", "nvngx_dlssnr.dll"):
+            fake_dll(os.path.join(self.pkg, "Dependencies", n))
+        open(os.path.join(self.boot, "dgVoodoo.conf"), "w").write("[General]\nOutputAPI = d3d9\n[DirectX]\nVRAM = 256\n")
+
+    def run_setup(self, action, **kw):
+        return self.dl.run(self.pkg, action, self.boot, **dict({"cards": ["NVIDIA GeForce RTX 4070 SUPER"]}, **kw))
+
+    def test_install_and_restore(self):
+        code, out = self.run_setup("Check", depth=4096)
+        self.assertEqual(code, 0, out); self.assertNotIn("NEEDED", out)
+        before = {n: open(os.path.join(self.boot, n), "rb").read() for n in ("dgVoodoo.conf",)}
+        code, out = self.run_setup("Install", depth=4096, depth_given=True)
+        self.assertEqual(code, 0, out)
+        backup = re.search(r"Installed\. Backup: (.+)", out).group(1).strip()
+        b = lambda *p: os.path.join(self.boot, *p)
+        self.assertEqual(open(b("d3d8.dll"), "rb").read(), b"dgvoodoo")
+        self.assertEqual(open(b("host64", "winmm.dll"), "rb").read(), b"optiscaler")
+        self.assertTrue(os.path.isfile(b("host64", "nvngx_dlssnr.dll")))
+        dg = open(b("dgVoodoo.conf"), newline="").read()
+        self.assertIn("OutputAPI = d3d11_fl11_0", dg); self.assertIn("VRAM=2048", dg)
+        rs = open(b("ReShade.ini"), newline="").read()
+        self.assertIn("FilterResolutionWidth=4096", rs); self.assertIn("RESHADE_DEPTH_INPUT_IS_REVERSED=0", rs)
+        cfg = open(b("dlss5-feed.cfg"), newline="").read()
+        self.assertTrue(cfg.endswith("\r\n")); self.assertIn("hold_strength=0.182", cfg); self.assertIn("host_window=1", cfg)
+        self.assertIn("Enabled=true", open(b("host64", "OptiScaler.ini")).read())
+        # the receipt reads the same as Clarity's own (launcher_dlss5.read_receipt / receipt_files)
+        receipt = d.read_receipt(backup)
+        rels = sorted(rel for _full, rel, _after in d.receipt_files(receipt, self.boot))
+        self.assertIn("host64/winmm.dll", rels); self.assertIn("dgVoodoo.conf", rels)
+        self.assertTrue(all(after == d.sha256(full) for full, _rel, after in d.receipt_files(receipt, self.boot)))
+        # Restore: a changed file stops it without writes; as installed, everything goes back
+        open(b("dlss5-feed.cfg"), "w").write("enabled=0\n")
+        code, out = self.run_setup("Restore", backup=backup)
+        self.assertEqual(code, 1); self.assertIn("Changed since installation", out)
+        self.assertTrue(os.path.isfile(b("d3d8.dll")))
+        open(b("dlss5-feed.cfg"), "w", newline="").write(cfg)
+        code, out = self.run_setup("Restore", backup=backup)
+        self.assertEqual(code, 0, out)
+        self.assertFalse(os.path.exists(b("d3d8.dll"))); self.assertFalse(os.path.exists(b("host64", "winmm.dll")))
+        self.assertEqual(open(b("dgVoodoo.conf"), "rb").read(), before["dgVoodoo.conf"])
+
+    def test_refusals(self):
+        code, out = self.run_setup("Install", cards=["NVIDIA GeForce GTX 1080"])
+        self.assertEqual(code, 1); self.assertIn("NEEDED: This needs an NVIDIA RTX", out)
+        self.assertFalse(os.path.exists(os.path.join(self.boot, "d3d8.dll")))
+        self.assertEqual(self.run_setup("Check", cards=["GTX 1080"], skip_gpu=True)[0], 0)
+        open(os.path.join(self.boot, "d3d8.dll"), "wb").write(b"some other wrapper")
+        code, out = self.run_setup("Check")
+        self.assertIn("NEEDED: Existing d3d8.dll is not dgVoodoo", out)
+        os.remove(os.path.join(self.boot, "d3d8.dll"))
+        open(os.path.join(self.pkg, "payload", "d3d8.dll"), "wb").write(b"tampered")
+        code, out = self.run_setup("Check")
+        self.assertEqual(code, 1); self.assertIn("Package is damaged", out)
+
+    def test_set_ini(self):
+        self.assertEqual(self.dl.set_ini("[A]\nx=1\n[B]\ny=2", "A", "z", "3"), "[A]\r\nx=1\r\nz=3\r\n[B]\r\ny=2")
+        self.assertEqual(self.dl.set_ini("[A]\nX = 1", "a", "x", "2"), "[A]\r\nx=2")
+        self.assertEqual(self.dl.set_ini("", "A", "x", "1"), "\r\n[A]\r\nx=1")
+        self.assertRaises(self.dl.Stop, self.dl.safe_path, self.boot, "..\\x")
+        self.assertRaises(self.dl.Stop, self.dl.safe_path, self.boot, "C:\\x")
+
+
+def fake_cab(files):
+    """A one-folder MSZIP cabinet of {name: data}, in 32 KB blocks as Microsoft's are."""
+    import zlib
+    plain = b"".join(files.values())
+    blocks, last = [], b""
+    for i in range(0, len(plain), 32768):
+        part = plain[i:i + 32768]
+        z = zlib.compressobj(9, zlib.DEFLATED, -15, zdict=last) if last else zlib.compressobj(9, zlib.DEFLATED, -15)
+        packed = b"CK" + z.compress(part) + z.flush()
+        blocks.append(struct.pack("<IHH", 0, len(packed), len(part)) + packed)
+        last = part
+    entries, at = b"", 0
+    for name, data in files.items():
+        entries += struct.pack("<IIHHHH", len(data), at, 0, 0, 0, 0x20) + name.encode() + b"\0"
+        at += len(data)
+    files_at = 36 + 8
+    body = b"".join(blocks)
+    head = struct.pack("<4sIIIIIBBHHHHH", b"MSCF", 0, files_at + len(entries) + len(body), 0, files_at, 0, 3, 1, 1,
+                       len(files), 0, 0, 0)
+    return head + struct.pack("<IHH", files_at + len(entries), len(blocks), 1) + entries + body
+
+
+class LinuxDriver(unittest.TestCase):
+    """(2026-12-13) DLSS 5's relighting needs NVIDIA's 615 driver or newer on Linux; an older one is said, not refused."""
+    def test_version(self):
+        proc = "NVRM version: NVIDIA UNIX Open Kernel Module for x86_64  620.73.04  Release Build  (dvs-builder)  Sat Nov 14\nGCC version:  gcc 15.2.0\n"
+        self.assertEqual(d.linux_driver(read=lambda p: proc), "620.73.04")
+        self.assertEqual(d.linux_driver(read=lambda p: "NVRM version: NVIDIA UNIX x86_64 Kernel Module  595.112.07  Thu\n"), "595.112.07")
+        def missing(path):
+            raise OSError(path)
+        class P:
+            returncode, stdout = 0, "615.78.08\n"
+        self.assertEqual(d.linux_driver(read=missing, run=lambda *a, **k: P()), "615.78.08")
+        def no_tool(*a, **k):
+            raise FileNotFoundError("nvidia-smi")
+        self.assertEqual(d.linux_driver(read=missing, run=no_tool), "")
+
+    def test_note(self):
+        self.assertIn("595.112.07", d.driver_note("595.112.07")); self.assertIn("615", d.driver_note("595.112.07"))
+        for fine in ("615.71.09", "620.73.04", "", "unknown"):
+            self.assertEqual(d.driver_note(fine), "")
+
+
+class LinuxProton(unittest.TestCase):
+    """(2026-12-13) What DLSS 5 needs from Proton on Linux: Wine's names hidden from dgVoodoo, Microsoft's shader
+    compiler in the prefix, the feeder with pull request 162; all of it undone by Remove."""
+    def setUp(self):
+        import hashlib
+        import launcher_dlss5_linux as dl
+        self.dl, self.sha = dl, lambda b: hashlib.sha256(b).hexdigest().upper()
+        self.kit = tempfile.mkdtemp()
+        self.proton = os.path.join(self.kit, "proton", "GE-Proton11-15")
+        self.wine = os.path.join(self.proton, dl.WINE_PROGRAMS); os.makedirs(self.wine)
+        self.files = {"ntdll.dll": b"MZ..wine_get_build_id\0wine_get_host_version\0wine_get_version\0..",
+                      "kernel32.dll": b"MZ wine_get_unix_file_name\0 imports wine_get_version", "d3d8.dll": b"MZ nothing here",
+                      "d3dcompiler_47.dll": b"MZ wine's own compiler"}
+        for n, b in self.files.items():
+            open(os.path.join(self.wine, n), "wb").write(b)
+        os.chmod(os.path.join(self.wine, "ntdll.dll"), 0o444)           # Proton's files are read-only
+        self.prefix = os.path.join(self.kit, "prefix")
+        self.sys = os.path.join(self.prefix, "drive_c", "windows", "syswow64"); os.makedirs(self.sys)
+        open(os.path.join(self.sys, "d3dcompiler_47.dll"), "wb").write(self.files["d3dcompiler_47.dll"])
+        self.saved = {k: getattr(dl, k) for k in ("COMPILER_SHA256", "COMPILER_CAB_SHA256", "FEEDER_FILES")}
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            setattr(self.dl, k, v)
+
+    def read(self, name):
+        return open(os.path.join(self.wine, name), "rb").read()
+
+    def test_names_hidden_and_shown(self):
+        dl = self.dl
+        self.assertEqual(dl.hide_wine_names(self.proton), 2)
+        self.assertNotIn(b"wine_get_", self.read("ntdll.dll")); self.assertIn(b"wine_gex_version", self.read("ntdll.dll"))
+        self.assertEqual(len(self.read("ntdll.dll")), len(self.files["ntdll.dll"]))
+        self.assertIn(b"imports wine_gex_version", self.read("kernel32.dll"))      # who asks for a name asks for the new one
+        self.assertEqual(self.read("d3d8.dll"), self.files["d3d8.dll"])
+        self.assertEqual(os.stat(os.path.join(self.wine, "ntdll.dll")).st_mode & 0o777, 0o444)
+        self.assertEqual(dl.hide_wine_names(self.proton), 0)                       # once
+        self.assertEqual(dl.show_wine_names(self.proton), 2)
+        for n, b in self.files.items():
+            self.assertEqual(self.read(n), b)
+        self.assertFalse(os.path.exists(os.path.join(self.proton, dl.PROTON_STAMP)))
+        self.assertEqual(dl.show_wine_names(self.proton), 0)
+
+    def test_name_already_there(self):
+        open(os.path.join(self.wine, "odd.dll"), "wb").write(b"wine_gex_ already")
+        self.assertRaises(RuntimeError, self.dl.hide_wine_names, self.proton)
+        self.assertEqual(self.read("ntdll.dll"), self.files["ntdll.dll"])
+
+    def test_cab_member(self):
+        big = os.urandom(50000) + b"A" * 40000           # three blocks, the later ones leaning on the earlier
+        cab = fake_cab({"first": b"x" * 7000, "wanted": big, "last": b"tail"})
+        self.assertEqual(self.dl.cab_member(cab, "wanted"), big)
+        self.assertEqual(self.dl.cab_member(cab, "last"), b"tail")
+        self.assertRaises(ValueError, self.dl.cab_member, cab, "missing")
+        self.assertRaises(ValueError, self.dl.cab_member, b"PK" + cab[2:], "wanted")
+
+    def compiler(self):
+        dll = b"MZ Microsoft's compiler" * 3000
+        cab = fake_cab({"cat": b"c" * 100, self.dl.COMPILER_MEMBER: dll})
+        self.dl.COMPILER_SHA256, self.dl.COMPILER_CAB_SHA256 = self.sha(dll), self.sha(cab).lower()
+        return dll, cab
+
+    def test_compiler(self):
+        dl = self.dl
+        dll, cab = self.compiler()
+        asked = []
+        fetch = lambda url, timeout=0: asked.append(url) or cab
+        target = os.path.join(self.sys, "d3dcompiler_47.dll")
+        self.assertTrue(dl.ensure_compiler(self.kit, self.prefix, log=lambda m: None, fetch=fetch))
+        self.assertEqual(open(target, "rb").read(), dll); self.assertEqual(asked, [dl.COMPILER_URL])
+        self.assertFalse(dl.ensure_compiler(self.kit, self.prefix, log=lambda m: None, fetch=fetch))
+        open(target, "wb").write(b"Proton put its own back")
+        self.assertTrue(dl.ensure_compiler(self.kit, self.prefix, log=lambda m: None, fetch=fetch))
+        self.assertEqual(len(asked), 1)                                            # from the kept copy
+        self.assertTrue(dl.restore_compiler(self.prefix, self.proton))
+        self.assertEqual(open(target, "rb").read(), self.files["d3dcompiler_47.dll"])
+        self.assertFalse(dl.restore_compiler(self.prefix, self.proton))            # not ours: left alone
+
+    def test_compiler_wrong_download(self):
+        dl = self.dl
+        _dll, cab = self.compiler()
+        self.assertRaises(RuntimeError, dl.ensure_compiler, self.kit, self.prefix, log=lambda m: None,
+                          fetch=lambda url, timeout=0: cab + b"!")
+        self.assertEqual(open(os.path.join(self.sys, "d3dcompiler_47.dll"), "rb").read(), self.files["d3dcompiler_47.dll"])
+
+    def test_feeder(self):
+        dl = self.dl
+        data = {"dlss5-feed.addon32": b"addon with CPU sync", "dlss5-feed-host64.exe": b"host with CPU sync"}
+        dl.FEEDER_FILES = {n: (dl.FEEDER_FILES[n][0], self.sha(b)) for n, b in data.items()}
+        asked = []
+        fetch = lambda url, timeout=0: asked.append(url) or data[url.rsplit("/", 1)[1]]
+        folder = dl.fetch_feeder(self.kit, log=lambda m: None, fetch=fetch)
+        self.assertEqual(len(asked), 2); self.assertTrue(all(dl.FEEDER_REPO in u and dl.FEEDER_TAG in u for u in asked))
+        dl.fetch_feeder(self.kit, log=lambda m: None, fetch=fetch)
+        self.assertEqual(len(asked), 2)                                            # kept
+        self.assertRaises(RuntimeError, dl.fetch_feeder, tempfile.mkdtemp(), log=lambda m: None,
+                          fetch=lambda url, timeout=0: b"something else")
+        boot = os.path.join(self.kit, "bootloader"); os.makedirs(os.path.join(boot, "host64"))
+        open(os.path.join(boot, "dlss5-feed.addon32"), "wb").write(b"Clarity's")
+        open(os.path.join(boot, "dlss5-feed.cfg"), "wb").write(b"enabled=1\r\nwine_cpu_sync=0\r\nmode=2")
+        dl.apply_feeder(boot, folder)
+        self.assertEqual(open(os.path.join(boot, "dlss5-feed.addon32"), "rb").read(), data["dlss5-feed.addon32"])
+        self.assertEqual(open(os.path.join(boot, "host64", "dlss5-feed-host64.exe"), "rb").read(), data["dlss5-feed-host64.exe"])
+        self.assertEqual(open(os.path.join(boot, "dlss5-feed.cfg"), "rb").read(), b"enabled=1\r\nmode=2\r\nwine_cpu_sync=1\r\n")
+        self.assertFalse(dl.set_cpu_sync(boot))
+
+    def test_prepare_proton(self):
+        dl = self.dl
+        dll, cab = self.compiler()
+        said = []
+        dl.prepare_proton(self.kit, self.proton, self.prefix, True, log=said.append, fetch=lambda url, timeout=0: cab)
+        self.assertIn(b"wine_gex_version", self.read("ntdll.dll"))
+        self.assertEqual(open(os.path.join(self.sys, "d3dcompiler_47.dll"), "rb").read(), dll)
+        def offline(url, timeout=0):
+            raise OSError("no network")
+        os.remove(os.path.join(self.kit, "downloads", "dlss5", "d3dcompiler_47.dll"))
+        open(os.path.join(self.sys, "d3dcompiler_47.dll"), "wb").write(b"Proton's again")
+        dl.prepare_proton(self.kit, self.proton, self.prefix, True, log=said.append, fetch=offline)    # PLAY goes on
+        self.assertIn("could not be fetched", said[-1])
+        open(os.path.join(self.sys, "d3dcompiler_47.dll"), "wb").write(dll)
+        dl.prepare_proton(self.kit, self.proton, self.prefix, False, log=said.append)                 # removed
+        for n, b in self.files.items():
+            self.assertEqual(self.read(n), b)
+        self.assertEqual(open(os.path.join(self.sys, "d3dcompiler_47.dll"), "rb").read(), self.files["d3dcompiler_47.dll"])
 
 
 unittest.main()

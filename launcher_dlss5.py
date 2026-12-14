@@ -16,7 +16,9 @@ every second, so it also works with the game open. Clarity's Restore refuses if 
 changed, so before removing we put back the exact bytes of every file we (or the player, through
 the feeder's own menus) may have changed since the install.
 
-No GUI here: launcher_gui.pyw calls these functions. Windows only (PowerShell, Win32_VideoController).
+No GUI here: launcher_gui.pyw calls these functions. On Windows, Clarity's own Setup.ps1 installs and removes it
+(PowerShell, Win32_VideoController). On Linux / Steam Deck there is no PowerShell: launcher_dlss5_linux.py runs the same
+steps, the NVIDIA driver names the card, and launcher_linux.game_env has Proton load what Clarity installed.
 """
 
 import hashlib
@@ -27,6 +29,8 @@ import shutil
 import subprocess
 import urllib.request
 import zipfile
+
+IS_WINDOWS = os.name == "nt"
 
 REPO = "OpMoonRise2/FFXI-DLSS5-Clarity"
 VERSION = "1.3.3"
@@ -117,8 +121,84 @@ def best_class(names):
     return min(found, key=order.index)
 
 
+def linux_cards(read=None, run=subprocess.run):
+    """Adapter names on Linux: NVIDIA's driver first (/proc/driver/nvidia/gpus/*/information, "Model: ..."), then
+    nvidia-smi, then lspci (its "[GeForce RTX 4070 SUPER]" part). Empty when none of them can say."""
+    def _read(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    read = read or _read
+    names = []
+    root = "/proc/driver/nvidia/gpus"
+    try:
+        for bus in sorted(os.listdir(root)):
+            try:
+                m = re.search(r"(?m)^Model:\s*(.+)$", read(os.path.join(root, bus, "information")))
+            except OSError:
+                continue
+            if m:
+                names.append(m.group(1).strip())
+    except OSError:
+        pass
+    if names:
+        return names
+    try:
+        p = run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True, timeout=15)
+        names = [l.strip() for l in (p.stdout or "").splitlines() if l.strip()] if p.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        names = []
+    if names:
+        return names
+    try:
+        p = run(["lspci", "-mm"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    for line in (p.stdout or "").splitlines():
+        if not re.search(r'"(VGA compatible controller|3D controller|Display controller)"', line):
+            continue
+        fields = re.findall(r'"([^"]*)"', line)
+        device = fields[3] if len(fields) > 3 else ""
+        m = re.search(r"\[([^\]]+)\]", device)
+        names.append(" ".join(x for x in (fields[2] if len(fields) > 2 else "", m.group(1) if m else device) if x))
+    return names
+
+
+LINUX_DRIVER = (615,)       # the first NVIDIA Linux branch whose DLSS 5 relighting ("feature 18") answers (616.56 on Windows)
+
+
+def linux_driver(read=None, run=subprocess.run):
+    """NVIDIA's Linux driver version ("620.73.04"): /proc/driver/nvidia/version, then nvidia-smi. '' when neither says."""
+    def _read(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    try:
+        m = re.search(r"(?m)^NVRM version:.*?\s(\d+\.\d+(?:\.\d+)?)\s", (read or _read)("/proc/driver/nvidia/version"))
+        if m:
+            return m.group(1)
+    except OSError:
+        pass
+    try:
+        p = run(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"\d+\.\d+(?:\.\d+)?", p.stdout or "") if p.returncode == 0 else None
+    return m.group(0) if m else ""
+
+
+def driver_note(version):
+    """(2026-12-13, Zadagast: driver 595 gave anti-aliasing only, 620 the relighting) What the page says about an NVIDIA
+    Linux driver older than LINUX_DRIVER; '' when it is new enough or unknown."""
+    numbers = tuple(int(x) for x in re.findall(r"\d+", version or ""))
+    if not numbers or numbers >= LINUX_DRIVER:
+        return ""
+    return ("Your NVIDIA driver is %s. DLSS 5's relighting needs %d or newer on Linux: with this one you only get "
+            "anti-aliasing. Update the driver through your system's driver tool." % (version, LINUX_DRIVER[0]))
+
+
 def detect_cards():
-    """Adapter names Windows reports (empty list when it can't say)."""
+    """Adapter names the system reports (empty list when it can't say)."""
+    if not IS_WINDOWS:
+        return linux_cards()
     try:
         code, out = _ps("Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }", 30)
     except (OSError, subprocess.SubprocessError):
@@ -133,13 +213,64 @@ def needs_modified(card):
 
 # ---------------------------------------------------------------- the two NVIDIA files
 
+SPC_INDIRECT_DATA = bytes.fromhex("060a2b0601040182370201 04".replace(" ", ""))    # OID 1.3.6.1.4.1.311.2.1.4
+DIGEST_OIDS = ((bytes.fromhex("0609608648016503040201"), "sha256", 32),          # 2.16.840.1.101.3.4.2.1
+               (bytes.fromhex("06052b0e03021a"), "sha1", 20))                     # 1.3.14.3.2.26
+
+
+def authenticode_status(path):
+    """(2026-12-13, Zadagast) Linux has no Get-AuthenticodeSignature. This answers its one question that dlssnr_build
+    asks: does the file still match the digest in its own signature? "Valid" when it does, "HashMismatch" when the
+    file was edited after signing (the modified nvngx_dlssnr.dll), "NotSigned" without a signature. The certificate
+    chain is not checked, only the file's own digest: enough to tell the two builds apart, not to trust a file."""
+    with open(path, "rb") as f:
+        data = f.read()
+    pe = int.from_bytes(data[0x3C:0x40], "little")
+    if data[:2] != b"MZ" or data[pe:pe + 4] != b"PE\0\0":
+        return "NotSigned"
+    opt = pe + 24
+    magic = int.from_bytes(data[opt:opt + 2], "little")
+    dirs = opt + (112 if magic == 0x20B else 96)        # PE32+ / PE32 data directories
+    sec_entry = dirs + 4 * 8                            # IMAGE_DIRECTORY_ENTRY_SECURITY
+    cert_at = int.from_bytes(data[sec_entry:sec_entry + 4], "little")
+    cert_size = int.from_bytes(data[sec_entry + 4:sec_entry + 8], "little")
+    if not cert_at or not cert_size or cert_at + cert_size > len(data):
+        return "NotSigned"
+    blob = data[cert_at + 8:cert_at + cert_size]        # WIN_CERTIFICATE header, then the PKCS#7 SignedData
+    at = blob.find(SPC_INDIRECT_DATA)
+    if at < 0:
+        return "NotSigned"
+    for oid, algo, size in DIGEST_OIDS:
+        o = blob.find(oid, at)
+        if o < 0:
+            continue
+        d = blob.find(bytes((0x04, size)), o + len(oid))
+        if d < 0 or d > o + len(oid) + 8:
+            continue
+        signed = blob[d + 2:d + 2 + size]
+        h = hashlib.new(algo)
+        checksum = opt + 64
+        h.update(data[:checksum])
+        h.update(data[checksum + 4:sec_entry])
+        h.update(data[sec_entry + 8:cert_at])
+        h.update(data[cert_at + cert_size:])
+        return "Valid" if h.digest() == signed else "HashMismatch"
+    return "NotSigned"
+
+
 def dlssnr_build(path):
-    """modified / original / unknown, by hash first, then by NVIDIA's signature (Windows only)."""
+    """modified / original / unknown, by hash first, then by NVIDIA's signature."""
     h = sha256(path)
     if h in DLSSNR_MODIFIED:
         return "modified"
     if h in DLSSNR_ORIGINAL:
         return "original"
+    if not IS_WINDOWS:          # no Get-AuthenticodeSignature: the file's own signature digest (authenticode_status)
+        try:
+            status = authenticode_status(path)
+        except (OSError, ValueError):
+            return "unknown"
+        return {"Valid": "original", "HashMismatch": "modified"}.get(status, "unknown")
     try:
         code, out = _ps("(Get-AuthenticodeSignature -LiteralPath '%s').Status" % path.replace("'", "''"), 30)
     except (OSError, subprocess.SubprocessError):
@@ -227,10 +358,22 @@ def unpack(zip_path, bootloader):
 
 # ---------------------------------------------------------------- install / switch / remove
 
-def _run_setup(package, action, bootloader, extra=()):
-    script = os.path.join(package, "Setup.ps1")
-    args = " ".join(["-Action", action, "-Target", "'%s'" % bootloader.replace("'", "''")] + list(extra))
-    return _ps("& '%s' %s" % (script.replace("'", "''"), args), 300)
+def _run_setup(package, action, bootloader, depth=None, skip_gpu=False, backup=None):
+    """Clarity's Setup.ps1 -Action Check / Install / Restore: (exit code, output). On Linux, launcher_dlss5_linux's port."""
+    if not IS_WINDOWS:
+        import launcher_dlss5_linux
+        return launcher_dlss5_linux.run(package, action, bootloader, depth=depth or 0, depth_given=depth is not None,
+                                        skip_gpu=skip_gpu, backup=backup,
+                                        cards=None if skip_gpu or action == "Restore" else detect_cards())
+    quote = lambda s: "'%s'" % s.replace("'", "''")
+    args = ["-Action", action, "-Target", quote(bootloader)]
+    if depth is not None:
+        args += ["-DepthFilter", str(int(depth))]
+    if skip_gpu:
+        args.append("-SkipGpuCheck")
+    if backup:
+        args += ["-Backup", quote(backup)]
+    return _ps("& %s %s" % (quote(os.path.join(package, "Setup.ps1")), " ".join(args)), 300)
 
 
 def graphics_problem(g):
@@ -245,16 +388,21 @@ def graphics_problem(g):
 
 def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096, log=print):
     """Unpack, put the two DLLs in Dependencies\\, run Clarity's Check then Install. Returns the state."""
+    feeder = None
+    if not IS_WINDOWS:      # the feeder that works under Proton (launcher_dlss5_linux), fetched before anything is installed
+        import launcher_dlss5_linux
+        old_driver = driver_note(linux_driver())
+        if old_driver:
+            log("DLSS 5: " + old_driver)
+        feeder = launcher_dlss5_linux.fetch_feeder(kit, log=log)
     package = unpack(zip_path, bootloader)
     deps = os.path.join(package, "Dependencies")
     os.makedirs(deps, exist_ok=True)
     shutil.copy2(dlss_path, os.path.join(deps, "nvngx_dlss.dll"))
     shutil.copy2(dlssnr_path, os.path.join(deps, "nvngx_dlssnr.dll"))
-    extra = ["-DepthFilter", str(int(depth))]
-    if card == "other_rtx":
-        extra.append("-SkipGpuCheck")   # the player says RTX; Windows' name for it didn't match
+    skip_gpu = card == "other_rtx"     # the player says RTX; the system's name for it didn't match
     for action in ("Check", "Install"):
-        code, out = _run_setup(package, action, bootloader, extra)
+        code, out = _run_setup(package, action, bootloader, depth=int(depth), skip_gpu=skip_gpu)
         for line in out.splitlines():
             log(line)
         needed = [l[len("NEEDED: "):] for l in out.splitlines() if l.startswith("NEEDED: ")]
@@ -282,6 +430,8 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
                 shutil.copy2(full, dst)
     except (OSError, ValueError) as problem:
         log("DLSS 5: the installed files could not all be kept aside (%s); Remove may need Clarity's own files." % problem)
+    if feeder:              # after the copies above: Remove puts Clarity's own two files back from them
+        launcher_dlss5_linux.apply_feeder(bootloader, feeder)
     state = {"version": VERSION, "bootloader": bootloader, "package": package,
              "backup": m.group(1).strip(), "card": card, "depth": int(depth), "enabled": True}
     save_state(kit, state)
@@ -367,6 +517,22 @@ def repair_for_restore(state, log=print):
     return fixed, bad, missing
 
 
+def _proton_as_it_came(kit, log):
+    """Linux, after Remove: Proton and the prefix without what DLSS 5 needed (launcher_linux.prepare_dlss5)."""
+    if IS_WINDOWS:
+        return
+    try:
+        import launcher_linux
+        try:
+            with open(os.path.join(kit, "config.json"), encoding="utf-8") as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            cfg = {}
+        launcher_linux.prepare_dlss5(kit, cfg, log=log)
+    except Exception as problem:        # the next PLAY does it again
+        log("DLSS 5: Proton's own files could not be put back now (%s); the next PLAY does it." % problem)
+
+
 def remove(kit, log=print):
     """Put the changed files back as installed, then run Clarity's Restore with its backup."""
     state = load_state(kit)
@@ -389,17 +555,18 @@ def remove(kit, log=print):
         os.remove(os.path.join(kit, STATE_FILE))
         log("DLSS 5: some of its files were already deleted, so the launcher no longer counts it as installed. Your "
             "original files are in %s if you need any of them back." % state["backup"])
+        _proton_as_it_came(kit, log)
         return True
     if bad:
         raise RuntimeError("These DLSS 5 files were changed and can't be put back as installed, so Clarity won't remove "
                            "it: " + ", ".join(bad[:8]))
-    code, out = _run_setup(state["package"], "Restore", boot,
-                           ["-Backup", "'%s'" % state["backup"].replace("'", "''")])
+    code, out = _run_setup(state["package"], "Restore", boot, backup=state["backup"])
     for line in out.splitlines():
         log(line)
     if code != 0:
         raise RuntimeError("Clarity's Restore stopped (see the log). Nothing was put back.")
     os.remove(os.path.join(kit, STATE_FILE))
+    _proton_as_it_came(kit, log)
     return True
 
 
@@ -432,8 +599,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
     tk.Label(page, text="NVIDIA's DLSS anti-aliasing plus DLSS 5's AI relighting, through FFXI-DLSS5-Clarity by OpMoonRise2. "
                         "NVIDIA RTX cards only. It is heavy (about 27-29 fps on an RTX 4060 at 1440p) and it opens a second "
-                        "\"DLSS 5 Feed host\" window beside the game. It brings its own dgVoodoo and ReShade, so while it is "
-                        "installed the Shaders page stays hands-off. An RTX 30 series card or newer is "
+                        "\"DLSS 5 Feed host\" window beside the game. It brings its own dgVoodoo and ReShade" +
+                        (", so while it is installed the Shaders page stays hands-off. " if IS_WINDOWS else
+                         "; on Linux the game then runs them through Proton with NVIDIA's DLSS turned on (NVIDIA's own "
+                         "driver needed). ") + "An RTX 30 series card or newer is "
                         "recommended; close the squad chat AI (Ollama) while you use it, and if you use TrueFPS, cap it at 30 "
                         "fps (uncapped causes hitching).",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
@@ -493,6 +662,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         if chosen:
             var.set(os.path.normpath(chosen))
 
+    old_driver = "" if IS_WINDOWS else driver_note(linux_driver())      # once: the driver doesn't change under the launcher
+
     def refresh(*_):
         state = load_state(kit)
         k = key()
@@ -506,7 +677,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             hint.set("DLSS only runs on NVIDIA RTX cards.")
         if state:
             status.set("Status: installed (Clarity %s), %s" % (state.get("version", "?"), "ON" if state.get("enabled") else "OFF"))
-            verdict.configure(text="", fg=DIM)
+            verdict.configure(text=old_driver, fg=BAD)
             install_btn.configure(state="disabled")
             switch.configure(state="normal")
             remove_btn.configure(state="normal")
@@ -519,6 +690,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         gp = graphics_problem(graphics_fn())
         if gp:
             problems.append(gp)
+        if old_driver:
+            notes.append(old_driver)
         verdict.configure(text="\n".join(problems + notes), fg=BAD if problems else ACCENT)
         install_btn.configure(state="disabled" if problems or busy[0] else "normal")
 
@@ -586,7 +759,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         names = found[0]
         if not card.get():
             card.set(dict(CARD_CHOICES)[best_class(names)])
-        seen.set("Windows reports: " + (", ".join(names) if names else "nothing (pick yours)"))
+        seen.set(("Windows" if IS_WINDOWS else "Your system") + " reports: " + (", ".join(names) if names else "nothing (pick yours)"))
 
     def detect():
         try:

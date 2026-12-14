@@ -48,6 +48,7 @@
 !/launcher_hood.py
 # (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity (dlss5.json stays yours)
 !/launcher_dlss5.py
+!/launcher_dlss5_linux.py
 # (2026-12-12) the crystal WORLD, RULES and OPTIONS pages
 !/launcher_crystal.py
 !/launcher_crystal_options.py
