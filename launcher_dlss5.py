@@ -620,6 +620,126 @@ def _quiet_ini(path, counter_too):
     return True
 
 
+# ---------------------------------------------------------------- the look (2026-12-14, Zadagast)
+# "I want an intuitive way to control the settings through a GUI, not these command shortcuts." Four of Clarity's
+# settings, as plain choices on the page. They are values in two of its files, read when the game starts:
+#   host64\OptiScaler.ini [DlssNr]  Enabled (the relighting; off leaves DLSS anti-aliasing), Style 0/1/2, Intensity 0-2
+#   dlss5-feed.cfg                  work_sharpness 0-1
+# Everything else in those files stays as it is; a value set in game that is none of the choices shows as "Custom".
+LOOK_INI = ("host64", "OptiScaler.ini")
+LOOK_SECTION = "DlssNr"
+LOOK_STYLES = (("Default", 0), ("Natural", 1), ("Cinematic", 2))
+LOOK_STRENGTHS = (("Very mild", 0.6), ("Mild", 0.8), ("Normal", 1.0), ("Strong", 1.3), ("Very strong", 1.6))
+LOOK_SHARPNESS = (("Off", 0.0), ("Soft", 0.25), ("Normal", 0.5), ("Sharp", 0.75), ("Very sharp", 1.0))
+LOOK_DEFAULTS = {"relight": True, "style": 0, "strength": 1.0, "sharpness": 0.3}       # what "auto" / a missing key means
+LOOK_CLARITY = {"relight": True, "style": 2, "strength": 1.3, "sharpness": 0.49}       # as Clarity 1.3.3 ships it
+
+
+def _look_text(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace", newline="") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _ini_span(text, section):
+    """(start, end) of a section's body in an ini text, or None."""
+    m = re.search(r"(?mi)^\[%s\][ \t]*\r?$" % re.escape(section), text)
+    if not m:
+        return None
+    nxt = re.search(r"(?m)^\[[^\]\r\n]+\][ \t]*\r?$", text[m.end():])
+    return m.end(), (m.end() + nxt.start()) if nxt else len(text)
+
+
+def _ini_get(text, section, key):
+    span = _ini_span(text, section) if section else (0, len(text))
+    if not span:
+        return None
+    m = re.search(r"(?mi)^%s[ \t]*=[ \t]*([^\r\n;]*)" % re.escape(key), text[span[0]:span[1]])
+    return m.group(1).strip() if m else None
+
+
+def _ini_set(text, section, key, value):
+    """The text with key=value in that section (the line's own spacing and line end kept; added when missing)."""
+    end = "\r\n" if "\r\n" in text else "\n"
+    span = _ini_span(text, section) if section else (0, len(text))
+    if not span:
+        return text + ("" if text.endswith("\n") or not text else end) + "[%s]%s%s=%s%s" % (section, end, key, value, end)
+    body = text[span[0]:span[1]]
+    new, n = re.subn(r"(?mi)^(%s[ \t]*=[ \t]*)[^\r\n]*" % re.escape(key), lambda m: m.group(1) + value, body, count=1)
+    if not n:
+        new = (body if body.endswith("\n") or not body else body + end) + key + "=" + value + end
+        if section and not body.startswith(("\n", "\r")):
+            new = end + new
+    return text[:span[0]] + new + text[span[1]:]
+
+
+def _number(word, default):
+    try:
+        return float(word)
+    except (TypeError, ValueError):
+        return default
+
+
+def read_look(bootloader):
+    """{"relight": bool, "style": 0-2, "strength": 0-2, "sharpness": 0-1} as the files have them now."""
+    ini = _look_text(os.path.join(bootloader, *LOOK_INI))
+    cfg = _look_text(os.path.join(bootloader, "dlss5-feed.cfg"))
+    on = (_ini_get(ini, LOOK_SECTION, "Enabled") or "").lower()
+    return {"relight": on != "false" if on in ("true", "false") else LOOK_DEFAULTS["relight"],
+            "style": int(max(0, min(2, _number(_ini_get(ini, LOOK_SECTION, "Style"), LOOK_DEFAULTS["style"])))),
+            "strength": max(0.0, min(2.0, _number(_ini_get(ini, LOOK_SECTION, "Intensity"), LOOK_DEFAULTS["strength"]))),
+            "sharpness": max(0.0, min(1.0, _number(_ini_get(cfg, None, "work_sharpness"), LOOK_DEFAULTS["sharpness"])))}
+
+
+def write_look(bootloader, look):
+    """Writes the given ones of relight / style / strength / sharpness. Returns the look as it then is."""
+    ini_path, cfg_path = os.path.join(bootloader, *LOOK_INI), os.path.join(bootloader, "dlss5-feed.cfg")
+    ini, cfg = _look_text(ini_path), _look_text(cfg_path)
+    new_ini, new_cfg = ini, cfg
+    if "relight" in look:
+        new_ini = _ini_set(new_ini, LOOK_SECTION, "Enabled", "true" if look["relight"] else "false")
+    if "style" in look:
+        new_ini = _ini_set(new_ini, LOOK_SECTION, "Style", str(int(max(0, min(2, look["style"])))))
+    if "strength" in look:
+        new_ini = _ini_set(new_ini, LOOK_SECTION, "Intensity", "%.6f" % max(0.0, min(2.0, float(look["strength"]))))
+    if "sharpness" in look:
+        new_cfg = _ini_set(new_cfg, None, "work_sharpness", "%.2f" % max(0.0, min(1.0, float(look["sharpness"]))))
+    for path, old, new in ((ini_path, ini, new_ini), (cfg_path, cfg, new_cfg)):
+        if new != old and old:              # a file that isn't there is not made: DLSS 5 isn't installed then
+            with open(path + ".xifo", "w", encoding="utf-8", newline="") as f:
+                f.write(new)
+            os.replace(path + ".xifo", path)
+    return read_look(bootloader)
+
+
+def clarity_look(state):
+    """Clarity's own look: what Install left (our snapshot), else the package's defaults."""
+    boot = state.get("bootloader", "")
+    for folder in (os.path.join(boot, SNAP_DIR), ):
+        if os.path.isfile(os.path.join(folder, *LOOK_INI)):
+            return read_look(folder)
+    defaults = os.path.join(state.get("package", ""), "defaults")
+    look = dict(LOOK_CLARITY)
+    ini, cfg = _look_text(os.path.join(defaults, "OptiScaler.ini")), _look_text(os.path.join(defaults, "dlss5-feed.cfg"))
+    if ini or cfg:
+        tmp = {"relight": (_ini_get(ini, LOOK_SECTION, "Enabled") or "true").lower() != "false",
+               "style": int(_number(_ini_get(ini, LOOK_SECTION, "Style"), look["style"])),
+               "strength": _number(_ini_get(ini, LOOK_SECTION, "Intensity"), look["strength"]),
+               "sharpness": _number(_ini_get(cfg, None, "work_sharpness"), look["sharpness"])}
+        look.update(tmp)
+    return look
+
+
+def look_label(choices, value):
+    """The choice's name for a value, or "Custom (x)" for one set elsewhere."""
+    for name, v in choices:
+        if abs(float(v) - float(value)) < 0.011:
+            return name
+    return "Custom (%s)" % ("%.2f" % value).rstrip("0").rstrip(".")
+
+
 def load_state(kit):
     try:
         with open(os.path.join(kit, STATE_FILE), encoding="utf-8") as f:
@@ -851,6 +971,48 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     tk.Label(there, text="Off: squad and crowd chat use written lines instead of the AI. Switch it on only if your card has 20 GB of "
                          "memory or more; on a smaller card the game gets very slow.",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
+    # ----- the look: four of Clarity's settings as plain choices (read_look / write_look) -----
+    tk.Label(there, text="Look", bg=BG, fg=FG, font=(UI, 10, "bold")).pack(anchor="w", pady=(6, 0))
+    tk.Label(there, text="Changes apply at the next PLAY.", bg=BG, fg=DIM, font=(UI, 8)).pack(anchor="w")
+    relight = tk.BooleanVar(value=True)
+    relight_btn = tk.Checkbutton(there, text="AI relighting", variable=relight, command=lambda: set_look(relight=relight.get()),
+                                 bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)
+    relight_btn.pack(anchor="w")
+    tk.Label(there, text="Off: only DLSS anti-aliasing (clean edges, the game's own lighting), and much lighter on the card.",
+             bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 4))
+    looks = tk.Frame(there, bg=BG)
+    looks.pack(anchor="w", pady=(0, 4))
+    look_boxes = {}
+    for row, (name, text, choices) in enumerate((("style", "Style", LOOK_STYLES), ("strength", "Strength", LOOK_STRENGTHS),
+                                                 ("sharpness", "Sharpness", LOOK_SHARPNESS))):
+        tk.Label(looks, text=text, bg=BG, fg=FG, anchor="w", width=24).grid(row=row, column=0, sticky="w", pady=1)
+        var = tk.StringVar()
+        cb = ttk.Combobox(looks, values=[n for n, _v in choices], textvariable=var, state="readonly", width=22)
+        cb.grid(row=row, column=1, sticky="w", padx=6, pady=1)
+        cb.bind("<<ComboboxSelected>>", lambda _e, n=name, c=choices, v=var: set_look(**{n: dict(c)[v.get()]}) if v.get() in dict(c) else None)
+        look_boxes[name] = (cb, var, choices)
+    reset_btn = tk.Button(there, text="Clarity's look", bg=PANEL2, fg=FG, relief="flat", padx=12, pady=4,
+                          command=lambda: set_look(**clarity_look(load_state(kit) or {})))
+    reset_btn.pack(anchor="w", pady=(0, 6))
+
+    def show_look(look):
+        relight.set(look["relight"])
+        for name, (cb, var, choices) in look_boxes.items():
+            label = look_label(choices, look[name])
+            cb.configure(values=[n for n, _v in choices] + ([label] if label not in dict(choices) else []))
+            if var.get() != label:
+                var.set(label)
+
+    def set_look(**changes):
+        state = load_state(kit)
+        if not state:
+            return
+        try:
+            show_look(write_look(state["bootloader"], changes))
+            result.set("Saved. It applies at the next PLAY.")
+        except OSError as e:
+            messagebox.showerror("DLSS 5", str(e))
+
     memory = []             # the card's memory, asked once on a thread that only stores its answer (see detect below)
     threading.Thread(target=lambda: memory.append(card_memory_mb()), daemon=True).start()
     foot = tk.Frame(page, bg=BG)
@@ -916,6 +1078,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         if state:
             status.set("Status: installed (Clarity %s), %s" % (state.get("version", "?"), "ON" if state.get("enabled") else "OFF"))
             keep_ai.set(keeps_ai(state, memory[0] if memory else 0))
+            try:
+                show_look(read_look(state["bootloader"]))
+            except (OSError, KeyError):
+                pass
             warn.configure(text=old_driver)
             if old_driver and not warn.winfo_manager():
                 warn.pack(anchor="w", before=bar2)
@@ -940,7 +1106,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     def work(job, done):
         busy[0] = True
-        for b in (install_btn, remove_btn, switch, keep_btn, own_btn):      # a switch pressed mid-Remove wrote dlss5.json back
+        for b in (install_btn, remove_btn, switch, keep_btn, own_btn, relight_btn, reset_btn):   # nothing is written mid-Remove
             b.configure(state="disabled")
 
         def run():
@@ -951,7 +1117,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                 err = str(e)
             def finish():
                 busy[0] = False
-                for b in (switch, keep_btn, own_btn):
+                for b in (switch, keep_btn, own_btn, relight_btn, reset_btn):
                     b.configure(state="normal")
                 if err:
                     write("Stopped: " + err)

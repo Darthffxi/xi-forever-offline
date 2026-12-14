@@ -1,6 +1,9 @@
 import os, re, sys, json, tempfile, unittest, zipfile, struct
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 import launcher_dlss5 as d
+if not d.IS_WINDOWS:      # a game running on the machine the tests run on is not part of any test (the ones that
+    import launcher_dlss5_linux as _dl   # are about a running game set this themselves)
+    _dl.running_game = lambda: []
 
 def fake_dll(path, machine=0x8664):
     b = bytearray(512); b[:2] = b"MZ"; b[0x3C:0x40] = struct.pack("<I", 0x80)
@@ -615,6 +618,49 @@ class ReviewFixes(unittest.TestCase):
         folder = tempfile.mkdtemp(); open(os.path.join(folder, "ReShade.ini"), "w", newline="").write("[GENERAL]\nA=1\n[OVERLAY]")
         self.assertTrue(d.quiet_reshade(folder))
         self.assertEqual(open(os.path.join(folder, "ReShade.ini"), newline="").read(), "[GENERAL]\nA=1\n[OVERLAY]\nTutorialProgress=4\nShowFPS=0\n")
+
+
+class Look(unittest.TestCase):
+    INI = ("[Upscalers]\r\nEnabled=auto\r\nIntensity = 9\r\n\r\n[DlssNr]\r\n; DLSS 5 Neural Rendering\r\nEnabled=true\r\n"
+           "Preset = 1\r\nStyle = 2\r\n\r\n; Default (auto) is 1.0\r\nIntensity = 1.300000\r\n\r\n[Log]\r\nEnabled=false\r\n")
+    CFG = "enabled=1\r\nwork_sharpness=0.49\r\nwine_cpu_sync=1\r\n"
+
+    def boot(self, ini=None, cfg=None):
+        t = tempfile.mkdtemp(); os.makedirs(os.path.join(t, "host64"))
+        open(os.path.join(t, "host64", "OptiScaler.ini"), "w", newline="").write(self.INI if ini is None else ini)
+        open(os.path.join(t, "dlss5-feed.cfg"), "w", newline="").write(self.CFG if cfg is None else cfg)
+        return t
+
+    def test_read(self):
+        self.assertEqual(d.read_look(self.boot()), {"relight": True, "style": 2, "strength": 1.3, "sharpness": 0.49})
+        self.assertEqual(d.read_look(self.boot("[DlssNr]\nEnabled=auto\nStyle = auto\n", "enabled=1\n")), d.LOOK_DEFAULTS)
+        self.assertEqual(d.read_look(tempfile.mkdtemp()), d.LOOK_DEFAULTS)                # no files: nothing to show, no error
+
+    def test_write_touches_only_its_own_lines(self):
+        t = self.boot()
+        self.assertEqual(d.write_look(t, {"relight": False, "style": 1, "strength": 0.8, "sharpness": 0.75}),
+                         {"relight": False, "style": 1, "strength": 0.8, "sharpness": 0.75})
+        want = self.INI.replace("; DLSS 5 Neural Rendering\r\nEnabled=true", "; DLSS 5 Neural Rendering\r\nEnabled=false") \
+                       .replace("Style = 2", "Style = 1").replace("Intensity = 1.300000", "Intensity = 0.800000")
+        self.assertEqual(open(os.path.join(t, "host64", "OptiScaler.ini"), newline="").read(), want)   # other sections' same keys untouched
+        self.assertEqual(open(os.path.join(t, "dlss5-feed.cfg"), newline="").read(), self.CFG.replace("0.49", "0.75"))
+        d.write_look(t, {"style": 2}); self.assertEqual(d.read_look(t)["strength"], 0.8)                # one at a time
+
+    def test_missing_key_and_limits(self):
+        t = self.boot("[DlssNr]\nEnabled=true\n[Log]\nX=1\n", "enabled=1\n")
+        self.assertEqual(d.write_look(t, {"strength": 7, "style": 9, "sharpness": -1}), {"relight": True, "style": 2, "strength": 2.0, "sharpness": 0.0})
+        text = open(os.path.join(t, "host64", "OptiScaler.ini")).read()
+        self.assertLess(text.index("Intensity=2.000000"), text.index("[Log]"))                       # added inside its section
+        empty = tempfile.mkdtemp(); d.write_look(empty, {"style": 1}); self.assertEqual(os.listdir(empty), [])   # no files made
+
+    def test_labels_and_clarity(self):
+        self.assertEqual([d.look_label(d.LOOK_STRENGTHS, v) for v in (1.3, 1.0, 1.12)], ["Strong", "Normal", "Custom (1.12)"])
+        self.assertEqual(d.look_label(d.LOOK_SHARPNESS, 0.49), "Normal")
+        t = self.boot(); snap = os.path.join(t, d.SNAP_DIR, "host64"); os.makedirs(snap)
+        open(os.path.join(snap, "OptiScaler.ini"), "w", newline="").write(self.INI)
+        open(os.path.join(t, d.SNAP_DIR, "dlss5-feed.cfg"), "w", newline="").write(self.CFG)
+        d.write_look(t, {"style": 0, "strength": 0.6})
+        self.assertEqual(d.clarity_look({"bootloader": t}), {"relight": True, "style": 2, "strength": 1.3, "sharpness": 0.49})
 
 
 
