@@ -158,6 +158,49 @@ def snapshot(cur, chars, names_of, fees, extra_ids=(), now=None, mods=None):
     }
 
 
+# (2026-12-14, Dragus: "it still shows the list" with a well-stocked auction house) the armory takes a request of 512 KB at
+# most and answers a bigger one as if it were empty. Since the menus (info, hist, stats per item) a stocked auction house
+# no longer fitted, so the phone kept an older snapshot without categories. fit() trims a snapshot to the size given:
+# first the stats lines of the least offered items, then the least offered lines themselves (with their details), never
+# your own listings and sales, the names, the bags' items or the fees.
+MAX_SEND = 480 * 1024
+
+
+def _size(market):
+    import json
+    return len(json.dumps({"cards": [], "market": market}).encode())
+
+
+def fit(market, limit=MAX_SEND):
+    """The snapshot itself when it fits, else a trimmed copy that does (as far as trimming listings can)."""
+    if not market or _size(market) <= limit:
+        return market
+    m = dict(market)
+    on = list(m.get("on") or [])                 # most offered first (snapshot() orders them so)
+    stats = dict(m.get("stats") or {})
+    kept = {str(r[0]) for r in on}
+    # 1. stats lines, from the least offered item up, while it is too big (counted, not measured each time)
+    import json
+    over = _size(m) - limit
+    for r in reversed(on):
+        if over <= 0:
+            break
+        k = str(r[0])
+        if k in stats:
+            over -= len(json.dumps({k: stats.pop(k)}).encode()) - 1
+    m["stats"] = stats
+    # 2. the least offered lines, halving what is left of the cut each time
+    while _size(m) > limit and len(on) > 50:
+        on = on[:max(50, len(on) * 3 // 4)]
+        kept = {str(r[0]) for r in on}
+        m["on"] = on
+        m["info"] = {k: v for k, v in (m.get("info") or {}).items() if k in kept}
+        m["stats"] = {k: v for k, v in m["stats"].items() if k in kept}
+        m["hist"] = [h for h in (m.get("hist") or []) if str(h[0]) in kept]
+        m["sold"] = [r for r in (m.get("sold") or []) if str(r[0]) in kept]
+    return m
+
+
 def _details(cur, on_ids, sold, mods):
     try:
         info, stats = gear_details(cur, on_ids, mods)
