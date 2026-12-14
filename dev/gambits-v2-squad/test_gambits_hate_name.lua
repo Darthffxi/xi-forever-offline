@@ -101,6 +101,28 @@ else
     check(false, 'share_code.lua: no encode function found')
 end
 
+section('what the mate\'s enemy is doing, for a rule on anyone')
+local serverWas, engineWas = S.server, SquadCondSubjectEngine
+SquadCondSubjectEngine = function() return 1 end
+S.server = { version = 12, maxRules = 32, maxLine = 120, maxChunks = 64, caps = { live = true, subj = true } }
+for _, c in ipairs({ 'CASTING_MA', 'READYING_WS', 'READYING_MS', 'READYING_JA' }) do
+    for _, target in ipairs({ 'SELF', 'PARTY', 'TARGET' }) do
+        local row = { on = true, target = target, cond = c, of1 = 'ENEMY', kind = target == 'SELF' and 'ja' or 'spell', name = target == 'SELF' and 'DODGE' or 'CURE' }
+        if target == 'TARGET' then row.name = 'STONE' end
+        local why_ = M.check_draft({ name = 'X', job = 'MNK', rules = { row } }, nil)
+        check(why_ == nil, c .. ' of its enemy, target ' .. target .. ': the editor\'s check - ' .. tostring(why_))
+        local rule_, e = G.decodeRule(M.encode_rule(row), 1)
+        check(rule_ ~= nil, '  the server reads it - ' .. tostring(e))
+        local problems = rule_ and R.setProblems({ format = R.SET_FORMAT, version = R.VERSION, id = 'x', name = 'X', job = 'MNK', num = 1, rules = { rule_ } }) or { 'not read' }
+        check(#problems == 0, '  and takes it - ' .. tostring(problems[1]))
+    end
+    for _, of in ipairs({ 'SELF', false }) do
+        local row = { on = true, target = 'SELF', cond = c, of1 = of or nil, kind = 'ja', name = 'DODGE' }
+        check(tostring(M.check_draft({ name = 'X', job = 'MNK', rules = { row } }, nil)):find('needs the target Enemy', 1, true) ~= nil, c .. ' of ' .. tostring(of) .. ' is still refused')
+    end
+end
+S.server, SquadCondSubjectEngine = serverWas, engineWas
+
 section('the window')
 local function draw(g, r)
     api.imgui = g

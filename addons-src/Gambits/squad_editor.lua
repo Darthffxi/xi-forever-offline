@@ -1256,7 +1256,8 @@ function M.check_draft(d, cat)
                 return string.format('rule %d: %s takes no value', i, M.cond_label(pair[1]))
             end
 
-            if pair[1] and M.ENEMY_CONDS[pair[1]] and r.target ~= 'TARGET' then
+            -- (2026-12-14) about "Its enemy" it fits any target: the server reads it on the mate's enemy
+            if pair[1] and M.ENEMY_CONDS[pair[1]] and r.target ~= 'TARGET' and pair[3] ~= 'ENEMY' then
                 return string.format('rule %d: "%s" needs the target Enemy', i, M.cond_label(pair[1]))
             end
         end
