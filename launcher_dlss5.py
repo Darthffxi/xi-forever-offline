@@ -652,14 +652,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
-    tk.Label(page, text="NVIDIA's DLSS anti-aliasing plus DLSS 5's AI relighting, through FFXI-DLSS5-Clarity by OpMoonRise2. "
-                        "NVIDIA RTX cards only. It is heavy (about 27-29 fps on an RTX 4060 at 1440p) and it opens a second "
-                        "\"DLSS 5 Feed host\" window beside the game. It brings its own dgVoodoo and ReShade" +
-                        (", so while it is installed the Shaders page stays hands-off. " if IS_WINDOWS else
-                         "; on Linux the game then runs them through Proton with NVIDIA's DLSS turned on (NVIDIA's own "
-                         "driver needed). ") + "An RTX 30 series card or newer is "
-                        "recommended; close the squad chat AI (Ollama) while you use it, and if you use TrueFPS, cap it at 30 "
-                        "fps (uncapped causes hitching).",
+    tk.Label(page, text="DLSS anti-aliasing and DLSS 5's AI relighting, through FFXI-DLSS5-Clarity. NVIDIA RTX cards only "
+                        "(RTX 30 or newer is best). It is heavy, and a \"DLSS 5 Feed host\" window opens beside the game. "
+                        "Close the squad chat AI (Ollama) while you use it; with TrueFPS, cap it at 30 fps." +
+                        (" While it is installed the Shaders page stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
     status_label = tk.Label(page, textvariable=status, bg=BG, fg=ACCENT, font=(UI, 11, "bold"))
     status_label.pack(anchor="w", padx=14, pady=(8, 2))
@@ -707,9 +703,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                             selectcolor=PANEL, activebackground=BG, activeforeground=FG)
     switch.pack(side="left", padx=(0, 12))
     remove_btn = button(bar2, "Remove", lambda: do_remove())
-    tk.Label(there, text="The on/off switch works any time, even in game. Close the game before removing. "
-                         "Keys in game: Ctrl+Shift+F3 neural pass off (anti-aliasing stays), Ctrl+Shift+F4/F5/F6 back on with the "
-                         "Default / Natural / Cinematic style, Ctrl+F9 shows the DLSS 5 window.",
+    tk.Label(there, text="The switch works even in game; close the game before removing. In game: Ctrl+Shift+F3 relighting off, "
+                         "Ctrl+Shift+F4 / F5 / F6 Default / Natural / Cinematic, Ctrl+F9 the DLSS 5 window.",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
 
     foot = tk.Frame(page, bg=BG)
@@ -753,10 +748,9 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         state = load_state(kit)
         k = key()
         if k == "rtx50":
-            hint.set("RTX 50: NVIDIA's own nvngx_dlssnr.dll works (from a DLSS 5 game such as NBA 2K27, or DLSS Swapper).")
+            hint.set("RTX 50: NVIDIA's own file works (from a DLSS 5 game, or DLSS Swapper).")
         elif k in ("rtx2040", "other_rtx"):
-            hint.set("RTX 20/30/40: you need the MODIFIED nvngx_dlssnr.dll from the RenoDX Discord (button below). "
-                     "NVIDIA's own one does nothing on these cards.")
+            hint.set("RTX 20/30/40: the MODIFIED file from the RenoDX Discord. NVIDIA's own does nothing on these cards.")
         else:
             hint.set("DLSS only runs on NVIDIA RTX cards.")
         show_part(bool(state))
@@ -777,10 +771,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         problems, notes = check_dlls(k, dlss.get().strip(), dlssnr.get().strip()) if (dlss.get() or dlssnr.get() or k == "none") \
             else (["You need one file the launcher can't download: nvngx_dlssnr.dll. Get it from the RenoDX Discord (button "
                    "below, #dlss5 channel) and save it in your Downloads folder. This page picks it up by itself."], [])
-        if not problems and offered[0] and offered[0] == dlssnr.get():
-            notes.insert(0, "Found nvngx_dlssnr.dll in your Downloads folder.")
-        if not problems:
-            notes.append("Ready: press Install DLSS 5.")
+        if not problems:        # one line when all is well; what the file is only when it is in doubt
+            notes = [n for n in notes if "right for" not in n and "works on RTX 50" not in n]
+            notes.insert(0, "Ready (file found in your Downloads folder): press Install DLSS 5."
+                         if offered[0] and offered[0] == dlssnr.get() else "Ready: press Install DLSS 5.")
         gp = graphics_problem(graphics_fn())
         if gp:
             problems.append(gp)
