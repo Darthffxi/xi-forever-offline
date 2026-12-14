@@ -845,8 +845,8 @@ function C.new(deps)
         local p = S.pending
         clear_pending()
         S.sel, S.confirm = nil, nil
-        if S.batch ~= nil and p.op == 'put' then
-            S.batch.stored, S.batch.qty = S.batch.stored + 1, S.batch.qty + (p.qty or 0) -- (Store all: the next one follows on the next tick)
+        if S.batch ~= nil and p.op == (S.batch.take and 'take' or 'put') then
+            S.batch.stored, S.batch.qty = S.batch.stored + 1, S.batch.qty + (p.qty or 0) -- (Store all / Withdraw all: the next one follows on the next tick)
         end
         if p.op == 'merge' then
             -- what the SERVER did (never the estimate shown before): from its answer, or from its status answer
@@ -1052,7 +1052,7 @@ function C.new(deps)
         elseif S.pending ~= nil and not ignorePending then
             return 'A transfer is still being checked.'
         elseif (S.batch ~= nil or S.mergeAfter ~= nil) and not ignoreBatch then
-            return 'Store all is under way.'
+            return (S.batch ~= nil and S.batch.take) and 'Withdraw all is under way.' or 'Store all is under way.'
         elseif S.info == nil or not S.scopeFresh then
             return 'Waiting for the server...' -- (it has not said yet which world and character this is)
         elseif S.info.locked ~= '' then
@@ -1846,6 +1846,69 @@ function C.new(deps)
         return plan
     end
 
+    -- (2026-12-14, Dugahst: "an option to move all inventory") Store everything: every plain stack in the bag shown on
+    -- the left (the inventory, or the satchel/sack/case picked there), whatever the item; nothing has to be selected.
+    -- Equipped items, and anything with data of its own (signed, augmented, charged), stay. Items the server refused
+    -- this session are left out from the start.
+    function M.store_everything_plan()
+        local src = S.src or 0
+        local okMax, max = pcall(deps.inventory.max, src)
+        if not okMax or type(max) ~= 'number' or cfg.direct ~= true then
+            return nil
+        end
+
+        local plan = { everything = true, itemId = nil, src = src, slots = {}, total = 0, skipped = 0 }
+        for slot = 1, max do
+            local ok, item = pcall(deps.inventory.get, slot, src)
+            if ok and type(item) == 'table' and (item.id or 0) ~= 0 then
+                if plain_stack(item) and S.refused[item.id] == nil and not S.noDirect[direct_key(src, slot, item.id)] then
+                    plan.slots[#plan.slots + 1] = { slot = slot, count = item.count, id = item.id }
+                    plan.total = plan.total + (item.count or 0)
+                else
+                    plan.skipped = plan.skipped + 1
+                end
+            end
+        end
+
+        return plan
+    end
+
+    function M.check_store_everything()
+        if S.batch ~= nil then
+            return 'busy', 'A batch is under way.'
+        end
+
+        local plan = M.store_everything_plan()
+        if plan == nil or #plan.slots == 0 then
+            return 'none', 'Nothing here can be stored.', plan
+        elseif S.allAsk ~= nil then
+            return 'ask', nil, plan
+        end
+
+        return 'ok', nil, plan
+    end
+
+    function M.store_everything()
+        local why = blocked()
+        if why then
+            say(why, 'bad')
+            return false
+        end
+
+        local verdict, text, plan = M.check_store_everything()
+        if verdict ~= 'ok' then
+            if text and verdict ~= 'ask' then
+                say(text, 'muted')
+            end
+
+            return false
+        end
+
+        S.sel, S.confirm, S.armed, S.mergeAsk, S.takeAsk = nil, nil, nil, nil, nil
+        S.allAsk = plan
+        return true
+    end
+
     -- -> 'off' (nothing selected on the left) | 'refused' (the server refuses this item) | 'none' (fewer than two stacks
     --    to move: Store does it) | 'busy' (under way) | 'ask' (the question is open) | 'ok', the text, the plan
     function M.check_store_all()
@@ -1895,7 +1958,11 @@ function C.new(deps)
     end
 
     local function batch_text(b)
-        local text = string.format('Stored %d of %d stack%s (%d x %s)', b.stored, #b.slots, #b.slots == 1 and '' or 's', b.qty, name_of(b.itemId))
+        local text = string.format('%s %d of %d stack%s (%d x %s)', b.take and 'Withdrew' or 'Stored', b.stored, #b.slots, #b.slots == 1 and '' or 's',
+            b.qty, b.itemId and name_of(b.itemId) or 'items')
+        if b.itemId == nil then
+            text = string.format('Stored %d of %d stack%s', b.stored, #b.slots, #b.slots == 1 and '' or 's')
+        end
         if b.skipped > 0 then
             text = text .. string.format('; %d left out (not a plain stack, or changed meanwhile)', b.skipped)
         end
@@ -1908,7 +1975,7 @@ function C.new(deps)
         local b = S.batch
         S.batch = nil
         if b ~= nil then
-            say('Store all stopped. ' .. batch_text(b) .. (reason and (' ' .. reason) or ''), 'bad')
+            say((b.take and 'Withdraw all' or 'Store all') .. ' stopped. ' .. batch_text(b) .. (reason and (' ' .. reason) or ''), 'bad')
         end
     end
 
@@ -1928,11 +1995,31 @@ function C.new(deps)
             return batch_stop(why)
         end
 
+        -- (2026-12-14, Hasuko / silenthill27 / Dugahst: "withdraw multiple stacks") Withdraw all: the item's trove rows,
+        -- one take after the other, each exactly as a single Withdraw of that row would go
+        if b.take then
+            if b.next <= #b.slots then
+                local row = b.slots[b.next]
+                b.next = b.next + 1
+                local sel = { side = 'trove', row = row.row, itemId = b.itemId, count = row.count, qty = row.count, flags = row.flags }
+                S.sel = sel
+                if start_take(sel) then
+                    return
+                end
+
+                return batch_stop()
+            end
+
+            S.batch, S.sel = nil, nil
+            say(batch_text(b), 'ok')
+            return
+        end
+
         while b.next <= #b.slots do
             local one = b.slots[b.next]
             b.next = b.next + 1
             local ok, item = pcall(deps.inventory.get, one.slot, b.src)
-            if ok and plain_stack(item) and item.id == b.itemId and not S.noDirect[direct_key(b.src, one.slot, item.id)] then
+            if ok and plain_stack(item) and item.id == (one.id or b.itemId) and not S.noDirect[direct_key(b.src, one.slot, item.id)] then
                 local sel = { side = 'inv', slot = one.slot, src = b.src, id = item.id, count = item.count, extra = item.extra, flags = item.flags,
                               qty = item.count }
                 S.sel = sel
@@ -1952,6 +2039,120 @@ function C.new(deps)
         if b.merge and b.stored > 0 and S.mergeOff == nil then
             S.mergeAfter = { untilAt = now() + 20 }
         end
+    end
+
+    -- (2026-12-14) Withdraw all: every plain row of the selected item in a trove list that can be trusted as it stands
+    -- (the same list a direct Withdraw trusts), at most as many as there are free slots in the inventory
+    function M.withdraw_all_plan()
+        local sel = S.sel
+        local cat = S.cat
+        if sel == nil or sel.side ~= 'trove' or cfg.direct ~= true then
+            return nil
+        end
+
+        if not (cat.on and cat.loaded and not cat.loading and not cat.failed and cat.build == nil) or type(cat.rev) ~= 'number'
+            or S.pageRev ~= cat.rev or busy_with('cat') then
+            return nil
+        end
+
+        local plan = { itemId = sel.itemId, slots = {}, total = 0, skipped = 0, room = nil }
+        for _, row in ipairs(cat.rows) do
+            if row.itemId == sel.itemId then
+                if row.signed or row.extra or row.unknown or row.corrupt or row.fresh or S.noDirect['t' .. tostring(row.id)] then
+                    plan.skipped = plan.skipped + 1
+                else
+                    plan.slots[#plan.slots + 1] = { row = row.id, count = row.qty, flags = row.flags }
+                    plan.total = plan.total + (row.qty or 0)
+                end
+            end
+        end
+
+        -- free inventory slots: only as many stacks as fit (the server would refuse the rest one by one)
+        local okMax, max = pcall(deps.inventory.max, 0)
+        if okMax and type(max) == 'number' then
+            local free = 0
+            for slot = 1, max do
+                local ok, item = pcall(deps.inventory.get, slot, 0)
+                if ok and (item == nil or item.id == nil or item.id == 0) then
+                    free = free + 1
+                end
+            end
+
+            plan.room = free
+            while #plan.slots > free do
+                local last = table.remove(plan.slots)
+                plan.total = plan.total - (last.count or 0)
+                plan.skipped = plan.skipped + 1
+            end
+        end
+
+        return plan
+    end
+
+    function M.check_withdraw_all()
+        local sel = S.sel
+        if sel == nil or sel.side ~= 'trove' then
+            return 'off', 'Select an item in your trove.'
+        elseif S.batch ~= nil then
+            return 'busy', 'A batch is under way.'
+        end
+
+        local plan = M.withdraw_all_plan()
+        if plan == nil then
+            return 'none', 'The trove list is still being read.'
+        elseif #plan.slots < 2 then
+            return 'none', (plan.room == 0 or (plan.room or 1) < 2) and 'Not enough free inventory slots for more than one stack.'
+                or 'There is only one stack of this item to withdraw.', plan
+        elseif S.takeAsk ~= nil then
+            return 'ask', nil, plan
+        end
+
+        return 'ok', nil, plan
+    end
+
+    function M.withdraw_all()
+        local why = blocked()
+        if why then
+            say(why, 'bad')
+            return false
+        end
+
+        local verdict, text, plan = M.check_withdraw_all()
+        if verdict ~= 'ok' then
+            if text and verdict ~= 'ask' then
+                say(text, 'muted')
+            end
+
+            return false
+        end
+
+        S.confirm, S.armed, S.mergeAsk, S.allAsk = nil, nil, nil, nil
+        S.takeAsk = plan
+        return true
+    end
+
+    function M.cancel_withdraw_all()
+        S.takeAsk = nil
+    end
+
+    function M.confirm_withdraw_all()
+        local plan = S.takeAsk
+        S.takeAsk = nil
+        if plan == nil then
+            return false
+        end
+
+        local why = blocked()
+        if why then
+            say(why, 'bad')
+            return false
+        end
+
+        S.confirm, S.armed = nil, nil
+        S.batch = { take = true, itemId = plan.itemId, slots = plan.slots, next = 1, stored = 0, qty = 0, skipped = plan.skipped,
+                    bag = S.bag, merge = false }
+        step_batch()
+        return true
     end
 
     -- the player's yes

@@ -152,6 +152,52 @@ local function server()
             local text = string.format('ok|put|%s|%d|%d|%d|%d|%d', reqid, row, slot, qty, s.count, sv.rev)
             sv.log[reqid] = { words = table.concat(w, ' ', 3), line = text, op = 'put', row = row, slot = slot, qty = qty, left = s.count, rev = sv.rev }
             line(text .. '|0')
+        elseif op == 'take' then
+            -- (2026-12-14, Withdraw all) take|reqid|row|itemId|qty into the first free inventory slot
+            local reqid = w[4]
+            local old = sv.log[reqid]
+            if old then
+                line(old.words == table.concat(w, ' ', 3) and (old.line .. '|1') or 'err|reqid|-')
+                return finish()
+            end
+
+            sv.takes = sv.takes or {}
+            if sv.refuseTakeAt ~= nil and #sv.takes + 1 == sv.refuseTakeAt then
+                line('err|full|-')
+                return finish()
+            end
+
+            local rowId, itemId, qty = tonumber(w[5]), tonumber(w[6]), tonumber(w[7])
+            local r = sv.rows[rowId]
+            if r == nil or r.itemId ~= itemId or qty > r.qty then
+                line('err|stale|-')
+                return finish()
+            end
+
+            local slot
+            for i = 1, 30 do
+                if sv.bags[0][i] == nil then
+                    slot = i
+                    break
+                end
+            end
+
+            if slot == nil then
+                line('err|full|-')
+                return finish()
+            end
+
+            r.qty = r.qty - qty
+            if r.qty == 0 then
+                sv.rows[rowId] = nil
+            end
+
+            sv.bags[0][slot] = { id = itemId, count = qty }
+            sv.rev = sv.rev + 1
+            sv.takes[#sv.takes + 1] = { row = rowId, qty = qty }
+            local text = string.format('ok|take|%s|%d|%d|%d|%d|%d', reqid, rowId, slot, qty, r.qty, sv.rev)
+            sv.log[reqid] = { words = table.concat(w, ' ', 3), line = text, op = 'take', row = rowId, slot = slot, qty = qty, left = r.qty, rev = sv.rev }
+            line(text .. '|0')
         elseif op == 'merge' then
             local reqid = w[4]
             local byItem, freed, before = {}, 0, 0
@@ -443,6 +489,124 @@ do
     h.client.select_inventory(1)
     check(h.client.check_store_all() == 'none', 'none')
     check(not h.client.store_all(), 'not opened')
+end
+
+-- (2026-12-14, Hasuko / silenthill27 / Dugahst) Withdraw all
+local function trove_row(h, itemId, qty)
+    for _, row in ipairs(h.client.S.cat.rows) do
+        if row.itemId == itemId and (qty == nil or row.qty == qty) then
+            return row
+        end
+    end
+end
+
+section('Withdraw all: every stack of the item, one after the other')
+do
+    local sv = server()
+    sv.rows[1] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[2] = { itemId = DROPS, qty = 5 }
+    sv.rows[3] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[4] = { itemId = CRYSTAL, qty = 7 }
+    sv.nextRow = 5
+    local h = harness(sv)
+    h.settle()
+    local S = h.client.S
+    local row = trove_row(h, CRYSTAL, 7)
+    check(row ~= nil, 'the list was read')
+    h.client.select_row(row)
+    local verdict, _, plan = h.client.check_withdraw_all()
+    check(verdict == 'ok' and plan ~= nil and #plan.slots == 3 and plan.total == 31, 'the plan: ' .. tostring(verdict) .. ' ' .. tostring(plan and #plan.slots))
+    check(h.client.withdraw_all() and S.takeAsk ~= nil, 'the question is open')
+    check(sv.takes == nil, 'nothing sent before the yes')
+    check(h.client.confirm_withdraw_all(), 'yes')
+    check(h.client.blocked() ~= nil, 'nothing else starts meanwhile')
+    h.settle()
+    check(sv.takes ~= nil and #sv.takes == 3, 'three withdrawals: ' .. (sv.takes and #sv.takes or 0))
+    local n, qty = rows(sv)
+    check(n == 1 and qty == 5, 'only the other item stays: ' .. n .. ' rows, ' .. qty)
+    local inInv = 0
+    for _, s in pairs(sv.bags[0]) do
+        if s.id == CRYSTAL then
+            inInv = inInv + s.count
+        end
+    end
+    check(inInv == 31, 'all 31 in the inventory: ' .. inInv)
+    check(S.batch == nil and S.pending == nil, 'all settled')
+    check(string.find(S.status.text, 'Withdrew 3 of 3', 1, true) ~= nil, 'status: ' .. S.status.text)
+end
+
+section('Withdraw all: only as many stacks as there are free slots')
+do
+    local sv = server()
+    for i = 1, 28 do
+        sv.bags[0][i] = { id = DROPS, count = 1 }
+    end
+    sv.rows[1] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[2] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[3] = { itemId = CRYSTAL, qty = 12 }
+    sv.nextRow = 4
+    local h = harness(sv)
+    h.settle()
+    h.client.select_row(trove_row(h, CRYSTAL))
+    local verdict, _, plan = h.client.check_withdraw_all()
+    check(verdict == 'ok' and #plan.slots == 2 and plan.skipped == 1, 'two fit: ' .. tostring(verdict))
+    h.client.withdraw_all()
+    h.client.confirm_withdraw_all()
+    h.settle()
+    check(#sv.takes == 2, 'two withdrawals: ' .. #sv.takes)
+end
+
+section('Withdraw all: the first refusal stops the rest')
+do
+    local sv = server()
+    sv.rows[1] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[2] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[3] = { itemId = CRYSTAL, qty = 12 }
+    sv.nextRow = 4
+    sv.refuseTakeAt = 2
+    local h = harness(sv)
+    h.settle()
+    h.client.select_row(trove_row(h, CRYSTAL))
+    h.client.withdraw_all()
+    h.client.confirm_withdraw_all()
+    h.settle()
+    check(#sv.takes == 1, 'one withdrawal: ' .. #sv.takes)
+    check(string.find(h.client.S.status.text, 'Withdraw all stopped', 1, true) ~= nil, 'status: ' .. h.client.S.status.text)
+end
+
+section('Withdraw all: one stack is not offered (Withdraw does it)')
+do
+    local sv = server()
+    sv.rows[1] = { itemId = CRYSTAL, qty = 12 }
+    sv.nextRow = 2
+    local h = harness(sv)
+    h.settle()
+    h.client.select_row(trove_row(h, CRYSTAL))
+    check(h.client.check_withdraw_all() == 'none', 'none')
+    check(not h.client.withdraw_all(), 'not opened')
+end
+
+section('Store everything: every plain stack of the bag, whatever the item')
+do
+    local sv = server()
+    sv.bags[0][1] = { id = CRYSTAL, count = 12 }
+    sv.bags[0][2] = { id = DROPS, count = 3 }
+    sv.bags[0][3] = { id = 13014, count = 1, flags = 5 }                       -- (equipped: stays)
+    sv.bags[0][4] = { id = CRYSTAL, count = 1, extra = string.rep('01', 24) } -- (data of its own: stays)
+    sv.bags[0][6] = { id = 4509, count = 6 }
+    local h = harness(sv)
+    h.settle()
+    local S = h.client.S
+    local verdict, _, plan = h.client.check_store_everything()
+    check(verdict == 'ok' and #plan.slots == 3 and plan.total == 21 and plan.skipped == 2, 'the plan: ' .. tostring(verdict))
+    check(h.client.store_everything() and S.allAsk ~= nil and S.allAsk.everything, 'the question is open')
+    check(#sv.puts == 0, 'nothing sent before the yes')
+    check(h.client.confirm_store_all(), 'yes')
+    h.settle()
+    check(#sv.puts == 3, 'three deposits: ' .. #sv.puts)
+    check(sv.bags[0][1] == nil and sv.bags[0][2] == nil and sv.bags[0][6] == nil, 'the plain stacks went')
+    check(sv.bags[0][3] ~= nil and sv.bags[0][4] ~= nil, 'the equipped and the marked stayed')
+    check(string.find(S.status.text, 'Stored 3 of 3', 1, true) ~= nil, 'status: ' .. S.status.text)
 end
 
 print(string.format('test_sources: %d checks, %d failed', checks, failures))

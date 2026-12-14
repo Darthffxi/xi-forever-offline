@@ -281,7 +281,7 @@ end
 -- may a drag begin now? (the same conditions under which a transfer button can be pressed at all)
 local function drag_allowed()
     local S = A.client.S
-    return S.pending == nil and S.mergeAsk == nil and S.confirm == nil and S.allAsk == nil and S.avail == nil and A.client.blocked() == nil
+    return S.pending == nil and S.mergeAsk == nil and S.confirm == nil and S.allAsk == nil and S.takeAsk == nil and S.avail == nil and A.client.blocked() == nil
 end
 
 local function start_drag(side, stack)
@@ -1105,9 +1105,13 @@ local function details(invEntries, troveEntries)
         end
 
         local fromName = select(2, A.client.source())
-        icon(all.itemId, s(24))
-        same()
-        colored(c().gold, string.format('Store all %d stacks of %s?', #all.slots, name_of(all.itemId)))
+        if all.everything then
+            colored(c().gold, string.format('Store everything: %d stack%s?', #all.slots, #all.slots == 1 and '' or 's'))
+        else
+            icon(all.itemId, s(24))
+            same()
+            colored(c().gold, string.format('Store all %d stacks of %s?', #all.slots, name_of(all.itemId)))
+        end
         same()
         colored(c().secondary, string.format('%d in all, from your %s into %s.', all.total, fromName, placeName))
         same(s(12))
@@ -1122,8 +1126,36 @@ local function details(invEntries, troveEntries)
 
         local more = (S.bag or 0) == 0 and ' Then the stacks in the trove are merged (Merge stacks).' or ''
         if all.skipped > 0 then
-            more = more .. string.format(' %d stack%s with data of its own (signed, augmented, charged) or in use stay%s.', all.skipped,
+            more = more .. string.format(' %d stack%s with data of its own (signed, augmented, charged), equipped or in use stay%s.', all.skipped,
                 all.skipped == 1 and '' or 's', all.skipped == 1 and 's' or '')
+        end
+
+        wrapped(c().muted, 'One stack after the other. If the server refuses one, the rest stay where they are.' .. more)
+        return
+    end
+
+    -- (2026-12-14, Hasuko / silenthill27 / Dugahst) Withdraw all was pressed: one question for every stack of the item
+    local takeAll = S.takeAsk
+    if takeAll ~= nil then
+        icon(takeAll.itemId, s(24))
+        same()
+        colored(c().gold, string.format('Withdraw all %d stacks of %s?', #takeAll.slots, name_of(takeAll.itemId)))
+        same()
+        colored(c().secondary, string.format('%d in all, into your inventory.', takeAll.total))
+        same(s(12))
+        if button('Withdraw all##xt-takeall-yes', A.client.blocked() == nil, primary(), s(110)) then
+            A.client.confirm_withdraw_all()
+        end
+
+        same()
+        if button('Cancel##xt-takeall-no', true) then
+            A.client.cancel_withdraw_all()
+        end
+
+        local more = ''
+        if takeAll.skipped > 0 then
+            more = string.format(' %d stack%s stay%s in the trove (no room in your inventory, or data of its own).', takeAll.skipped,
+                takeAll.skipped == 1 and '' or 's', takeAll.skipped == 1 and 's' or '')
         end
 
         wrapped(c().muted, 'One stack after the other. If the server refuses one, the rest stay where they are.' .. more)
@@ -1132,12 +1164,26 @@ local function details(invEntries, troveEntries)
 
     if S.batch ~= nil then
         local b = S.batch
-        colored(c().gold, string.format('Storing all: %d of %d stacks...', b.stored, #b.slots))
+        colored(c().gold, string.format('%s all: %d of %d stacks...', b.take and 'Withdrawing' or 'Storing', b.stored, #b.slots))
         return
     end
 
     if sel == nil then
         colored(c().muted, 'Select an item on the left to store it, or on the right to take it out.')
+        -- (2026-12-14, Dugahst) Store everything: every plain stack in the bag on the left, after one question
+        if A.client.check_store_everything then
+            local evVerdict, _, plan = A.client.check_store_everything()
+            if evVerdict == 'ok' and plan ~= nil then
+                same(s(12))
+                if button('Store everything##xt-everything', A.client.blocked() == nil, nil, s(130)) then
+                    A.client.store_everything()
+                end
+
+                tip(string.format('Stores every stack on the left (%d stack%s), one after the other. Equipped items and items with data of their own stay.',
+                    #plan.slots, #plan.slots == 1 and '' or 's'))
+            end
+        end
+
         return
     end
 
@@ -1213,6 +1259,19 @@ local function details(invEntries, troveEntries)
         same(s(12))
         if button('Withdraw##xt-take', why == nil and (verdict == 'ok' or verdict == 'ahead'), primary(), s(96)) then
             A.client.withdraw()
+        end
+
+        -- (2026-12-14, Hasuko / silenthill27 / Dugahst) Withdraw all: every stack of this item, after one question
+        if A.client.check_withdraw_all then
+            local allVerdict, _, plan = A.client.check_withdraw_all()
+            if (allVerdict == 'ok' or allVerdict == 'ask') and plan ~= nil then
+                same()
+                if button('Withdraw all##xt-takeall', why == nil and allVerdict == 'ok', nil, s(110)) then
+                    A.client.withdraw_all()
+                end
+
+                tip(string.format('Takes all %d stacks of this item (%d in all) out, one after the other.', #plan.slots, plan.total))
+            end
         end
 
         -- Squad bags: the same stack to another place (the trove or a bag), without going through the inventory.
@@ -1358,7 +1417,7 @@ function U.draw()
     local w, h = avail()
     local statusH = s(24)
     -- the details take the room they need: one line while nothing is selected, three while something is
-    local busyDetails = S.sel ~= nil or S.pending ~= nil or S.mergeAsk ~= nil or U.drag ~= nil or S.allAsk ~= nil or S.batch ~= nil
+    local busyDetails = S.sel ~= nil or S.pending ~= nil or S.mergeAsk ~= nil or U.drag ~= nil or S.allAsk ~= nil or S.takeAsk ~= nil or S.batch ~= nil
     local detailH = busyDetails and s(84) or s(34)
     local panelH = math.max(s(140), h - detailH - statusH - s(12))
     local leftW = math.floor((w - s(6)) / 2)
