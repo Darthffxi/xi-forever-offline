@@ -785,11 +785,9 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
-    tk.Label(page, text="DLSS anti-aliasing and DLSS 5's AI relighting, through FFXI-DLSS5-Clarity. NVIDIA RTX cards only "
-                        "(RTX 30 or newer is best). It is heavy" + (", and a \"DLSS 5 Feed host\" window opens beside the game. "
-                                                                   if IS_WINDOWS else ". ") +
-                        "With TrueFPS, cap it at 30 fps." +
-                        (" While it is installed the Shaders page stays hands-off." if IS_WINDOWS else ""),
+    tk.Label(page, text="Through FFXI-DLSS5-Clarity. It is heavy: an RTX 30 or newer is best. With TrueFPS, cap it at 30 fps." +
+                        (" A \"DLSS 5 Feed host\" window opens beside the game, and while it is installed the Shaders page "
+                         "stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
     status_label = tk.Label(page, textvariable=status, bg=BG, fg=ACCENT, font=(UI, 11, "bold"))
     status_label.pack(anchor="w", padx=14, pady=(8, 2))
@@ -844,31 +842,32 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     switch = tk.Checkbutton(bar2, text="DLSS 5 on", variable=on, command=lambda: do_switch(), bg=BG, fg=FG,
                             selectcolor=PANEL, activebackground=BG, activeforeground=FG)
     switch.pack(side="left", padx=(0, 12))
-    remove_btn = button(bar2, "Remove", lambda: do_remove())
     # (2026-12-13, Zadagast: "the AI chat rule should be a toggle; high-end cards can still use it")
     keep_ai = tk.BooleanVar(value=False)
     keep_btn = tk.Checkbutton(there, text="Chat AI with DLSS 5", variable=keep_ai, command=lambda: set_keep_ai(kit, keep_ai.get()),
                               bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)
     keep_btn.pack(anchor="w")
-    tk.Label(there, text="Off: squad and crowd chat use written lines while DLSS 5 is on. On: the chat AI (Ollama) runs too; "
-                         "it needs about 9 GB of the card's memory, so only for cards with 20 GB or more (very slow otherwise).",
+    tk.Label(there, text="Off: squad and crowd chat use written lines. On only for cards with 20 GB or more (very slow otherwise).",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
     memory = []             # the card's memory, asked once on a thread that only stores its answer (see detect below)
     threading.Thread(target=lambda: memory.append(card_memory_mb()), daemon=True).start()
-    tk.Label(there, text="The switch works even in game; close the game before removing. In game: Ctrl+Shift+F3 relighting off, "
-                         "Ctrl+Shift+F4 / F5 / F6 Default / Natural / Cinematic, Ctrl+F9 the DLSS 5 window.",
-             bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
-
     foot = tk.Frame(page, bg=BG)
     foot.pack(anchor="w", padx=14, pady=4, side="bottom")
     button(foot, "Clarity's page", lambda: webbrowser.open(HOME_PAGE))
     details_btn = button(foot, "Details", lambda: show_details(not log.winfo_manager()))
+    # (2026-12-14, Zadagast) Remove is down here, away from the two switches; the keys are behind Details
+    remove_btn = button(foot, "Remove", lambda: do_remove())
+    keys = tk.Label(page, text="In game: Ctrl+Shift+F3 relighting off (anti-aliasing stays), Ctrl+Shift+F4 / F5 / F6 back on with the "
+                               "Default / Natural / Cinematic style, Ctrl+F9 the DLSS 5 window. The switch above works in game too.",
+                    bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8))
     log = tk.Text(page, height=9, bg=PANEL, fg=DIM, relief="flat", font=(MONO, 9), state="disabled", bd=0, highlightthickness=0)
 
     def show_details(yes):
         if yes:
-            log.pack(fill="both", expand=True, padx=14, pady=(8, 6))
+            keys.pack(anchor="w", padx=14, pady=(8, 0))
+            log.pack(fill="both", expand=True, padx=14, pady=(4, 6))
         else:
+            keys.pack_forget()
             log.pack_forget()
         details_btn.configure(text="Hide details" if yes else "Details")
 
@@ -879,6 +878,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                 frame.pack(fill="x", padx=14, after=result_label)
             elif not wanted and frame.winfo_manager():
                 frame.pack_forget()
+        if installed and not remove_btn.winfo_manager():
+            remove_btn.pack(side="left", padx=(0, 6))
+        elif not installed and remove_btn.winfo_manager():
+            remove_btn.pack_forget()
 
     def write(line):
         def go():
