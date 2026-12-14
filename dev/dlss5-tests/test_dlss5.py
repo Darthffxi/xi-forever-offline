@@ -24,7 +24,7 @@ class T(unittest.TestCase):
         fake_dll(a); fake_dll(b)
         self.assertTrue(d.is_x64_dll(a))
         p, n = d.check_dlls("none", a, b); self.assertTrue(p)
-        p, n = d.check_dlls("rtx2040", a, None); self.assertIn("Pick your nvngx_dlssnr.dll.", p)
+        p, n = d.check_dlls("rtx2040", a, None); self.assertEqual(p, [])        # none picked: Install fetches it
         p, n = d.check_dlls("rtx2040", b, a); self.assertTrue(any("not nvngx" in x for x in p))
         fake_dll(b, 0x14C); p, n = d.check_dlls("rtx50", a, b); self.assertTrue(any("64-bit" in x for x in p))
         fake_dll(b)
@@ -277,7 +277,7 @@ class FewerFiles(unittest.TestCase):
     def test_dlss_is_optional(self):
         t = tempfile.mkdtemp(); nr = os.path.join(t, "nvngx_dlssnr.dll"); fake_dll(nr)
         p, n = d.check_dlls("rtx50", "", nr); self.assertFalse(p)
-        p, n = d.check_dlls("rtx50", "", ""); self.assertEqual(p, ["Pick your nvngx_dlssnr.dll."])
+        p, n = d.check_dlls("rtx50", "", ""); self.assertEqual((p, n), ([], []))
         p, n = d.check_dlls("rtx50", os.path.join(t, "missing", "nvngx_dlss.dll"), nr); self.assertTrue(p)     # a picked one is still checked
 
     def test_fetch_dlss(self):
@@ -292,16 +292,38 @@ class FewerFiles(unittest.TestCase):
         d.fetch_dlss(kit, log=lambda m: None, fetch=fetch); self.assertEqual(len(asked), 1)                 # kept
         self.assertRaises(RuntimeError, d.fetch_dlss, tempfile.mkdtemp(), log=lambda m: None, fetch=lambda url, timeout=0: b"other")
 
-    def test_find_in_downloads(self):
-        t = tempfile.mkdtemp()
-        self.assertEqual(d.find_dlssnr("rtx50", t), ""); self.assertEqual(d.find_dlssnr("rtx50", os.path.join(t, "none")), "")
-        open(os.path.join(t, "nvngx_dlssnr.dll"), "wb").write(b"not a dll")                       # refused by the check
-        self.assertEqual(d.find_dlssnr("rtx50", t), "")
-        good = os.path.join(t, "unpacked zip", "nvngx_dlssnr.dll"); os.makedirs(os.path.dirname(good)); fake_dll(good)
-        self.assertEqual(d.find_dlssnr("rtx50", t), good)
-        deep = os.path.join(t, "a", "b", "nvngx_dlssnr.dll"); os.makedirs(os.path.dirname(deep)); fake_dll(deep)
-        self.assertEqual(d.find_dlssnr("rtx50", t), good)                                           # one folder down, no further
-        self.assertEqual(d.downloads_folder({"HOME": "/home/x"}), os.path.join("/home/x", "Downloads"))
+    def test_fetch_dlssnr(self):
+        import hashlib, io
+        def packed(data, name="x/nvngx_dlssnr.dll"):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr(name, data)
+            return buf.getvalue()
+        sha = lambda b: hashlib.sha256(b).hexdigest().upper()
+        dll = b"MZ the relighting model"; z = packed(dll); asked = []
+        saved = dict(d.DLSSNR_PUBLIC); self.addCleanup(d.DLSSNR_PUBLIC.update, saved)
+        d.DLSSNR_PUBLIC["modified"] = (saved["modified"][0], sha(z), sha(dll), 1)
+        fetch = lambda url, timeout=0: asked.append(url) or z
+        kit = tempfile.mkdtemp()
+        path = d.fetch_dlssnr(kit, "rtx2040", log=lambda m: None, fetch=fetch)
+        self.assertEqual(open(path, "rb").read(), dll); self.assertEqual(asked, [saved["modified"][0]])
+        self.assertEqual(os.listdir(os.path.dirname(path)), ["nvngx_dlssnr.dll"])                    # the zip is not kept
+        d.fetch_dlssnr(kit, "rtx2040", log=lambda m: None, fetch=fetch); self.assertEqual(len(asked), 1)   # kept
+        # a zip with the right checksum but another DLL inside is refused, and nothing is left behind
+        other = packed(b"MZ something else"); d.DLSSNR_PUBLIC["modified"] = (saved["modified"][0], sha(other), sha(dll), 1)
+        kit2 = tempfile.mkdtemp()
+        self.assertRaises(RuntimeError, d.fetch_dlssnr, kit2, "rtx2040", log=lambda m: None, fetch=lambda url, timeout=0: other)
+        self.assertEqual(os.listdir(os.path.join(kit2, "downloads", "dlss5", "dlssnr-modified")), [])
+        # a wrong zip never gets unpacked
+        self.assertRaises(RuntimeError, d.fetch_dlssnr, tempfile.mkdtemp(), "rtx2040", log=lambda m: None, fetch=lambda url, timeout=0: b"x")
+
+    def test_which_file_for_which_card(self):
+        self.assertEqual([d.dlssnr_kind(c) for c in ("rtx50", "rtx2040", "other_rtx")], ["original", "modified", "modified"])
+        self.assertIn("not from NVIDIA", d.dlssnr_question("rtx2040")); self.assertNotIn("modified", d.dlssnr_question("rtx50"))
+        for kind, (url, zip_sha, dll_sha, mb) in d.DLSSNR_PUBLIC.items():
+            self.assertTrue(url.startswith("https://" + d.DLSSNR_HOST + "/releases/download/")); self.assertEqual((len(zip_sha), len(dll_sha)), (64, 64))
+        self.assertIn(d.DLSSNR_PUBLIC["modified"][2], d.DLSSNR_MODIFIED); self.assertIn(d.DLSSNR_PUBLIC["original"][2], d.DLSSNR_ORIGINAL)
+
 
 
 class LinuxDriver(unittest.TestCase):
