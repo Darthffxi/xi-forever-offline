@@ -485,6 +485,10 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
         log("DLSS 5: the installed files could not all be kept aside (%s); Remove may need Clarity's own files." % problem)
     if feeder:              # after the copies above: Remove puts Clarity's own two files back from them
         launcher_dlss5_linux.apply_feeder(bootloader, feeder)
+    try:
+        quiet_reshade(bootloader)
+    except OSError as problem:
+        log("DLSS 5: ReShade's welcome banner could not be switched off (%s)." % problem)
     state = {"version": VERSION, "bootloader": bootloader, "package": package,
              "backup": m.group(1).strip(), "card": card, "depth": int(depth), "enabled": True}
     save_state(kit, state)
@@ -539,6 +543,25 @@ def session_rates(kit, rates, memory=None):
     wanted = {"crowds_chat_ai": False, "squad_chat_written": True}
     changed = {k: rates.get(k, k == "crowds_chat_ai") for k, v in wanted.items() if bool(rates.get(k, k == "crowds_chat_ai")) != v}
     return (dict(rates, **wanted), changed) if changed else (rates, {})
+
+
+def quiet_reshade(bootloader):
+    """(2026-12-13, Zadagast: "the ReShade overlay at the top shouldn't be on by default") a new ReShade.ini shows
+    "ReShade is now installed successfully! Press 'F5' to start the tutorial." over the game until the tutorial is done.
+    TutorialProgress=4 is "done"; a value the player's own ReShade already wrote is kept."""
+    path = os.path.join(bootloader, "ReShade.ini")
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
+        text = f.read()
+    if re.search(r"(?mi)^TutorialProgress=", text):
+        return False
+    end = "\r\n" if "\r\n" in text else "\n"
+    if re.search(r"(?mi)^\[OVERLAY\]\r?$", text):
+        text = re.sub(r"(?mi)^(\[OVERLAY\]\r?\n)", lambda m: m.group(1) + "TutorialProgress=4" + end, text, count=1)
+    else:
+        text = text.rstrip("\r\n") + end + end + "[OVERLAY]" + end + "TutorialProgress=4" + end
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    return True
 
 
 def load_state(kit):
