@@ -5333,6 +5333,11 @@ class App(tk.Tk):
                 launcher_setup.enable_hcicons(cfg["ashita_dir"], cfg.get("ashita_boot", "phoenixsolo.ini"), log=self.say)
             except Exception as e:
                 self.say(f"Could not turn the hardcore badges on ({e}) - starting anyway.")
+            try:                              # (2026-12-14, Zadagast) the /dlss5 window: with the game while DLSS 5 is on
+                import launcher_dlss5
+                launcher_dlss5.sync_addon(HERE, cfg["ashita_dir"], cfg.get("ashita_boot", "phoenixsolo.ini"), log=self.say)
+            except Exception as e:
+                self.say(f"Could not set up the /dlss5 window ({e}) - starting anyway.")
             try:                              # era game files an FFXI update wrote over (Yumainai, Altair 2026-11-19)
                 for line in launcher_setup.check_era_dats(HERE, cfg.get("ffxi_client_dir", ""), log=self.say):
                     self.say(line)

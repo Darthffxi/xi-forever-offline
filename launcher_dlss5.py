@@ -772,6 +772,29 @@ def set_enabled(kit, on):
     return True
 
 
+ADDON = "dlss5"            # the look in one window in the game (addons-src/dlss5, /dlss5)
+
+
+def sync_addon(kit, ashita_dir, boot_name, log=print):
+    """Before PLAY: the /dlss5 window starts with the game while DLSS 5 is installed and on, and not otherwise (the
+    line in Ashita's start script; the Addons page shows it like any other). Returns True when it is on."""
+    import shutil
+    import launcher_core as core
+    state = load_state(kit)
+    want = bool(state and state.get("enabled"))
+    src, dst = os.path.join(kit, "addons-src", ADDON), os.path.join(ashita_dir, "addons", ADDON)
+    if want and os.path.isdir(src):
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+    want = want and os.path.isfile(os.path.join(dst, ADDON + ".lua"))
+    manager = core.ScriptManager(ashita_dir, boot_name)
+    manager.prepare()
+    if (ADDON in {a.lower() for a in manager.enabled("addon")}) != want:
+        manager.set("addon", ADDON, want)
+        if want:
+            log("DLSS 5: type /dlss5 in game for its settings.")
+    return want
+
+
 def read_receipt(backup):
     """Clarity's receipt.json in its backup folder (PowerShell writes it with a BOM)."""
     with open(os.path.join(backup, "receipt.json"), encoding="utf-8-sig") as f:
@@ -973,7 +996,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
     # ----- the look: four of Clarity's settings as plain choices (read_look / write_look) -----
     tk.Label(there, text="Look", bg=BG, fg=FG, font=(UI, 10, "bold")).pack(anchor="w", pady=(6, 0))
-    tk.Label(there, text="Changes apply at the next PLAY.", bg=BG, fg=DIM, font=(UI, 8)).pack(anchor="w")
+    tk.Label(there, text="Changes here apply at the next PLAY. In game, type /dlss5 for the same choices.",
+             bg=BG, fg=DIM, font=(UI, 8)).pack(anchor="w")
     relight = tk.BooleanVar(value=True)
     relight_btn = tk.Checkbutton(there, text="AI relighting", variable=relight, command=lambda: set_look(relight=relight.get()),
                                  bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)

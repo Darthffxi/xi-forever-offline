@@ -231,6 +231,8 @@
 !/addons-src/worldmonitor/
 # (2026-12-10) Discord Rich Presence (Zadagast)
 !/addons-src/discordpresence/
+# (2026-12-14, Zadagast) DLSS 5's look in one window in the game (/dlss5)
+!/addons-src/dlss5/
 
 # ---- server modules (copies kept with the kit) ----
 !/squad-behavior/

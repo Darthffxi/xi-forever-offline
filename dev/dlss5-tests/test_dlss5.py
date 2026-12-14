@@ -663,5 +663,41 @@ class Look(unittest.TestCase):
         self.assertEqual(d.clarity_look({"bootloader": t}), {"relight": True, "style": 2, "strength": 1.3, "sharpness": 0.49})
 
 
+class Addon(unittest.TestCase):
+    """The /dlss5 window is in Ashita's start script while DLSS 5 is on, and not otherwise."""
+    def setUp(self):
+        import launcher_core as core
+        self.kit, self.ashita = tempfile.mkdtemp(), tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.kit, "addons-src", "dlss5"))
+        open(os.path.join(self.kit, "addons-src", "dlss5", "dlss5.lua"), "w").write("-- the add-on")
+        self.said, test = [], self
+        class Manager:
+            on = set()
+            def __init__(self, ashita, boot): test.assertEqual((ashita, boot), (test.ashita, "boot.ini"))
+            def prepare(self): pass
+            def enabled(self, kind): return sorted(Manager.on)
+            def set(self, kind, name, on): (Manager.on.add if on else Manager.on.discard)(name)
+        self.manager, self.real, core.ScriptManager = Manager, core.ScriptManager, Manager
+        self.addCleanup(lambda: setattr(core, "ScriptManager", self.real))
+
+    def sync(self):
+        return d.sync_addon(self.kit, self.ashita, "boot.ini", log=self.said.append)
+
+    def test_follows_the_switch(self):
+        self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())                      # not installed
+        self.assertFalse(os.path.exists(os.path.join(self.ashita, "addons", "dlss5")))
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.ashita})
+        self.assertTrue(self.sync()); self.assertEqual(self.manager.on, {"dlss5"})
+        self.assertTrue(os.path.isfile(os.path.join(self.ashita, "addons", "dlss5", "dlss5.lua")))
+        self.assertEqual(len(self.said), 1); self.sync(); self.assertEqual(len(self.said), 1)        # said once
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": False, "bootloader": self.ashita})
+        self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
+
+    def test_no_addon_in_the_kit(self):
+        os.remove(os.path.join(self.kit, "addons-src", "dlss5", "dlss5.lua")); os.rmdir(os.path.join(self.kit, "addons-src", "dlss5"))
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.ashita})
+        self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
+
+
 
 unittest.main()
