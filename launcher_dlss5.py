@@ -678,8 +678,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     box.grid(row=0, column=1, sticky="w", padx=6)
     tk.Label(grid, textvariable=seen, bg=BG, fg=DIM, font=(UI, 8)).grid(row=1, column=1, sticky="w", padx=6)
     hint = tk.StringVar()
-    for row, (text, var, name) in enumerate((("2. nvngx_dlssnr.dll", dlssnr, "nvngx_dlssnr.dll"),
-                                             ("nvngx_dlss.dll (optional)", dlss, "nvngx_dlss.dll")), start=1):
+    # nvngx_dlss.dll has no box any more: Install gets NVIDIA's own (fetch_dlss). A box marked "optional" read as something missing.
+    for row, (text, var, name) in enumerate((("2. nvngx_dlssnr.dll", dlssnr, "nvngx_dlssnr.dll"),), start=1):
         r = row * 3
         tk.Label(grid, text=text, bg=BG, fg=FG, anchor="w", width=24).grid(row=r, column=0, sticky="w", pady=(6, 0))
         tk.Entry(grid, textvariable=var, bg=PANEL2, fg=FG, insertbackground=FG, relief="flat", width=60).grid(row=r, column=1, padx=6, pady=(6, 0))
@@ -687,8 +687,6 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                   command=lambda v=var, n=name: pick(v, n)).grid(row=r, column=2, pady=(6, 0))
     tk.Label(grid, textvariable=hint, bg=BG, fg=DIM, font=(UI, 8), wraplength=620, justify="left").grid(
         row=4, column=1, columnspan=2, sticky="w", padx=6)
-    tk.Label(grid, text="Leave it empty: the launcher gets NVIDIA's own (%s) from NVIDIA. Pick one only to use another version." % DLSS_VERSION,
-             bg=BG, fg=DIM, font=(UI, 8), wraplength=620, justify="left").grid(row=7, column=1, columnspan=2, sticky="w", padx=6)
     verdict = tk.Label(setup, text="", bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9))
     verdict.pack(anchor="w", pady=(6, 2))
 
