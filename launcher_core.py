@@ -1219,6 +1219,18 @@ for _name in _presets.NAMES:
     RATE_PRESETS[_name] = _presets.preset(_name)
 RATE_PRESETS["Era default"] = {}                       # (the old name: the defaults, which are Era+ now)
 PLAYER_RATE_PRESETS = list(_presets.NAMES)
+# (2026-12-14, 35Mill_: Guardian used to edit this file to add its profiles) mods that are on bring their own rate profiles
+# and can show settings the player launcher hides (their mod.json "presets" and "show_rates", launcher_mods.py). Read once,
+# when the launcher starts; a mod's profile never replaces one of ours, and only known settings are taken.
+try:
+    import launcher_mods as _mods
+    for _name, _rates in _mods.extra_presets(KIT_DIR).items():
+        if _name not in RATE_PRESETS:
+            RATE_PRESETS[_name] = {k: v for k, v in _rates.items() if k in RATE_DEFAULTS}
+            PLAYER_RATE_PRESETS.append(_name)
+    PLAYER_HIDDEN_RATES = PLAYER_HIDDEN_RATES - _mods.extra_shown_rates(KIT_DIR)
+except Exception as _problem:      # never let a mod stop the launcher
+    print("Mods' rate profiles not loaded:", _problem)
 
 
 def lock_player_rates(rates):

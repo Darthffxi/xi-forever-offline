@@ -29,10 +29,11 @@ CATEGORIES = [   # (key, name, a few words, the old page it comes from)
     ("dlss", "DLSS 5", "NVIDIA's DLSS anti-aliasing plus DLSS 5's AI relighting. Experimental, RTX cards only.", "DLSS 5"),
     ("addons", "Addons", "Lua addons loaded in the game, more to download, and the World monitor.", "Addons"),
     ("plugins", "Plugins", "Plugins loaded in the game, and more to download.", "Plugins"),
+    ("mods", "Mods", "Mods made by other players: on or off, their own tools, and reapplying after an update.", "Mods"),
     ("downloads", "Downloads", "Tools and extras made by other people, each from its author's own release page.", "Other"),
     ("theme", "Theme", "The launcher's look. It changes right away, no restart.", "Theme"),
 ]
-OPTION_PAGES = ("Graphics", "Shaders", "DLSS 5", "Controller", "Addons", "Plugins", "Other", "Theme")
+OPTION_PAGES = ("Graphics", "Shaders", "DLSS 5", "Controller", "Addons", "Plugins", "Mods", "Other", "Theme")
 CHECKS = (tk.Checkbutton, ttk.Checkbutton)
 RADIOS = (tk.Radiobutton, ttk.Radiobutton)
 BUTTONS = (tk.Button, ttk.Button)
@@ -437,6 +438,11 @@ class CrystalOptionsPage(cr.CrystalPage):
 
     def part_dlss(self, width):
         page = self.real_pages().get("DLSS 5")
+        self.real_widgets(page, width)
+
+    def part_mods(self, width):
+        """(2026-12-14) the MODS page (launcher_mods.py), its own widgets as they are"""
+        page = self.real_pages().get("Mods")
         self.real_widgets(page, width)
 
     def part_addons(self, width):
