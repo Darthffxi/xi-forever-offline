@@ -3387,16 +3387,29 @@ class UpdatesTab(tk.Frame):
         except Exception as e:
             behind = []
             self.write(f"Could not check your mods ({e}).")
+        set_aside = []
+        if behind:
+            try:                    # (2026-12-14) a mod whose repo already has a version for the new Forever: updated at PLAY
+                import launcher_thirdparty as tp_mods
+                ready = launcher_mods.check_updates(HERE, self.app.cfg.get("server_dir"), tp_mods._get, version=newest,
+                                                    log=lambda line: None)
+            except Exception:
+                ready = {}
+            behind = [(m, n) for m, n in behind if m not in ready]
+            if ready:
+                self.write("Mods updated for " + newest + " at your next PLAY: " + ", ".join(man.get("name", m) for m, (_r, man) in ready.items()))
         if behind:
             names = ", ".join(name for _, name in behind)
             if launcher_mods.hold_updates(HERE):
                 self.write(f"Update held: {names} doesn't support {newest} yet (Mods page: Hold updates until my mods support them).")
                 return
             if not messagebox.askyesno("Your mods", f"{names} doesn't list Forever {newest} yet.\n\nUpdate anyway? The mod is set "
-                                       "aside (switched off) until you install a version of it that supports the new one.\n\n"
+                                       "aside until a version of it supports the new one (a mod the launcher installed is "
+                                       "removed from your world first, and comes back then).\n\n"
                                        "No: wait, and update later.", parent=self):
                 self.write("Update postponed for your mods.")
                 return
+            set_aside = [m for m, _n in behind]
         self.busy = True
         for button in self.buttons:
             button.configure(state="disabled")
@@ -3414,6 +3427,9 @@ class UpdatesTab(tk.Frame):
                 import launcher_thirdparty as tp
                 import launcher_setup
                 log = lambda m: self.lines.put(("line", m))
+                if set_aside:                    # (2026-12-14) mods that don't support the new version: out of the world first
+                    import launcher_mods
+                    launcher_mods.set_aside(HERE, cfg, set_aside, log=log)
                 # (2026-11-30, Unleashable) the server part first, as before; but when it stops, the launcher itself
                 # is still updated: a fix for what stopped it (a damaged table, an expired download link) is usually
                 # in the new launcher, which the old one never got because it gave up at the server.
@@ -5496,10 +5512,16 @@ class App(tk.Tk):
             self.say(f"Could not write kit_paths.lua ({e}) - squad chat and Crystal Boy rewards use the default folders.")
         try:                                  # (2026-12-14) mods: reapplied after an update, their server modules, mods_state.lua
             import launcher_mods                # (hardcore.lua: a hardcore or Randomized character played with mods on loses its shield)
+            launcher_mods.adopt(HERE, cfg, log=self.say)          # mods already in this world (Guardian) shown as on
+            try:                                                  # a waiting mod gets its version for this Forever, if out
+                import launcher_thirdparty as tp_mods
+                launcher_mods.at_play_updates(HERE, cfg, tp_mods._get, log=self.say)
+            except Exception as e:
+                self.say(f"Could not check your mods for updates ({e}).")
             stale = launcher_mods.needs_reapply(HERE, cfg["server_dir"])
             if stale:
                 self.say("Reapplying mods for this version: " + ", ".join(i["manifest"].get("name", m) for m, i in stale))
-                failed = launcher_mods.reapply(HERE, cfg["server_dir"], stale, log=self.say)
+                failed = launcher_mods.reapply(HERE, cfg["server_dir"], stale, log=self.say, cfg=cfg)
                 if failed:
                     self.say("Could not reapply: " + ", ".join(failed) + " (Mods page: Reapply, or its own app).")
             launcher_mods.at_play(HERE, cfg["server_dir"], log=self.say)
