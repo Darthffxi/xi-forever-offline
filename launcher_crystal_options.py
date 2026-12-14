@@ -966,17 +966,35 @@ class CrystalOptionsPage(cr.CrystalPage):
             s.tag_bind(tag, "<Leave>", lambda e, m=mark: s.itemconfigure(m, state="hidden"))
             s.tag_bind(tag, "<Button-1>", lambda e, v=value: self.choose(pick, v))
         s.tag_raise("menu")
-        self.menu = {"opened": self.clock()}
+        # (2026-12-14, lilibun) a typing box (Screen resolution's two boxes under Window) is a real widget on the page,
+        # and Tk always draws those above the page's own drawings, so the open list showed behind the boxes. Boxes
+        # under the list are hidden while it is open and come back when it closes.
+        hidden = []
+        for item in s.find_overlapping(x, top, x + width, top + height):
+            if s.type(item) == "window" and s.itemcget(item, "state") != "hidden":
+                s.itemconfigure(item, state="hidden")
+                hidden.append(item)
+        self.menu = {"opened": self.clock(), "hidden": hidden}
+
+    def show_hidden(self, menu):
+        """Brings back the typing boxes an open list had hidden."""
+        for item in (menu or {}).get("hidden", ()):
+            try:
+                self.sheet.itemconfigure(item, state="normal")
+            except tk.TclError:
+                pass
 
     def choose(self, pick, value):
-        self.menu = None
+        menu, self.menu = self.menu, None
+        self.show_hidden(menu)
         self.sheet.delete("menu")
         self.act(lambda: pick(value))
 
     def close_menu(self, redraw=True):
         if self.menu is None:
             return
-        self.menu = None
+        menu, self.menu = self.menu, None
+        self.show_hidden(menu)
         try:
             self.sheet.delete("menu")
         except tk.TclError:
