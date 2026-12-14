@@ -432,6 +432,15 @@ class LinuxProton(unittest.TestCase):
                           fetch=lambda url, timeout=0: cab + b"!")
         self.assertEqual(open(os.path.join(self.sys, "d3dcompiler_47.dll"), "rb").read(), self.files["d3dcompiler_47.dll"])
 
+    def test_helper_window_parked(self):
+        boot = tempfile.mkdtemp(); cfg = os.path.join(boot, "dlss5-feed.cfg")
+        self.assertFalse(self.dl.park_window(boot))                                     # no file yet
+        open(cfg, "w", newline="").write("enabled=1\r\nhost_window=1\r\nhost_gpu_priority=0\r\n")
+        self.assertTrue(self.dl.park_window(boot))
+        self.assertEqual(open(cfg, newline="").read(), "enabled=1\r\nhost_window=0\r\nhost_gpu_priority=0\r\n")
+        self.assertFalse(self.dl.park_window(boot))
+        open(cfg, "w", newline="").write("host_window=2\r\n"); self.assertFalse(self.dl.park_window(boot))   # another choice stays
+
     def test_feeder(self):
         dl = self.dl
         data = {"dlss5-feed.addon32": b"addon with CPU sync", "dlss5-feed-host64.exe": b"host with CPU sync"}

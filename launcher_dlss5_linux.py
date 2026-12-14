@@ -689,12 +689,28 @@ def set_cpu_sync(bootloader):
     return True
 
 
+def park_window(bootloader):
+    """(2026-12-13, Zadagast: "why do we need to see it?") host_window=0 in dlss5-feed.cfg: the DLSS 5 Feed host window
+    stays behind the game and off the taskbar; Ctrl+F9 in game still shows its panel. Clarity installs it as 1 (its own
+    window beside the game). Done once, at Install: what the player sets later in the feeder's overlay stays."""
+    cfg = os.path.join(bootloader, "dlss5-feed.cfg")
+    if not os.path.isfile(cfg):
+        return False
+    text = read_text(cfg)
+    new = re.sub(r"(?m)^host_window=1(\r?)$", r"host_window=0\1", text)
+    if new == text:
+        return False
+    write_text(cfg, new)
+    return True
+
+
 def apply_feeder(bootloader, folder):
     """The Linux feeder over Clarity's two files, and CPU sync on. Clarity's Restore wants its own files back first:
     launcher_dlss5.repair_for_restore does that from the unpacked package."""
     for name, (where, _want) in FEEDER_FILES.items():
         shutil.copyfile(os.path.join(folder, name), os.path.join(bootloader, *where.split("/")))
     set_cpu_sync(bootloader)
+    park_window(bootloader)
 
 
 def prepare_proton(kit, proton, prefix, installed, log=print, fetch=None):
