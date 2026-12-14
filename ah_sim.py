@@ -40,6 +40,16 @@ TOAU_WEAPON_IDS = frozenset({
 # (2026-12-03, Hurami: automaton parts out of era, "can we remove them from the auction all together") attachments that
 # came after the era. While the launcher's "Out of era items" switch is off they are never stocked and are taken out of
 # the auction house menus; switching it on puts them back.
+# (2026-12-14, tealeah_: Ancient Torque on the auction house with "Out of era items" off) gear whose number sits inside
+# the era's id ranges but came later. Found from the server's own drop data: items that drop only in zones of Wings of
+# the Goddess or later (Everbloom Hollow, Ruhotz Silvermines, Ghoyu's Reverie) and have no era recipe. Off the auction
+# house unless "Out of era items" is on, like the later automaton attachments below. Add more here as they turn up.
+LATER_GEAR_IDS = frozenset({
+    11285, 11286, 11287, 11288,  # Morrigan's Cotehardie, Avalon Breastplate, Antares Harness, Zahak's Mail
+    16178, 16275, 16344,         # Avalon Shield, Ancient Torque, Oily Trousers
+    16767, 17751,                # Triple Dagger, Fragarach
+    19212, 19213,                # Black Tathlum, White Tathlum
+})
 LATER_AUTOMATON_IDS = frozenset({
     2413, 2414,  # Coiler, Steam Jacket (Ob, June 2008)
     2415, 2416,  # Turbo Charger II, Vivi-Valve II (2014)
@@ -319,7 +329,7 @@ def in_era(itemid, equipment, level, ilevel, su_level, era):
         return False
     if itemid in era["allow_ids"]:
         return True
-    if itemid in LATER_AUTOMATON_IDS and not era.get("stock_all_visible", True):
+    if (itemid in LATER_AUTOMATON_IDS or itemid in LATER_GEAR_IDS) and not era.get("stock_all_visible", True):
         return False
     if equipment:
         # Gear the era does not have (above the cap, item-level gear) is hidden from the menus as well, so it is
@@ -893,7 +903,7 @@ def items_to_hide(conn, settings):
     if not era.get("stock_all_visible", True):                                                   # later automaton attachments
         listed = {i for i, _ in out}
         out += [(int(i), int(ah)) for i, ah in query(conn, "SELECT itemid, aH FROM item_basic WHERE aH > 0")
-                if int(i) in LATER_AUTOMATON_IDS and int(i) not in listed]
+                if (int(i) in LATER_AUTOMATON_IDS or int(i) in LATER_GEAR_IDS) and int(i) not in listed]
     if era["deny_ids"]:                                                                          # items you named in era.deny_ids
         denied = set(int(i) for i in era["deny_ids"])
         listed = {i for i, _ in out}

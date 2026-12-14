@@ -24,7 +24,7 @@ FISH = 127
 
 # item_basic drops the apostrophes; these are the in-game names
 OWNERS = ("Fisherman", "Angler", "Chef", "Carpenter", "Blacksmith", "Goldsmith", "Weaver", "Tanner", "Boneworker",
-          "Alchemist", "Culinarian", "Smithy", "Smith", "Tailor", "Bonecrafter")
+          "Alchemist", "Culinarian", "Smithy", "Smith", "Tailor", "Bonecrafter", "Fisher", "Carver")
 
 
 # (2026-12-06) XI: Forever Offline's own items whose database name is not their in-game name
@@ -38,6 +38,12 @@ def pretty(name):
     if words and words[0].endswith("s") and words[0][:-1] in OWNERS:
         words[0] = words[0][:-1] + "'s"
     return " ".join(words)
+
+
+# (2026-12-14, Pochy: "Crafting Torques (neck) & Kupo Shield were released for all crafting skills") gear from after the
+# era that this world hands out anyway: the eight crafting torques (battlefield drops, custom/late/crafting_torques.lua),
+# the Fisher's Torque (level 75 here: house_rules.py) and the Kupo Shield (a Pankration prize). id -> level in this world.
+LATER_OK = {10925: 75, 10948: 70, 10949: 70, 10950: 70, 10951: 70, 10952: 70, 10953: 70, 10954: 70, 10955: 70, 26406: 1}
 
 
 def in_era(item, level, ilevel):
@@ -97,7 +103,9 @@ def build(server):
             if mod != FISH and mod not in CRAFT_MODS and mod not in RING_MODS:
                 continue
             e = equip.get(item)
-            if not e or not (item in custom or in_era(item, e["level"], e["ilevel"])) or item not in names:
+            if e and item in LATER_OK:
+                e = dict(e, level=LATER_OK[item])
+            if not e or not (item in custom or item in LATER_OK or in_era(item, e["level"], e["ilevel"])) or item not in names:
                 continue
             g = gear.setdefault(item, {"name": CUSTOM_NAMES.get(item) or pretty(names[item]), "slot": e["slot"], "level": e["level"], "jobs": e["jobs"],
                                        "fish": 0, "craft": [0] * 8, "ring": -1})
