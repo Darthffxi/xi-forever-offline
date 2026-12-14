@@ -148,9 +148,18 @@ def analyse(g, upstream):
     return {"base": base, "theirs": theirs, "ours": ours, "overlap": [f for f in ours if f in set(theirs)]}
 
 
+PHOENIX_BRANCH = "beta"     # the Phoenix branch our server follows (origin/HEAD points at it too)
+
+
 def upstream_ref(g):
+    """(our branch, the Phoenix branch to compare with). A branch of our own (xif-dev, 2026-12-13: \"There is no
+    origin/xif-dev on the remote\") has no namesake at Phoenix: then it is the Phoenix branch we follow, beta."""
     branch = g.out("rev-parse", "--abbrev-ref", "HEAD")
-    return branch, f"origin/{branch}"
+    same = f"origin/{branch}"
+    if g.run("rev-parse", "--verify", "--quiet", same)[0] == 0:
+        return branch, same
+    head = g.out("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+    return branch, head or f"origin/{PHOENIX_BRANCH}"
 
 
 # ---------- steps that talk to other programs (replaceable, so the logic can be tested) ----------
@@ -316,6 +325,9 @@ def check(cfg, fetch=True):
         if rc != 0:
             say("The check failed: no internet, or the remote can not be reached. " + err[:200])
             return None
+        branch, upstream = upstream_ref(g)
+    if upstream != f"origin/{branch}":
+        say(f"Your branch {branch} is our own; comparing with Phoenix's {upstream.split('/', 1)[1]}.")
     if g.run("rev-parse", "--verify", "--quiet", upstream)[0] != 0:
         say(f"There is no {upstream} on the remote.")
         return None
@@ -401,6 +413,7 @@ def update(cfg, hooks=None, force_running=False):
     if rc != 0:
         say("Could not reach the Phoenix repository: " + err[:200])
         return 1
+    branch, upstream = upstream_ref(g)
     behind = int(g.out("rev-list", "--count", f"HEAD..{upstream}") or 0)
     if behind == 0:
         say("You are up to date. Nothing to do.")
