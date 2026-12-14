@@ -285,7 +285,16 @@ class CrystalOptionsPage(cr.CrystalPage):
     def redraw_sheet(self, enter=False):
         self.drawn = set()
         self.close_menu(redraw=False)
+        try:                                           # (2026-12-13) a box being typed in keeps the keyboard through a redraw
+            typing = self.focus_get()
+        except (tk.TclError, KeyError):
+            typing = None
         super().redraw_sheet(enter)
+        if isinstance(typing, (tk.Entry, tk.Text)) and str(typing).startswith(str(self.sheet)):
+            try:
+                typing.focus_set()
+            except tk.TclError:
+                pass
         try:
             self.sig = self.signature(self.categories[self.cat][2][0])
         except Exception:
