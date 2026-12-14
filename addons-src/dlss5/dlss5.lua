@@ -27,7 +27,7 @@ the chat log what it did.
   /dlss5 on | off             AI relighting
   /dlss5 default | natural | cinematic
   /dlss5 defaults             back to Clarity's look (the window's Defaults button)
-  /dlss5 panel                Clarity's own panel (Ctrl+F9), for everything else
+  /dlss5 panel                Clarity's own panel (Ctrl+F9), for everything else (Windows; see open_panel)
 
 The launcher loads this add-on with the game while DLSS 5 is on (launcher_dlss5.sync_addon).
 ]]
@@ -298,7 +298,11 @@ local function defaults()
     set_relight(relight);               -- presses the style's own shortcut when it is on
 end
 
--- Clarity's own panel: the key it is set to (dlss5-feed.cfg cast_key / cast_mods; Ctrl+F9 as shipped).
+-- Clarity's own panel: the key it is set to (dlss5-feed.cfg cast_key / cast_mods; Ctrl+F9 as shipped). On Windows
+-- the panel shows the helper's window, and F6 in it opens OptiScaler's menu with every setting. Under Proton it only
+-- ever shows the feeder's start page: the menu does not open in it, by the button, by F6 or by a key posted to the
+-- helper (tried 2026-12-14). So the button is only there where the panel leads somewhere: S.panel_works, which is
+-- false where the launcher has set the feeder up for Linux (wine_cpu_sync=1 in dlss5-feed.cfg).
 local function open_panel()
     local cfg = read(cfg_path());
     local vk, mods = clamp(get(cfg, nil, 'cast_key'), 1, 255, 0x78), clamp(get(cfg, nil, 'cast_mods'), 0, 7, 2);
@@ -398,10 +402,12 @@ local function draw()
     if has('IsItemHovered') and imgui.IsItemHovered() and has('SetTooltip') then
         imgui.SetTooltip('Back to how DLSS 5 comes: relighting on, Cinematic, strength 1.30, sharpness 0.49.');
     end
-    imgui.SameLine();
-    if imgui.Button('More settings') then open_panel(); end
-    if has('IsItemHovered') and imgui.IsItemHovered() and has('SetTooltip') then
-        imgui.SetTooltip('Clarity\'s own panel. Press F6 in it for every setting; the same button closes it.');
+    if S.panel_works then
+        imgui.SameLine();
+        if imgui.Button('More settings') then open_panel(); end
+        if has('IsItemHovered') and imgui.IsItemHovered() and has('SetTooltip') then
+            imgui.SetTooltip('Clarity\'s own panel. Press F6 in it for every setting; the same button closes it.');
+        end
     end
     if S.note and os.clock() < S.note_until then
         imgui.SameLine();
@@ -414,6 +420,7 @@ end
 ashita.events.register('load', 'dlss5_load', function ()
     load_files(true);
     S.no_restart = not feeder_restarts();
+    S.panel_works = get(read(cfg_path()), nil, 'wine_cpu_sync') ~= '1';
     os.remove(restart_path());          -- one left over from a game that was closed meanwhile
 end);
 
@@ -456,9 +463,9 @@ ashita.events.register('command', 'dlss5_command', function (e)
         set_style(what == 'default' and 0 or what == 'natural' and 1 or 2);
     elseif what == 'defaults' then
         defaults();
-    elseif what == 'panel' then
+    elseif what == 'panel' and S.panel_works then
         open_panel();
     else
-        say('/dlss5 (the window)  |  /dlss5 on | off  |  /dlss5 default | natural | cinematic  |  /dlss5 defaults  |  /dlss5 panel');
+        say('/dlss5 (the window)  |  /dlss5 on | off  |  /dlss5 default | natural | cinematic  |  /dlss5 defaults' .. (S.panel_works and '  |  /dlss5 panel' or ''));
     end
 end);

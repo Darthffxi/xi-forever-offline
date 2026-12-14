@@ -1053,7 +1053,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-14, Zadagast) Remove is down here, away from the two switches; the keys are behind Details
     remove_btn = button(foot, "Remove", lambda: do_remove())
     keys = tk.Label(page, text="In game: Ctrl+Shift+F3 relighting off (anti-aliasing stays), Ctrl+Shift+F4 / F5 / F6 back on with the "
-                               "Default / Natural / Cinematic style, Ctrl+F9 shows the DLSS 5 settings panel. The switch above works in game too.",
+                               "Default / Natural / Cinematic style"
+                               # Clarity's own panel leads to its full menu on Windows only (addons-src/dlss5, open_panel)
+                               + (", Ctrl+F9 shows Clarity's own settings panel" if IS_WINDOWS else "")
+                               + ". /dlss5 is the window for all of it. The switch above works in game too.",
                     bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8))
     log = tk.Text(page, height=9, bg=PANEL, fg=DIM, relief="flat", font=(MONO, 9), state="disabled", bd=0, highlightthickness=0)
 
