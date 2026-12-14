@@ -95,15 +95,17 @@ S("event_egg_hunt", "world", "Seasonal events", SWITCH, "Egg Hunt")
 S("event_horro", "world", "Seasonal events", SWITCH, "Horro's Visit")
 S("event_doll", "world", "Seasonal events", SWITCH, "Doll Festival")
 
-# (2026-12-04, D10) settings the server does not use with Squad bags (squad.lua, squad_juice.lua). The Rules page greys
+# (2026-12-04, D10) settings the server does not use with Squad bags (squad.lua). The Rules page greys
 # their switches while Squad bags is on; their saved values stay and count again without it.
-LEVEL3_UNUSED = ("squad_keep_gear", "main.SQUAD_UNLIMITED_JUICE")
+LEVEL3_UNUSED = ("squad_keep_gear",)
 LEVEL3_UNUSED_NOTE = "Not used with Squad bags."
 
 # the switch beside a section's title turns the whole feature on or off
 MASTERS = {"Town crowds": "crowds", "Field parties": "crowds_field", "Bot players": "bots",
            "Auction house": "ah_sim", "Conquest": "conquest_sim"}
 SECTION_NOTES = {
+    "Squad perks": "What your squad mates get that other players don't. For squad mates that come as characters of their own "
+                   "(Squadmates New). All off = they play by the same rules as a bot player you invite.",
     "Town crowds": "Background adventurers resting, shopping and walking around in towns and outposts. Bot players "
                    "have their own section.",
     "Field parties": "Background parties camping and fighting out in the field, away from you. Separate from bot players.",
@@ -418,9 +420,6 @@ S("squad_keep_gear", "rules", "Squad", SWITCH, "Keep gear you give",
 S("main.SQUAD_MATES_RAISABLE", "rules", "Squad", FLAG, "Fallen mates can be Raised",
   tip="A squad mate that falls stays where it fell for 5 minutes; Raise, Raise II, Raise III or Arise brings it back. "
       "Off = it is sent home at once. On by default. (Meli)")
-S("main.SQUAD_UNLIMITED_JUICE", "rules", "Squad", FLAG, "Unlimited juice",
-  tip="A squad mate with none of the juices you gave it drinks one for its level, free, when its MP runs low. Off = "
-      "only the juices you trade to it. (Frost)")
 S("training_dummies", "rules", "Squad", SWITCH, "Training dummies",
   tip="For testing: !sandbox puts dummies of level 1 to 99 in Rolanberry Fields that never die and never attack. "
       "Off for a new install; on = the dummies are there.")
@@ -431,19 +430,38 @@ BUFF_RANGE_WARNING = ("Extended keeps the old party-wide reach: buffs land on ev
                       "work with Retail, and that is the reason to pick Extended. Retail is recommended.")
 BUFF_RANGE_NOTE = ("Retail: a buff lands only on mates standing inside the effect's radius, like real players, so positioning "
                    "matters. Extended: it lands on everyone in the party, wherever they stand, so placement has no effect.")
-S("squad_perks", "rules", "Squad", CHOICE, "Squadmate perks",
-  options=(("comforts", "Squadmate comforts"), ("normal", "Normal rules")),
-  tip="For squad mates that come as characters of their own (Squadmates New). Squadmate comforts: free supplies, "
-      "spells by level, skills at their maximum, no level lost when they fall, back when you call them, "
-      "no share of gil and drops, your limit breaks and weapon skills, job changes anywhere. Normal rules: none of these, "
-      "they play by the same rules as a bot player you invite. What they wear follows Squad gear above with both. For the whole world; from the next PLAY. A GM can set one "
-      "perk apart in game: !recruit perks.")
+# (2026-12-14, the owner; Discord tealeah) one switch per perk; it was one choice for all of them (Squadmate comforts / Normal
+# rules). launcher_core.SQUAD_PERK_KEYS
+SQUAD_PERKS_SECTION = "Squad perks"
+SQUAD_PERKS_ALL = "All of them at once"
+for _name, _label, _tip in (
+        ("supplies", "Free supplies", "Food, medicine, juices, ammunition, ninja tools and cards cost your squad mates nothing. Off = they "
+         "need their own. With Squad bags they always use what is in their bag."),
+        ("spells", "Share learned spells", "A spell your squad learned from a scroll is known by every squad mate whose job and level "
+         "can cast it, and a Blue Mage learns for the whole squad. Off = they know what a bot player of their jobs and levels knows."),
+        ("maxSkills", "Skills at maximum", "Combat and magic skills are always at the cap for their level. Off = they skill up as they fight."),
+        ("keepLevel", "Never lose a level", "When a squad mate falls it can lose experience, but never a level. Off = it can lose a level, "
+         "as you can."),
+        ("callBack", "Call back after a fall", "A squad mate that fell comes back when you call it. Off = a Raise brings it back, or it "
+         "returns to its Home Point and waits there, as bot players do."),
+        ("fastRest", "Fast resting", "They get HP and MP back faster while they rest. Off = they rest as slowly as a player."),
+        ("noShare", "No share of gil and drops", "They take no part of the gil or the treasure. Off = they keep their share of the gil, "
+         "and take drops they need if Bots pass all loot (World > Bot players) is off too. With Squad bags they never sell or throw "
+         "anything away: empty their bags yourself."),
+        ("ownerMerits", "Your merits replace theirs", "Squad mates fight with your merits while they are in your area. Their own are kept but do "
+         "not count. Off = each uses its own: set them with Recruits' merits on the Squad page."),
+        ("ownerProgress", "Share your progress", "Your limit breaks, your weapon skills from quests and the jobs you unlocked count for them too. "
+         "Off = they have only their own."),
+        ("jobAnywhere", "Change jobs anywhere", "They can change jobs wherever you are. Off = a change waits until they are in a town."),
+        ("levelLimit", "Never above your level", "A squad mate with a higher level plays at yours. Off = it plays at its own level."),
+        ("noAfflictor", "No Curse in Beadeaux", "The Afflictors in Beadeaux do not curse your squad mates. Off = they are cursed as you are.")):
+    S("squad_perk_" + _name, "rules", SQUAD_PERKS_SECTION, SWITCH, _label, tip=_tip + " From the next PLAY.")
 # (2026-12-11, Hurami: "aggro off by default and the slider will turn it on") SprinklesAK's perk "Monsters don't notice it"
 S("squad_aggro", "rules", "Squad", SWITCH, "Monsters notice squad mates",
   tip="For squad mates that come as characters of their own (Squadmates New). Off (the default) = monsters never start "
       "a fight with your squad mates on their own, as with the classic squad; once a fight is on they take part as "
       "always. On = monsters notice them by sight, sound and magic like any player, so a puller has to mind what it "
-      "walks past. With \"Normal rules\" above, monsters always notice them. For the whole world; from the next PLAY.")
+      "walks past. For the whole world; from the next PLAY.")
 S("buff_range", "rules", "Party buffs", CHOICE, "Buff range",
   options=(("retail", "Retail (recommended)"), ("extended", "Extended")),
   tip="Retail: trusts, squad mates and pets are covered by party buffs (Protectra, Curaga, songs, rolls, Warcry) only inside "
@@ -479,7 +497,7 @@ S("main.SPARKS_RATE", "era", "Out-of-era content", RATE, "RoE sparks", dev=True,
 # which sections sit in which column of a page, left to right
 LAYOUT = {
     "world": (("Town crowds", "Field parties"), ("Bot players", "Auction house", "Conquest"), ("AI chat", "Seasonal events")),
-    "rules": (("Experience and fame", "Notorious monsters", "Battle", "Damage"), ("Loot and gil", "Travel", "Squad", "Expansions"),
+    "rules": (("Experience and fame", "Notorious monsters", "Battle", "Damage"), ("Loot and gil", "Travel", "Squad", "Squad perks", "Expansions"),
               ("Skills and crafting", "Comforts", "Tetra Master", "Party buffs")),
     "squad": (("Squad rules",),),
     "era": (("Era",), ("Later expansions",), ("Out-of-era content",)),

@@ -1386,9 +1386,14 @@ class SquadTab(tk.Frame):
             return
         try:
             recmeritsgui.open_dialog(self, dict(BG=BG, PANEL=PANEL, PANEL2=PANEL2, FG=FG, DIM=DIM, GOLD=GOLD, ACCENT=ACCENT, UI_FONT=UI_FONT),
-                                     self.cfg.get("server_dir", ""), charid, self.char_var.get())
+                                     self.cfg.get("server_dir", ""), charid, self.char_var.get(), self.own_merits_used)
         except Exception as problem:
             self.say("The recruits' merits could not be opened: %s" % problem)
+
+    def own_merits_used(self):
+        """(2026-12-14) does a mate's own merit count? Not while yours replace them (Rules > Squad > Squad perks)."""
+        var = getattr(getattr(self.winfo_toplevel(), "rates_tab", None), "squad_perk_ownerMerits", None)
+        return var is None or not var.get()
 
     def backup_squad(self):
         charid = self.charid()
@@ -1856,8 +1861,9 @@ class RatesTab(tk.Frame):
         self.buff_range = tk.StringVar(value=rates.get("buff_range", "retail") if rates.get("buff_range") in core.BUFF_RANGES else "retail")
         ttk.Combobox(inner, values=list(core.BUFF_RANGES), state="readonly", textvariable=self.buff_range, width=8).grid(
             row=R[40], column=1, padx=6, pady=2)
-        # (2026-12-11, Squadmates V2 step 5) shown on the Rules page (launcher_settings.py squad_perks), kept here
-        self.squad_perks = tk.StringVar(value=rates.get("squad_perks") if rates.get("squad_perks") in core.SQUAD_PERKS else "comforts")
+        # (2026-12-14) the squad mates' perks, a switch each: shown on the Rules page (launcher_settings.py), kept here
+        for key in core.SQUAD_PERK_KEYS:
+            setattr(self, key, tk.BooleanVar(value=bool(rates.get(key, True))))
         self.squad_aggro = tk.BooleanVar(value=bool(rates.get("squad_aggro", False)))   # (2026-12-11) monsters notice squad mates
         # One time per server: once a PLAY has used it, the switch is gone for good
         self.head_start_done = bool(rates.get("bots_head_start_done", False))
@@ -2062,10 +2068,10 @@ class RatesTab(tk.Frame):
 
     BOOL_KEYS = ("all_crafts", "ah_sim", "era_exp", "conquest_sim", "crowds", "crowds_chat", "crowds_chat_ai", "crowds_field",
                  "bots", "squad_chat", "full_bags", "modern_stacks", "spell_scrolls", "squad_keep_gear", "training_dummies", "bots_pass_loot", "squad_all_gear", "short_quest_waits", "gear_scaling_sync", "dyna_currency_ah", "weddings",
-                 "event_harvest", "event_starlight", "event_egg_hunt", "event_horro", "event_doll") + tuple(core.EXTRAS_KEYS)
+                 "event_harvest", "event_starlight", "event_egg_hunt", "event_horro", "event_doll", "squad_aggro", "squad_chat_written") + tuple(core.EXTRAS_KEYS) + tuple(core.SQUAD_PERK_KEYS)
     TEXT_KEYS = (("crowds_per_zone", "crowds_size"), ("crowds_chat_amount", "crowds_chat_amount"),
                  ("crowds_field_parties", "crowds_field_parties"), ("bots_roster", "bots_roster"), ("bots_online", "bots_online"),
-                 ("bots_growth", "bots_growth"), ("buff_range", "buff_range"), ("squad_perks", "squad_perks"),
+                 ("bots_growth", "bots_growth"), ("buff_range", "buff_range"),
                  ("squad_call_cooldown", "squad_call_cooldown"))
 
     def apply_values(self, values):
@@ -2166,8 +2172,8 @@ class RatesTab(tk.Frame):
         rates["bots_growth"] = growth if growth in ("off", "realistic", "fast") else "realistic"
         buff = self.buff_range.get()
         rates["buff_range"] = buff if buff in core.BUFF_RANGES else "retail"
-        perks = self.squad_perks.get()
-        rates["squad_perks"] = perks if perks in core.SQUAD_PERKS else "comforts"
+        for key in core.SQUAD_PERK_KEYS:
+            rates[key] = bool(getattr(self, key).get())
         rates["squad_aggro"] = bool(self.squad_aggro.get())
         for key, var, lo, hi, default in (("bots_roster", self.bots_roster, 0, core.BOTS_ROSTER_MAX, 100),
                                           ("bots_online", self.bots_online, 0, core.BOTS_ONLINE_MAX, 50)):

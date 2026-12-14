@@ -144,6 +144,12 @@ def squad_gear_var(tab):
     return choice
 
 
+def set_squad_perks(tab, on):
+    """(2026-12-14) every squad perk on or off at once; each keeps its own switch."""
+    for key in core.SQUAD_PERK_KEYS:
+        getattr(tab, key).set(on)
+
+
 def variable_of(tab, entry):
     if entry["attr"] == "squad_gear":
         return squad_gear_var(tab)
@@ -444,6 +450,12 @@ class RulesPage(SettingsPage):
         self.profile.set(self.tab.profile.get())
 
     def extend_card(self, name, card):
+        if name == st.SQUAD_PERKS_SECTION:
+            line = tk.Frame(card.body, bg=PANEL)
+            line.pack(fill="x", pady=(4, 2))
+            tk.Label(line, text=st.SQUAD_PERKS_ALL, bg=PANEL, fg=FG, font=(UI_FONT, 10)).pack(side="left")
+            w.button(line, "All off", lambda: set_squad_perks(self.tab, False), small=True).pack(side="right")
+            w.button(line, "All on", lambda: set_squad_perks(self.tab, True), small=True).pack(side="right", padx=(0, 6))
         if name == "Party buffs":
             # shown only while Extended is picked (refresh() puts it in and takes it out)
             self.buff_warning = tk.Label(card.body, text=st.BUFF_RANGE_WARNING, bg=PANEL, fg=GOLD, font=(UI_FONT, 9),

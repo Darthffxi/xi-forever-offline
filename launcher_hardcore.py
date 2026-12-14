@@ -70,7 +70,11 @@ FIXED = {2: {"main.HOMEPOINT_TELEPORT": 0, "main.ENABLE_SURVIVAL_GUIDE": 0},
 # currency on the auction house). "perma" = a Randomized character with permadeath.
 SESSION_EXTRAS = {
     "all": {"map.CRYSTAL_DROP_RATE": 1.0, "main.MOB_RESPAWN_RATE": 1.0, "main.FOV_RETAIL_EXP": 0, "map.MERIT_CAPS_EXPANDED": 0,
-            "gear_scaling_sync": False, "main.JEUNO_OP_WARP": 1, "squad_perks": "comforts"},
+            "gear_scaling_sync": False, "main.JEUNO_OP_WARP": 1,
+            # (2026-12-14) the squad's perks, one switch each now: all on in every mode, as before ("comforts")
+            **{"squad_perk_" + name: True for name in (
+                "supplies", "spells", "maxSkills", "keepLevel", "callBack", "fastRest", "noShare", "ownerMerits",
+                "ownerProgress", "jobAnywhere", "levelLimit", "noAfflictor")}},
     1: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 0, "dyna_currency_ah": False},
     2: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1, "dyna_currency_ah": False},
     3: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1, "dyna_currency_ah": False},
