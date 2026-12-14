@@ -271,6 +271,39 @@ def fake_cab(files):
     return head + struct.pack("<IHH", files_at + len(entries), len(blocks), 1) + entries + body
 
 
+class FewerFiles(unittest.TestCase):
+    """(2026-12-13) One file from the player, not two: nvngx_dlss.dll comes from NVIDIA's own repository when none is
+    picked, and a fitting nvngx_dlssnr.dll in the Downloads folder is found."""
+    def test_dlss_is_optional(self):
+        t = tempfile.mkdtemp(); nr = os.path.join(t, "nvngx_dlssnr.dll"); fake_dll(nr)
+        p, n = d.check_dlls("rtx50", "", nr); self.assertFalse(p)
+        p, n = d.check_dlls("rtx50", "", ""); self.assertEqual(p, ["Pick your nvngx_dlssnr.dll."])
+        p, n = d.check_dlls("rtx50", os.path.join(t, "missing", "nvngx_dlss.dll"), nr); self.assertTrue(p)     # a picked one is still checked
+
+    def test_fetch_dlss(self):
+        import hashlib
+        kit = tempfile.mkdtemp(); data = b"MZ NVIDIA's DLSS"; asked = []
+        saved, d.DLSS_SHA256 = d.DLSS_SHA256, hashlib.sha256(data).hexdigest().upper()
+        self.addCleanup(setattr, d, "DLSS_SHA256", saved)
+        fetch = lambda url, timeout=0: asked.append(url) or data
+        path = d.fetch_dlss(kit, log=lambda m: None, fetch=fetch)
+        self.assertEqual(open(path, "rb").read(), data); self.assertEqual(os.path.basename(path), "nvngx_dlss.dll")
+        self.assertTrue(asked[0].startswith("https://github.com/NVIDIA/DLSS/")); self.assertIn(d.DLSS_VERSION, asked[0])
+        d.fetch_dlss(kit, log=lambda m: None, fetch=fetch); self.assertEqual(len(asked), 1)                 # kept
+        self.assertRaises(RuntimeError, d.fetch_dlss, tempfile.mkdtemp(), log=lambda m: None, fetch=lambda url, timeout=0: b"other")
+
+    def test_find_in_downloads(self):
+        t = tempfile.mkdtemp()
+        self.assertEqual(d.find_dlssnr("rtx50", t), ""); self.assertEqual(d.find_dlssnr("rtx50", os.path.join(t, "none")), "")
+        open(os.path.join(t, "nvngx_dlssnr.dll"), "wb").write(b"not a dll")                       # refused by the check
+        self.assertEqual(d.find_dlssnr("rtx50", t), "")
+        good = os.path.join(t, "unpacked zip", "nvngx_dlssnr.dll"); os.makedirs(os.path.dirname(good)); fake_dll(good)
+        self.assertEqual(d.find_dlssnr("rtx50", t), good)
+        deep = os.path.join(t, "a", "b", "nvngx_dlssnr.dll"); os.makedirs(os.path.dirname(deep)); fake_dll(deep)
+        self.assertEqual(d.find_dlssnr("rtx50", t), good)                                           # one folder down, no further
+        self.assertEqual(d.downloads_folder({"HOME": "/home/x"}), os.path.join("/home/x", "Downloads"))
+
+
 class LinuxDriver(unittest.TestCase):
     """(2026-12-13) DLSS 5's relighting needs NVIDIA's 615 driver or newer on Linux; an older one is said, not refused."""
     def test_version(self):
