@@ -10,9 +10,13 @@ and six Ctrl+Shift shortcuts that say nothing when pressed. This add-on is the f
   Style           Default / Natural / Cinematic     at once   (Ctrl+Shift+F4 / F5 / F6)
   Sharpness       0 - 1           at once   (work_sharpness in bootloader\dlss5-feed.cfg; the feeder reads it again
                                              every 60 frames)
-  Strength        0 - 2           from the next PLAY   (Intensity in bootloader\host64\OptiScaler.ini [DlssNr]: that
-                                             file is read once, when the game starts, and nothing but Clarity's own
-                                             menu changes the value while it runs)
+  Strength        0 - 2           with "Apply now", or from the next PLAY   (Intensity in bootloader\host64\
+                                             OptiScaler.ini [DlssNr]. DLSS 5's helper reads that file once, when it
+                                             starts. "Apply now" asks the feeder to start its helper again: an empty
+                                             bootloader\dlss5-feed.restart, which XI: Forever Offline's feeder build
+                                             takes within a second (xifo-1.17.0-wine2 on). Whether the feeder knows
+                                             the file is read from the feeder itself: its file has that name in it.
+                                             One that does not gets no button, only "at the next PLAY")
 
 "At once" is done the only way Clarity offers from outside: by pressing its shortcuts for the player (keybd_event; its
 helper reads them with GetAsyncKeyState). What is set in the window is also written to the two files, so the next PLAY
@@ -45,6 +49,7 @@ local HOLD = 0.20;          -- seconds a pressed shortcut is held: the helper lo
 local S = {
     shown = { false }, found = false, at_start = nil,
     relight = { true }, style = 0, strength = { 1.0 }, sharpness = { 0.3 },
+    applying = nil, no_restart = true, busy_until = 0,
     was = {}, queue = {}, down = nil, release_at = 0, note = nil, note_until = 0, read_at = 0,
 };
 
@@ -139,6 +144,44 @@ local function load_files(first)
     end
 end
 
+-- ------------------------------------------------------------------------------------------------ apply now
+local function restart_path() return boot() .. '\\dlss5-feed.restart'; end
+local say;
+
+local WAIT, STARTING = 30, 12;     -- seconds: for the feeder to take the file (it waits while a helper is starting);
+                                   -- and how long a helper takes to be back, during which nothing more is asked
+
+-- Does this feeder know dlss5-feed.restart? Its own file says (read once, when the add-on loads).
+local function feeder_restarts()
+    local bytes = read(boot() .. '\\dlss5-feed.addon32');
+    return bytes ~= nil and bytes:find('dlss5-feed.restart', 1, true) ~= nil;
+end
+
+local function apply_now()
+    local f = io.open(restart_path(), 'wb');
+    if not f then say('The bootloader folder cannot be written to. Strength applies at the next PLAY.'); return; end
+    f:close();
+    S.applying = os.clock();
+end
+
+-- Every frame while a restart is asked for: the file gone means the feeder took it.
+local function applying()
+    if not S.applying then return; end
+    local f = io.open(restart_path(), 'rb');
+    if not f then
+        S.applying, S.busy_until = nil, os.clock() + STARTING;
+        load_files(true);               -- the helper starts with what the files say: that is what is on now
+        say(('Starting again with strength %.2f. The picture is plain for a few seconds.'):format(S.strength[1]));
+    else
+        f:close();
+        if os.clock() - S.applying > WAIT then
+            os.remove(restart_path());
+            S.applying = nil;
+            say('DLSS 5 did not start again. Strength applies at the next PLAY.');
+        end
+    end
+end
+
 -- ------------------------------------------------------------------------------------------------ the shortcuts
 local user32;
 do
@@ -183,10 +226,10 @@ local function pump(now)
     S.release_at = now + HOLD;
 end
 
-local function say(text)
+say = function (text)
     print(chat.header('DLSS 5'):append(chat.message(text)));
     S.note, S.note_until = text, os.clock() + 4;
-end
+end;
 
 -- Clarity's Ctrl+Shift+F3..F6, whoever pressed them (the player or this window): this is where the window learns
 -- what is on, and where the player is told.
@@ -299,10 +342,18 @@ local function draw()
         save(ini_path(), 'DlssNr', 'Intensity', ('%.6f'):format(S.strength[1]));
     end
     imgui.PopItemWidth();
-    if S.at_start and math.abs(S.strength[1] - S.at_start) > 0.004 then
-        dim(('Strength is %.2f until the next PLAY.'):format(S.at_start));
-    else
-        dim('Strength changes apply at the next PLAY.');
+    if S.applying then
+        dim('Applying...');
+    elseif os.clock() < S.busy_until then
+        dim('DLSS 5 is starting again...');
+    elseif S.at_start and math.abs(S.strength[1] - S.at_start) > 0.004 then
+        if S.no_restart then
+            dim(('Strength is %.2f until the next PLAY.'):format(S.at_start));
+        else
+            if imgui.Button('Apply now') then apply_now(); end
+            imgui.SameLine();
+            dim(('Strength is still %.2f. Applying takes a few seconds.'):format(S.at_start));
+        end
     end
     imgui.Spacing();
 
@@ -320,6 +371,8 @@ end
 -- ------------------------------------------------------------------------------------------------ events
 ashita.events.register('load', 'dlss5_load', function ()
     load_files(true);
+    S.no_restart = not feeder_restarts();
+    os.remove(restart_path());          -- one left over from a game that was closed meanwhile
 end);
 
 ashita.events.register('unload', 'dlss5_unload', function ()
@@ -331,6 +384,7 @@ ashita.events.register('d3d_present', 'dlss5_present', function ()
     local now = os.clock();
     pump(now);
     watch();
+    applying();
     if not S.shown[1] then pointer(false); return; end
     if now - S.read_at > 2 and not (has('IsAnyItemActive') and imgui.IsAnyItemActive()) then
         S.read_at = now;                -- the launcher's page or Clarity's own menu may have written the files

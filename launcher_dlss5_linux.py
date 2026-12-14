@@ -668,10 +668,11 @@ def restore_compiler(prefix, proton):
 
 # DLSS5-Feeder 1.17.0 + pull request 162, built by the fork's GitHub workflow from tag FEEDER_TAG (its release).
 FEEDER_REPO = "Zadagast/DLSS5-Feeder"
-FEEDER_TAG = "xifo-1.17.0-wine1"
+FEEDER_TAG = "xifo-1.17.0-wine3"       # wine2: + a host restart from outside (dlss5-feed.restart; the /dlss5 window's "Apply now");
+                                        # wine3: the CPU sync survives that restart (the old host's done block was kept)
 FEEDER_FILES = {      # release file: (where it goes in the bootloader folder, SHA-256)
-    "dlss5-feed.addon32": ("dlss5-feed.addon32", "184B3BEC738ED1692CA23CFC8EFEEF8F177CED242A68B17275ED098167C8D469"),
-    "dlss5-feed-host64.exe": ("host64/dlss5-feed-host64.exe", "AF7C1D2BE0D883DAB04CF07433633AF3284A3F535BE31C31CA2A809ECCE1AFA6"),
+    "dlss5-feed.addon32": ("dlss5-feed.addon32", "9152112E1765D913BB3B4CBAE1A1EE7E8C6AFDCE04AE4B674CD7CE6E561CC475"),
+    "dlss5-feed-host64.exe": ("host64/dlss5-feed-host64.exe", "6A95356B70B464F35572BA6BC7205344575A3B3B0EE57D26F0D25EBDC8A630D2"),
 }
 CPU_SYNC = "wine_cpu_sync=1"       # the feeder finds Wine by wine_get_version, which hide_wine_names hides: say it outright
 
@@ -728,6 +729,21 @@ def apply_feeder(bootloader, folder):
         shutil.copyfile(os.path.join(folder, name), os.path.join(bootloader, *where.split("/")))
     set_cpu_sync(bootloader)
     park_window(bootloader)
+
+
+def update_feeder(kit, bootloader, log=print, fetch=None):
+    """Every PLAY while DLSS 5 is installed: a launcher update that pins a newer feeder build brings it to an install
+    made with the older one. Nothing is asked for when the two files are the pinned ones. A failed download leaves
+    the feeder that is there (it works; only what the newer build adds is missing). Returns True when it replaced it."""
+    try:
+        if all(sha256(os.path.join(bootloader, *where.split("/"))) == want for where, want in FEEDER_FILES.values()):
+            return False
+        apply_feeder(bootloader, fetch_feeder(kit, log=log, fetch=fetch))
+        log("DLSS 5: the feeder is now %s." % FEEDER_TAG)
+        return True
+    except Exception as problem:
+        log("DLSS 5: the newer feeder could not be fetched (%s); the one that is there stays." % problem)
+        return False
 
 
 def prepare_proton(kit, proton, prefix, installed, log=print, fetch=None):

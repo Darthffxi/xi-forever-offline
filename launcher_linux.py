@@ -520,6 +520,14 @@ def prepare_dlss5(kit, cfg, log=print, fetch=None):
             return                      # DLSS 5 was never installed here: nothing to put back
     import launcher_dlss5_linux
     launcher_dlss5_linux.prepare_proton(kit, proton, prefix_path(kit), installed, log=log, fetch=fetch)
+    if installed:                       # (2026-12-14) a newer pinned feeder build reaches an existing install
+        try:
+            with open(os.path.join(kit, DLSS5_STATE), encoding="utf-8") as handle:
+                bootloader = json.load(handle).get("bootloader", "")
+        except (OSError, ValueError):
+            bootloader = ""
+        if os.path.isfile(os.path.join(bootloader, "dlss5-feed.addon32")):
+            launcher_dlss5_linux.update_feeder(kit, bootloader, log=log, fetch=fetch)
 
 
 def prefix_state(kit):

@@ -699,5 +699,39 @@ class Addon(unittest.TestCase):
         self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
 
 
+@unittest.skipIf(d.IS_WINDOWS, "the Linux feeder")
+class FeederUpdate(unittest.TestCase):
+    def setUp(self):
+        import hashlib, launcher_dlss5_linux as dl
+        self.dl, self.kit, self.boot = dl, tempfile.mkdtemp(), tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.boot, "host64"))
+        self.new = {"dlss5-feed.addon32": b"new add-on", "dlss5-feed-host64.exe": b"new host"}
+        saved = dl.FEEDER_FILES; self.addCleanup(lambda: setattr(dl, "FEEDER_FILES", saved))
+        dl.FEEDER_FILES = {n: (saved[n][0], hashlib.sha256(b).hexdigest().upper()) for n, b in self.new.items()}
+        for n in self.new: open(os.path.join(self.boot, *saved[n][0].split("/")), "wb").write(b"old")
+        open(os.path.join(self.boot, "dlss5-feed.cfg"), "w", newline="").write("enabled=1\r\nhost_window=1\r\n")
+        self.asked = []
+
+    def fetch(self, url, *a, **k):
+        self.asked.append(url)
+        return self.new[url.rsplit("/", 1)[1]]
+
+    def test_old_install_gets_the_pinned_build_once(self):
+        folder = os.path.join(self.kit, "downloads", "dlss5", self.dl.FEEDER_TAG); os.makedirs(folder)
+        for n, b in self.new.items(): open(os.path.join(folder, n), "wb").write(b)       # as fetch_feeder leaves them
+        said = []
+        self.assertTrue(self.dl.update_feeder(self.kit, self.boot, log=said.append))
+        self.assertEqual(open(os.path.join(self.boot, "host64", "dlss5-feed-host64.exe"), "rb").read(), b"new host")
+        self.assertFalse(self.dl.update_feeder(self.kit, self.boot, log=said.append))      # nothing to do the second time
+        self.assertEqual(sum("is now" in line for line in said), 1)
+
+    def test_offline_keeps_the_old_one(self):
+        def fetch(*a, **k): raise OSError("no network")
+        said = []
+        self.assertFalse(self.dl.update_feeder(self.kit, self.boot, log=said.append, fetch=fetch))
+        self.assertEqual(open(os.path.join(self.boot, "dlss5-feed.addon32"), "rb").read(), b"old")
+        self.assertTrue(any("stays" in line for line in said))
+
+
 
 unittest.main()
