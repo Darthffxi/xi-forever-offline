@@ -394,10 +394,10 @@ def check_dlls(card, dlss_path, dlssnr_path):
     if needs_modified(card):
         if build == "original":
             problems.append("This nvngx_dlssnr.dll is NVIDIA's original. On RTX 20/30/40 cards it does nothing "
-                            "(you'd only get anti-aliasing). Get the modified build from the RenoDX Discord.")
+                            "(you'd only get anti-aliasing). Press \"Let the launcher get it\" for the right one.")
         elif build == "unknown":
-            notes.append("Couldn't tell which nvngx_dlssnr.dll build this is. If the picture doesn't change "
-                         "in game, it's NVIDIA's original: get the modified one from the RenoDX Discord.")
+            notes.append("Couldn't tell which nvngx_dlssnr.dll build this is. If the picture doesn't change in game, "
+                         "it was NVIDIA's original: use \"Let the launcher get it\" instead.")
         else:
             notes.append("Modified nvngx_dlssnr.dll: right for your card.")
     else:
@@ -785,7 +785,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
-    tk.Label(page, text="Through FFXI-DLSS5-Clarity. It is heavy: an RTX 30 or newer is best. With TrueFPS, cap it at 30 fps." +
+    tk.Label(page, text="Through FFXI-DLSS5-Clarity. It is heavy: an RTX 30 or newer is best. If you use the TrueFPS plugin, cap it at "
+                        "30 fps on a weaker card." +
                         (" A \"DLSS 5 Feed host\" window opens beside the game, and while it is installed the Shaders page "
                          "stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
@@ -801,7 +802,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     setup = tk.Frame(page, bg=BG)           # shown while DLSS 5 is not installed
     grid = tk.Frame(setup, bg=BG)
     grid.pack(fill="x", pady=4)
-    tk.Label(grid, text="1. Your graphics card", bg=BG, fg=FG, anchor="w", width=24).grid(row=0, column=0, sticky="w")
+    tk.Label(grid, text="Your graphics card", bg=BG, fg=FG, anchor="w", width=24).grid(row=0, column=0, sticky="w")
     box = ttk.Combobox(grid, values=labels, textvariable=card, state="readonly", width=48)
     box.grid(row=0, column=1, sticky="w", padx=6)
     tk.Label(grid, textvariable=seen, bg=BG, fg=DIM, font=(UI, 8)).grid(row=1, column=1, sticky="w", padx=6)
@@ -847,7 +848,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     keep_btn = tk.Checkbutton(there, text="Chat AI with DLSS 5", variable=keep_ai, command=lambda: set_keep_ai(kit, keep_ai.get()),
                               bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)
     keep_btn.pack(anchor="w")
-    tk.Label(there, text="Off: squad and crowd chat use written lines. On only for cards with 20 GB or more (very slow otherwise).",
+    tk.Label(there, text="Off: squad and crowd chat use written lines instead of the AI. Switch it on only if your card has 20 GB of "
+                         "memory or more; on a smaller card the game gets very slow.",
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
     memory = []             # the card's memory, asked once on a thread that only stores its answer (see detect below)
     threading.Thread(target=lambda: memory.append(card_memory_mb()), daemon=True).start()
@@ -858,7 +860,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-14, Zadagast) Remove is down here, away from the two switches; the keys are behind Details
     remove_btn = button(foot, "Remove", lambda: do_remove())
     keys = tk.Label(page, text="In game: Ctrl+Shift+F3 relighting off (anti-aliasing stays), Ctrl+Shift+F4 / F5 / F6 back on with the "
-                               "Default / Natural / Cinematic style, Ctrl+F9 the DLSS 5 window. The switch above works in game too.",
+                               "Default / Natural / Cinematic style, Ctrl+F9 shows the DLSS 5 settings panel. The switch above works in game too.",
                     bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8))
     log = tk.Text(page, height=9, bg=PANEL, fg=DIM, relief="flat", font=(MONO, 9), state="disabled", bd=0, highlightthickness=0)
 
@@ -905,9 +907,9 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         state = load_state(kit)
         k = key()
         if k == "rtx50":
-            hint.set("RTX 50: NVIDIA's own file (from a DLSS 5 game, or DLSS Swapper).")
+            hint.set("RTX 50 cards use NVIDIA's own file (from a DLSS 5 game, or DLSS Swapper).")
         elif k in ("rtx2040", "other_rtx"):
-            hint.set("RTX 20/30/40: a MODIFIED file (the RenoDX Discord has one). NVIDIA's own does nothing on these cards.")
+            hint.set("RTX 20/30/40 cards need a MODIFIED file; NVIDIA's own does nothing on them.")
         else:
             hint.set("DLSS only runs on NVIDIA RTX cards.")
         show_part(bool(state))
@@ -990,7 +992,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         except OSError as e:
             messagebox.showerror("DLSS 5", str(e))
         write("DLSS 5 %s." % ("on" if on.get() else "off"))
-        result.set("DLSS 5 is on." if on.get() else "DLSS 5 is off (dgVoodoo and ReShade stay; the DLSS 5 feed stops).")
+        result.set("DLSS 5 is on." if on.get() else "DLSS 5 is off. Switch it back on any time, even in game.")
         refresh()
 
     def do_remove():
