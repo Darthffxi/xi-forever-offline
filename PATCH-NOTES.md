@@ -2,6 +2,32 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.26 · 14 December 2026
+
+### New
+• Gambits 0.4.40 by wildcabbagepatch: the Gambits window shows what each rule did last, and new conditions: the mate's own hate in percent, the enemy's name and the enemy's move. "Its enemy is casting or readying" works on any target, and rules about a mate's own pet or the Healer role can be shared.
+• Squads menu 1.79 by wildcabbagepatch: the Puller and Profile lists follow your call order, Merits and Release only show where they are of use, and the launcher has one Squad gear choice (All gear, Gear you give, Squad bags).
+• The launcher's crystal pages scroll by touch, keys and scroll bars, for Steam Deck and TV (Meli), and the add-on search works again.
+
+### Fixes
+• Squadmates V2 by wildcabbagepatch, from your reports: a mate that stays back at a camp uses its Range and Position, the exp chain goes past 1, pullers no longer stall or pull what they can't see, locked stat ammunition is respected, weapon skills come back after a skill raise, what a mate steals goes to you, Auto-equip no longer puts a hat over a cloak, the exp ring stops at what is left, the squad's gear works with Normal rules too, and the tutorial counts a New mate. Thanks tealeah_, blitz, Jaymz, Altair, Leith Valkyrian, Yenkei and Ryusajin.
+• Land kings: with "Timed NM wait" the saved pop date is now the shortened one, so a server start no longer makes you wait again. A king that came due while you were away is up when you log in. Thanks Torvo.
+• Wadi Leeches in Dangruf Wadi count for the Grounds of Valor page again. Thanks Nyssara Veylith.
+• Guild point daily caps that an old import bug had shrunk to a few points are put back at PLAY. Thanks shandi235 and Kluze.
+• Leaving BCNM 40 as a Beastmaster with Beastmaster squad mates no longer crashes the server. Thanks Rysan.
+• Pankration: after a match you stand by your own cage's registrar, not Annihilation's exit. Thanks Pochy.
+• Ciphers: a quest or mission Cipher comes once, one you throw away stays gone, and !squad give finds a Cipher by its name. Thanks tealeah_ and krazy.
+• Hardcore and Randomized: a mode's crystal drop rate follows its item drop rate. Thanks Mike.
+• Golden caskets never give a costume piece you already own. Thanks Jaymz.
+• ToAU 35: the Rock Slab in Talacca Cove opens again. Thanks kentutan85.
+• Auction house: an HQ with its own name is never cheaper than its NQ. Thanks Torvo.
+• "Monster item drops": a "nothing" share in a drop group keeps its weight (SprinklesAK).
+• "No squad or bot chatter": bots still answer what you ask or order them (SprinklesAK).
+• App catches no longer go into a Mog Locker whose rent has run out. Thanks Miraglyth.
+• The second window only offers characters of the session's own mode (hardcore and Randomized play in their own sessions). Thanks Reika.
+• Launcher: an open dropdown list is no longer hidden behind the resolution boxes (thanks lilibun), PLAY no longer stops when game-switch.json is busy for a moment (Meli), and Check for updates on the Phoenix page works on our own server branch.
+• Wardrobe 8 takes the stables collars (Phoenix).
+
 ## v0.4.25 · 13 December 2026
 
 ### New
