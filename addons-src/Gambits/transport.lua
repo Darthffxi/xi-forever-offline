@@ -147,6 +147,22 @@ function T.busy()
     return S.current ~= nil or #S.queue > 0
 end
 
+-- (0.4.40) the same without the jobs marked quiet: a question the editor asks by itself every few seconds never greys out a
+-- button or turns a click away (what the player asks for is sent right after it)
+function T.working()
+    if S.current ~= nil and not S.current.quiet then
+        return true
+    end
+
+    for _, job in ipairs(S.queue) do
+        if not job.quiet then
+            return true
+        end
+    end
+
+    return false
+end
+
 function T.owns(line)
     local at = S.owned[T.plain(line)]
     return at ~= nil and now() - at < 10

@@ -95,11 +95,10 @@ S("event_egg_hunt", "world", "Seasonal events", SWITCH, "Egg Hunt")
 S("event_horro", "world", "Seasonal events", SWITCH, "Horro's Visit")
 S("event_doll", "world", "Seasonal events", SWITCH, "Doll Festival")
 
-# (2026-12-04, D10) settings that would make items free: not used at squad bags level 3 (the server ignores them there,
-# squad.lua squadAllGear / squad_juice.lua). The Rules page greys their switches while level 3 is on; their saved values
-# stay and count again at levels 1-2.
-LEVEL3_UNUSED = ("squad_all_gear", "main.SQUAD_UNLIMITED_JUICE")
-LEVEL3_UNUSED_NOTE = "Not used at squad bags level 3 (nothing is free there); counts again at levels 1-2."
+# (2026-12-04, D10) settings the server does not use with Squad bags (squad.lua, squad_juice.lua). The Rules page greys
+# their switches while Squad bags is on; their saved values stay and count again without it.
+LEVEL3_UNUSED = ("squad_keep_gear", "main.SQUAD_UNLIMITED_JUICE")
+LEVEL3_UNUSED_NOTE = "Not used with Squad bags."
 
 # the switch beside a section's title turns the whole feature on or off
 MASTERS = {"Town crowds": "crowds", "Field parties": "crowds_field", "Bot players": "bots",
@@ -298,24 +297,11 @@ S("modern_stacks", "rules", "Comforts", SWITCH, "Modern item stacks",
   note="Before switching this off, empty or split your stacks of those items.")
 # (XITrove M3) off by default. The switch is a wish: main.XITROVE_ENABLED is written true only when the safety check of
 # that PLAY passes (launcher_trove.start_gate); it is not part of rate profiles or presets.
-S("xitrove", "rules", "Comforts", SWITCH, "XITrove account storage (level 2, test)",
+S("xitrove", "rules", "Comforts", SWITCH, "XITrove account storage (test)",
   tip="Storage for 1,000 item stacks, shared by the characters of your account (XITrove add-on, /trove). Checked at "
       "every PLAY; when a check fails it stays off for that session and the log says why. Off = nothing is deleted: "
       "stored items wait until it is on again.",
   note="Use it on ONE PC per character. With \"play on another PC\", switch it on only on the PC that keeps the items.")
-# (2026-12-03 evening, squad-bags-levels-plan-2026-12-03.md) Level 3: squad bags for the whole world. Counts only together
-# with XITrove (main.XITROVE_SQUAD_BAGS is written true only when XITROVE_ENABLED is).
-# (2026-12-04, step 7, the owner) shown to EVERY install, marked as a preview that is not finished (this replaces D3's
-# "hidden until finished"; config.json "preview" is no longer needed for it). The texts are D5, D5b and D6.
-S("xitrove_squad_bags", "rules", "Comforts", SWITCH, "Squad bags, level 3 (Preview - not finished)",
-  tip="Three levels for the whole world: 1 = classic (XITrove off), 2 = XITrove account storage, 3 = XITrove plus a bag "
-      "for every squad mate. Level 3 needs XITrove on. At level 3 NOTHING is free: a mate eats, drinks, takes medicine, "
-      "shoots, uses tools and cards and wears gear ONLY out of its own bag (put things in by trading them to the mate, "
-      "or with its Bag button in the Squads menu). Gear that is not in its bag comes off. A one-time quest reward (AF and "
-      "the like) can be bought into a bag once you have done the quest. Back to level 2: the bags and what is in them are "
-      "kept untouched, and the free food and the gear your mates wore before come back as they were.",
-  note="Preview - not finished: try it on a world you don't mind. Gear that is not in a mate's bag comes off at level 3; "
-       "the old outfits are kept for levels 1-2.")
 S("short_quest_waits", "rules", "Comforts", SWITCH, "Short quest waits",
   tip="Chocobo's Wounds 1 minute between feedings (era: a game day each), Forge Your Destiny 1 hour at the forge "
       "(era: three game days), Aht Urhgan missions about 1 minute between missions (era: a game day or Japanese "
@@ -412,23 +398,29 @@ S("spell_scrolls", "rules", "Squad", SWITCH, "Spells from scrolls",
   tip="Spells of level 18 and up must be bought and given to your squad once (trade the scroll to a mate, or "
       "!squad give). Blue magic from 18 is learned from monsters you defeat with a squad Blue Mage out. "
       "Below 18 everything stays automatic. Always on for Randomized characters.")
+# (2026-12-13, the owner) what the squad may wear is ONE choice of three: it was two switches on two pages (Squad gets all
+# gear; Squad bags, level 3) and nothing named the state with both off. The tab's squad_gear shows and sets their two values
+# (launcher_pages.squad_gear_var), so rates.json and the server read the same keys as before. Squad bags
+# (squad-bags-levels-plan-2026-12-03.md) is for the whole world and counts only together with XITrove.
+S("squad_gear", "rules", "Squad", CHOICE, "Squad gear", keys=("squad_all_gear", "xitrove_squad_bags"),
+  options=(("all", "All gear"), ("given", "Gear you give"), ("bags", "Squad bags")),
+  tip="What your squad mates can wear. All gear: anything their job and level allow, nothing to trade first. Gear you "
+      "give: trade a piece once (or !squad give) and it is unlocked for the whole squad, for good. Squad bags: every mate "
+      "has its own bag and wears, eats, drinks, shoots and uses ONLY what is in it; put things in by trading them to that "
+      "mate, or with its Bag button in the Squads menu. Going back keeps the bags and what is in them, and the old outfits "
+      "come back. Not for hardcore: while an Iron, Steel or Silver character is in the world, All gear counts as Gear you "
+      "give.",
+  note="Squad bags is a preview, not finished: gear that is not in a mate's bag comes off. It switches on XITrove too.")
 S("squad_keep_gear", "rules", "Squad", SWITCH, "Keep gear you give",
   tip="Trading a piece to a mate (or !squad give) unlocks it for the whole squad and you keep yours. "
       "Off = the squad takes the piece (one-of-a-kind gear is always kept). Not for hardcore: while an Iron, Steel or "
       "Silver character is in the world this counts as off, and a piece you give is the squad's for good.")
-S("squad_all_gear", "rules", "Squad", SWITCH, "Squad gets all gear",
-  tip="Every piece of gear counts as given to your squad: mates can wear anything their job and level allow, "
-      "without trading it to them first. With Auto-equip on (the Squads menu in game) they then put on the best of "
-      "all of it for their job. Off = gear has to be given once (trade it, or !squad give). Not for hardcore: while "
-      "an Iron, Steel or Silver character is in the world this counts as off.",
-  note=LEVEL3_UNUSED_NOTE)
 S("main.SQUAD_MATES_RAISABLE", "rules", "Squad", FLAG, "Fallen mates can be Raised",
   tip="A squad mate that falls stays where it fell for 5 minutes; Raise, Raise II, Raise III or Arise brings it back. "
       "Off = it is sent home at once. On by default. (Meli)")
 S("main.SQUAD_UNLIMITED_JUICE", "rules", "Squad", FLAG, "Unlimited juice",
   tip="A squad mate with none of the juices you gave it drinks one for its level, free, when its MP runs low. Off = "
-      "only the juices you trade to it. (Frost)",
-  note=LEVEL3_UNUSED_NOTE)
+      "only the juices you trade to it. (Frost)")
 S("training_dummies", "rules", "Squad", SWITCH, "Training dummies",
   tip="For testing: !sandbox puts dummies of level 1 to 99 in Rolanberry Fields that never die and never attack. "
       "Off for a new install; on = the dummies are there.")
@@ -441,10 +433,10 @@ BUFF_RANGE_NOTE = ("Retail: a buff lands only on mates standing inside the effec
                    "matters. Extended: it lands on everyone in the party, wherever they stand, so placement has no effect.")
 S("squad_perks", "rules", "Squad", CHOICE, "Squadmate perks",
   options=(("comforts", "Squadmate comforts"), ("normal", "Normal rules")),
-  tip="For squad mates that come as characters of their own (Squadmates New). Squadmate comforts: free supplies, the "
-      "squad's outfit, spells by level, skills at their maximum, no level lost when they fall, back when you call them, "
+  tip="For squad mates that come as characters of their own (Squadmates New). Squadmate comforts: free supplies, "
+      "spells by level, skills at their maximum, no level lost when they fall, back when you call them, "
       "no share of gil and drops, your limit breaks and weapon skills, job changes anywhere. Normal rules: none of these, "
-      "they play by the same rules as a bot player you invite. For the whole world; from the next PLAY. A GM can set one "
+      "they play by the same rules as a bot player you invite. What they wear follows Squad gear above with both. For the whole world; from the next PLAY. A GM can set one "
       "perk apart in game: !recruit perks.")
 # (2026-12-11, Hurami: "aggro off by default and the slider will turn it on") SprinklesAK's perk "Monsters don't notice it"
 S("squad_aggro", "rules", "Squad", SWITCH, "Monsters notice squad mates",

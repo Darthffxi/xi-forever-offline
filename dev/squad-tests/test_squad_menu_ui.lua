@@ -2692,5 +2692,52 @@ do
     O.close()
 end
 
+-- ================================================================= 27. (1.77) when a card has Merits and Release
+section('27. (1.77) Merits only where its own merits count; a Classic mate\'s card has neither')
+do
+    local function cards(...)
+        local W = world()
+        local lines = {
+            'squadpanel:cap3|foodforget,recruits,recmerits,recrow,bodymode',
+            'squadpanel:rec|16000001|Mate2|WHM|75|BLM|37|0', 'squadpanel:recslot|16000001|2|r',
+            'squadpanel:rec|16000002|Mate4|BRD|75|WHM|37|0', 'squadpanel:recslot|16000002|4|e',
+            'squadpanel:recend|2|9',
+        }
+        for _, l in ipairs({ ... }) do lines[#lines + 1] = l end
+        W.command('/menu squad'); W.frame(); feed(W, { extra = lines }); W.frame(); W.frame()
+        return W
+    end
+    local comforts, normal = 'squadpanel:recperks|comforts|spells,ownerMerits,fastRest', 'squadpanel:recperks|normal|-'
+
+    local W = cards('squadpanel:body|new|1', normal)
+    check(W.button('Merits##crecmer4') ~= nil and W.button('Release##crecrel4') ~= nil, 'New, its own merits count: Merits and Release')
+    W.click('Merits##crecmer4')
+    check(W.text('Asking the server for its merits') ~= nil, '... and the page opens')
+    W.line('squadpanel:body|classic|1'); W.frame(); W.frame()
+    check(W.text('Asking the server for its merits') == nil, 'changed to Classic while the page is open: it goes')
+    W.close()
+
+    W = cards('squadpanel:body|new|1', comforts)
+    check(W.button('Merits##crecmer4') == nil and W.button('Merits##crecmer2') == nil, 'your merits replace its own: no Merits')
+    check(W.button('Release##crecrel4') ~= nil, '... Release stays')
+    W.line(normal); W.frame(); W.frame()
+    check(W.button('Merits##crecmer4') ~= nil, '... the perk off: Merits is there')
+    W.close()
+
+    W = cards('squadpanel:body|new|1', 'squadpanel:recperks|mixed|supplies,spells')
+    check(W.button('Merits##crecmer4') ~= nil, 'perks set by a GM without that one: Merits')
+    W.close()
+
+    W = cards('squadpanel:body|classic|1', normal)
+    check(W.button('Merits##crecmer4') == nil and W.button('Release##crecrel4') == nil, 'Classic, a squad mate that came as New once: neither')
+    check(W.button('Release##crecrel2') ~= nil and W.button('Merits##crecmer2') == nil, 'Classic, a recruited bot player: Release only')
+    check(W.colors == 0 and W.vars == 0 and W.begins == W.ends, 'the cards pop what they push')
+    W.close()
+
+    W = cards()
+    check(W.button('Merits##crecmer4') ~= nil and W.button('Release##crecrel4') ~= nil, 'a server that says neither: as before')
+    W.close()
+end
+
 io.write(string.format('\npassed %d, failed %d\n', passed, failed))
 os.exit(failed == 0 and 0 or 1)

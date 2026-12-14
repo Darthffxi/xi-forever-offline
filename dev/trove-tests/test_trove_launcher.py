@@ -125,23 +125,22 @@ class Settings(unittest.TestCase):
         self.assertIn("xitrove_squad_bags", core.PROFILE_SKIP)                                        # never in a shared profile
         self.assertIs(core.apply_preset(rates, "Relaxed solo")["xitrove_squad_bags"], True)           # a preset keeps it
         import launcher_settings
-        entry = [e for e in launcher_settings.SETTINGS if e["key"] == "xitrove_squad_bags"][0]
-        # (2026-12-04, step 7, the owner) shown to every install, marked as a preview that is not finished
+        # (2026-12-13) Squad bags is one of the three answers of "Squad gear", shown to every install, marked as a preview
+        entry = [e for e in launcher_settings.SETTINGS if "xitrove_squad_bags" in e["keys"]]
+        self.assertEqual([e["key"] for e in entry], ["squad_gear"])
+        entry = entry[0]
         self.assertFalse(entry["dev"])
-        self.assertIn("Preview - not finished", entry["label"])
-        self.assertIn("level 3", entry["label"])
-        shown = lambda **kw: any(e["key"] == "xitrove_squad_bags" for e in launcher_settings.section_entries("rules", "Comforts", **kw))
+        self.assertIn("bags", [value for value, _text in entry["options"]])
+        shown = lambda **kw: any(e["key"] == "squad_gear" for e in launcher_settings.section_entries("rules", "Squad", **kw))
         self.assertTrue(shown(player=False))
         self.assertTrue(shown(player=True))
-        for words in ("comes off", "kept", "NOTHING is free", "needs XITrove"):                     # D5, D5b / D6, D10, D1
+        for words in ("preview, not finished", "comes off", "keeps the bags", "ONLY what is in it", "switches on XITrove"):
             self.assertIn(words.lower(), (entry["tip"] + " " + entry["note"]).lower())
-        trove_entry = [e for e in launcher_settings.SETTINGS if e["key"] == "xitrove"][0]
-        self.assertIn("level 2", trove_entry["label"])
-        # D10: the settings that would make items free say they are not used at level 3, and the Rules page greys them
-        self.assertEqual(set(launcher_settings.LEVEL3_UNUSED), {"squad_all_gear", "main.SQUAD_UNLIMITED_JUICE"})
+        # D10: the settings the server does not use with Squad bags exist, and the Rules page greys them
+        self.assertEqual(set(launcher_settings.LEVEL3_UNUSED), {"squad_keep_gear", "main.SQUAD_UNLIMITED_JUICE"})
         for key in launcher_settings.LEVEL3_UNUSED:
-            unused = [e for e in launcher_settings.SETTINGS if e["key"] == key][0]
-            self.assertIn("not used at squad bags level 3", unused["note"].lower())
+            self.assertEqual(len([e for e in launcher_settings.SETTINGS if e["key"] == key]), 1)
+        self.assertIn("not used with squad bags", launcher_settings.LEVEL3_UNUSED_NOTE.lower())
         with open(os.path.join(os.path.dirname(launcher_settings.__file__), "launcher_pages.py"), encoding="utf-8") as handle:
             self.assertIn("LEVEL3_UNUSED", handle.read())
 

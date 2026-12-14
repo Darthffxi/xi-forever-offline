@@ -207,11 +207,11 @@ check('older server program: gear you gave still works', {EQ[i]['name'] for i in
 cmd = squad[squad.index("    if action == 'autoequip' or action == 'auto' then"):]
 cmd = cmd[:cmd.index("\n    if action == ", 10)]
 check('with all gear on the lines say the choice is from everything their jobs can wear',
-      'the best gear their jobs and levels can wear ("Squad gets all gear" is on)' in cmd and "'the best gear you have given them'" in cmd)
+      'the best gear their jobs and levels can wear (Squad gear: All gear)' in cmd and "'the best gear you have given them'" in cmd)
 check('...also for !squad autoequip now', "allGear and ', from everything their jobs can wear' or ''" in cmd)
 check('an older server program is named as the reason when it cannot list all gear',
       "type(GetSquadGearPool) ~= 'function'" in cmd and 'cannot list all gear yet' in cmd)
-check('the help line mentions it', 'with "Squad gets all gear" on, the best their jobs can wear' in squad)
+check('the help line mentions it', 'with Squad gear set to All gear, the best their jobs can wear' in squad)
 
 # ---------------------------------------------------------------- squad.cpp (read only)
 fn = cpp[cpp.index('auto getSquadGearPool(const uint32 job, const uint32 level) -> sol::table'):cpp.index('// Basic level 1 gear a job can wear')]

@@ -1078,7 +1078,7 @@ RATE_DEFAULTS.update({"bots_growth": "realistic"})
 BUFF_RANGES = ("retail", "extended")   # party buffs on trusts, squad mates and pets: inside the effect's radius, or at any distance
 RATE_DEFAULTS.update({"buff_range": "retail"})   # map.lua TRUST_AOE_RANGE (newer servers only; older ones skip it)
 # (2026-12-11, Squadmates V2 step 5) the perks of a squad mate's body, a preset for the whole world (design 3.3):
-# "comforts" = Squadmate comforts (all on, as Classic), "normal" = Normal rules (all off: it plays as any bot player).
+# "comforts" = Squadmate comforts (all on, as Classic), "normal" = Normal rules (all off but the squad's gear: it plays as any bot player).
 # modules/custom/lua/perks_config.lua, read by modules/custom/v2/member.lua (an older server ignores the file).
 SQUAD_PERKS = ("comforts", "normal")
 RATE_DEFAULTS.update({"squad_perks": "comforts"})

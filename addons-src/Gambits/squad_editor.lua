@@ -71,6 +71,7 @@ function M.init(a)
     S.showAll = api.get_pref ~= nil and api.get_pref('show_all') == true
     S.wsOpen = api.get_pref ~= nil and api.get_pref('ws_open') == true
     S.rolesOpen = api.get_pref ~= nil and api.get_pref('roles_open') == true -- (0.3.2) the Party roles section open
+    S.hideRuleStatus = api.get_pref ~= nil and api.get_pref('hide_rule_status') == true or nil -- (0.4.40)
     S.moreConds = api.get_pref ~= nil and api.get_pref('more_conds') == true -- (0.4.9) Advanced conditions, remembered
     -- (0.4.39, Discord Jaymz "expandable gambit window") the rule list's own height in rows, dragged by the bar under it
     -- (0 = automatic: M.rule_list_height)
@@ -259,7 +260,8 @@ M.SUFFIX_SUBJECT = { S = 'SELF', E = 'ENEMY', T = 'ENEMY_TARGET', P = 'PET' }
 -- conditions that do not read a subject (the same list as squad_rulesets.lua R.SUBJECTLESS)
 M.SUBJECTLESS = { ALWAYS = true, RANDOM = true, TIMER = true, PARTY_COUNT = true, ENEMY_COUNT = true, ENEMY_FAMILY = true,
                   PT_HAS_TANK = true, NOT_PT_HAS_TANK = true, JA_ON_COOLDOWN = true, ENEMY_ECOSYSTEM = true, OUT_OF_COMBAT = true,
-                  NOT_ENEMY_ECOSYSTEM = true, SC_PARTNER_READY = true, NOT_IN_MELEE_REACH = true, IN_MELEE_REACH = true }
+                  NOT_ENEMY_ECOSYSTEM = true, SC_PARTNER_READY = true, NOT_IN_MELEE_REACH = true, IN_MELEE_REACH = true,
+                  HATE_LT = true, HATE_GTE = true, ENEMY_NAMED = true, NOT_ENEMY_NAMED = true, ENEMY_MOVE = true }
 
 -- the conditions of a row in order: { { cond, arg, of }, ... } (slots after an empty one are not read)
 function M.cond_pairs(r)
@@ -892,8 +894,75 @@ function M.ecount_parse(arg)
     return cmp, tonumber(n), tonumber(hp or '0'), tonumber(radius or '10')
 end
 
+-- (0.4.40, 2026-12-13, server capability hatename1) a monster's or a move's name as the rules keep it: "Selh'teus" -> SELHTEUS,
+-- "Goblin Thug" -> GOBLIN_THUG (the same as squad_rulesets.lua R.plainName)
+M.ENEMY_NAME_MAX = 40 -- (not M.NAME_MAX: that is a Rule Set's own name, 24)
+M.NAME_MATCHES = 40 -- how many the list shows
+function M.plain_name(text)
+    local plain = string.upper(tostring(text or '')):gsub("'", ''):gsub('[^A-Z0-9]+', '_'):gsub('^_', ''):gsub('_$', '')
+    return plain
+end
+
+-- the names of enemy_names.lua: which = 'monsters' | 'moves' -> list, set (both empty when the file is missing)
+function M.enemy_names(which)
+    S.enemyNames = S.enemyNames or {}
+    if S.enemyNames[which] == nil then
+        if S.enemyNames.file == nil then
+            local here = string.match(string.gsub(debug.getinfo(1, 'S').source, '^@', ''), '^(.*[/\\])') or ''
+            local ok, file = pcall(dofile, here .. 'enemy_names.lua')
+            S.enemyNames.file = ok and type(file) == 'table' and file or {}
+        end
+
+        local list, set = {}, {}
+        for name in string.gmatch(S.enemyNames.file[which] or '', '%S+') do
+            list[#list + 1] = name
+            set[name] = true
+        end
+
+        S.enemyNames[which] = { list = list, set = set }
+    end
+
+    return S.enemyNames[which].list, S.enemyNames[which].set
+end
+
+-- the names that hold the typed text, those that begin with it first; at most M.NAME_MATCHES. -> list, how many there are
+function M.name_matches(which, plain)
+    S.nameSearch = S.nameSearch or {}
+    local last = S.nameSearch[which]
+    if last and last.plain == plain then
+        return last.found, last.total
+    end
+
+    local first, later, total = {}, {}, 0
+    if plain ~= '' then
+        for _, name in ipairs((M.enemy_names(which))) do
+            local at = string.find(name, plain, 1, true)
+            if at ~= nil then
+                total = total + 1
+                local into = at == 1 and first or later
+                if #into < M.NAME_MATCHES then into[#into + 1] = name end
+            end
+        end
+
+        for _, name in ipairs(later) do
+            if #first >= M.NAME_MATCHES then break end
+            first[#first + 1] = name
+        end
+    end
+
+    S.nameSearch[which] = { plain = plain, found = first, total = total }
+    return first, total
+end
+
 function M.count_problem(kind, arg, cond)
-    if kind == 'y' then
+    if kind == 'w' then
+        local name = tostring(arg or '')
+        if name == '' or M.plain_name(name) ~= name or string.match(name, '[A-Z]') == nil then
+            return cond == 'ENEMY_MOVE' and 'needs the name of a move' or 'needs the name of a monster'
+        end
+
+        return #name > M.ENEMY_NAME_MAX and string.format('the name is longer than %d characters', M.ENEMY_NAME_MAX) or nil
+    elseif kind == 'y' then
         return string.match(tostring(arg or ''), '^[A-Z][A-Z0-9_]*$') == nil and 'needs a monster family' or nil
     elseif kind == 'o' then
         return string.match(tostring(arg or ''), '^[A-Z][A-Z0-9_]*$') == nil and 'needs an ecosystem' or nil
@@ -1178,7 +1247,7 @@ function M.check_draft(d, cat)
                 if why then
                     return string.format('rule %d: %s %s', i, M.cond_label(pair[1]), why)
                 end
-            elseif c and (c.kind == 'y' or c.kind == 'p' or c.kind == 'q' or c.kind == 'o' or c.kind == 'i' or c.kind == 'k') then
+            elseif c and (c.kind == 'y' or c.kind == 'p' or c.kind == 'q' or c.kind == 'o' or c.kind == 'i' or c.kind == 'k' or c.kind == 'w') then
                 local why = M.count_problem(c.kind, pair[2], pair[1]) -- (F1/F2, server version 11; 2026-12-03 i; 0.4.30 k)
                 if why then
                     return string.format('rule %d: %s %s', i, M.cond_label(pair[1]), why)
@@ -1187,7 +1256,8 @@ function M.check_draft(d, cat)
                 return string.format('rule %d: %s takes no value', i, M.cond_label(pair[1]))
             end
 
-            if pair[1] and M.ENEMY_CONDS[pair[1]] and r.target ~= 'TARGET' then
+            -- (2026-12-14) about "Its enemy" it fits any target: the server reads it on the mate's enemy
+            if pair[1] and M.ENEMY_CONDS[pair[1]] and r.target ~= 'TARGET' and pair[3] ~= 'ENEMY' then
                 return string.format('rule %d: "%s" needs the target Enemy', i, M.cond_label(pair[1]))
             end
         end
@@ -1315,7 +1385,7 @@ function M.enqueue(job)
 end
 
 function M.busy()
-    return T.busy()
+    return T.working()
 end
 
 function M.owns_command(line)
@@ -1339,7 +1409,8 @@ end
 
 -- ---------------------------------------------------------------- requests
 -- a read request answered by item lines and an end line: GSQ|n|<kind>|...  GSQ|n|end|count
-local function read_request(words, on_items, on_fail, what)
+-- (0.4.40) quiet: the editor's own question, not the player's (transport.lua T.working)
+local function read_request(words, on_items, on_fail, what, quiet)
     local id = next_id()
     local items = {}
     local job
@@ -1384,6 +1455,7 @@ local function read_request(words, on_items, on_fail, what)
             return nil
         end,
         on_fail = on_fail,
+        quiet = quiet == true,
     }
     return M.enqueue(job)
 end
@@ -1673,7 +1745,7 @@ M.CAT_KINDS  = { 't', 'c', 'f', 'j', 's' }
 M.CATM_KINDS = { 't', 'c', 'f', 'j', 's', 'u' } -- (version 4, one mate's catalog: u = allowed by job and level, not confirmed)
 local CAT_ENTRY = {
     t = '^[A-Z][A-Z_]*$',
-    c = '^[A-Z][A-Z0-9_]*:[nrejmypqoik][:%d]*$', -- (k: a damage type, WEAK_TO / RESISTS_TO, cap sugg1, 2026-12-10; o: an ecosystem, catm "jmfso", 2026-11-29; i: an immunity, catm "jmfsoh", 2026-12-03;
+    c = '^[A-Z][A-Z0-9_]*:[nrejmypqoikw][:%d]*$', -- (w: a plain name, catm "jmfsohgw", cap hatename1, 2026-12-13; k: a damage type, WEAK_TO / RESISTS_TO, cap sugg1, 2026-12-10; o: an ecosystem, catm "jmfso", 2026-11-29; i: an immunity, catm "jmfsoh", 2026-12-03;
                                            --  j: a job ability argument, server version 5 when asked for with catm "j";
                                            --  m: a modifier and a number, MOD_LT, server version 6 with catm "jm";
                                            --  y / p / q: an enemy family, a party count, an enemy count, server version 11
@@ -1821,8 +1893,9 @@ function M.load_catalog_for(m)
     -- (2026-11-29) "jmfso": the ecosystem argument too (ENEMY_ECOSYSTEM), with the server's "ecosys" word
     -- (2026-12-03) "jmfsoh": the Healer role, the target HEALER and the immunity argument (i) too, with the server's "healer1"
     -- (0.4.21, Gambits-only plan) "jmfsohg": pet rows and weapon skill rows too, with the server's "pet1" or "ws1"
+    -- (0.4.40) "jmfsohgw": the hate conditions and the name argument (w) too, with the server's "hatename1"
     if (S.server.version or 0) >= M.F22_SERVER and M.cap('ecosys') and M.cap('healer1') and (M.cap('pet1') or M.cap('ws1')) then
-        words[3] = 'jmfsohg'
+        words[3] = M.cap('hatename1') and 'jmfsohgw' or 'jmfsohg'
     elseif (S.server.version or 0) >= M.F22_SERVER and M.cap('ecosys') and M.cap('healer1') then
         words[3] = 'jmfsoh'
     elseif (S.server.version or 0) >= M.F22_SERVER and M.cap('ecosys') then
@@ -3940,12 +4013,13 @@ function M.panel_seen(text)
         return
     end
 
-    local at = string.find(text, 'squadpanel:rs|', 1, true)
-    if at == nil then
+    -- ("d|" before it: a changed line of a short answer, servermenu 1.78)
+    local line = string.match(text, 'squadpanel:d?|?rs|(.*)$')
+    if line == nil then
         return
     end
 
-    local slot, state, num, chosen = string.match(string.sub(text, at + 14), '^(%d+)|(%a+)|[^|]*|(%d+)|[^|]*|(%d+)|')
+    local slot, state, num, chosen = string.match(line, '^(%d+)|(%a+)|[^|]*|(%d+)|[^|]*|(%d+)|')
     slot = tonumber(slot)
     if slot == nil then
         return
@@ -4097,10 +4171,198 @@ function M.run_after_save(p)
     end
 end
 
+-- ---------------------------------------------------------------- what each rule is doing now (0.4.40, server cap rulestat1)
+-- While the set a member runs is open here and the window is on screen, the server is asked every few seconds what its engine
+-- noted for each rule: the line under the rule says when it was used last, or why it is not used now.
+M.RULE_STATUS_EVERY = 5   -- seconds between two questions
+M.RULE_STATUS_AGAIN = 30  -- after a "no" from the server, or two in a row without a whole answer (one lost line: asked again as usual)
+M.RULE_STATUS_OLD   = 30  -- an older answer is not shown: long enough for one question that got no answer (about 12 s) and the next
+
+-- the member and set whose status fits what is open in the editor: a key, or nil. Unsaved changes move the rows, so nothing
+-- is shown then
+function M.rule_status_key()
+    local m, d = M.mate(), S.draft
+    if not M.cap('rulestat1') or m == nil or d == nil or d.dirty or S.browse ~= nil or not m.out or S.liveUnsure or S.liveFailed then
+        return nil
+    end
+
+    local live = m.live
+    local runs = live ~= nil and (d.stockView and (live.state == 'job' or live.state == 'fallback') and d.job == m.job
+        or (not d.stockView and live.state == 'set' and (d.num or 0) > 0 and live.num == d.num))
+    return runs and (tostring(m.slot) .. ':' .. (d.stockView and 0 or d.num)) or nil
+end
+
+-- "row:state:argument:used:target;..." of the rst lines -> { [row] = { state, arg, used, target } }, or nil + why
+function M.parse_rule_status(items)
+    local rows = {}
+    for _, f in ipairs(items) do
+        if f[3] ~= 'rst' then
+            return nil, 'a line of the rule status was not readable'
+        end
+
+        for _, entry in ipairs(split(f[4] or '', ';')) do
+            local p = split(entry, ':')
+            local row, state = tonumber(p[1]), tonumber(p[2])
+            if row == nil or state == nil or rows[row] ~= nil then
+                return nil, 'the rule status was cut or changed'
+            end
+
+            rows[row] = { state = state, arg = tonumber(p[3]) or 0, used = tonumber(p[4]), target = p[5] ~= '' and p[5] or nil }
+        end
+    end
+
+    return rows
+end
+
+function M.rule_status_read(key)
+    local m = M.mate()
+    S.rst = S.rst or {}
+    S.rst.askedAt, S.rst.askedKey = now(), key
+    read_request({ 'rst', tostring(m.slot) }, function(items, endFields)
+        local rows, why = M.parse_rule_status(items)
+        if rows == nil then
+            return false, why
+        end
+
+        S.rst.key, S.rst.at, S.rst.rows = key, now(), rows
+        S.rst.set, S.rst.total = tonumber(endFields[5]), tonumber(endFields[6])
+        S.rst.looked, S.rst.failed, S.rst.lost = tonumber(endFields[7]), nil, nil
+    end, function(_, _, job)
+        -- (said nowhere: the last answer stays until it is too old, and it is asked again)
+        S.rst.lost = (S.rst.lost or 0) + 1
+        S.rst.failed = (type(job) == 'table' and job.code ~= nil) or S.rst.lost >= 2
+    end, nil, true)
+end
+
+local function rule_status_tick()
+    if S.hideRuleStatus or T.busy() or S.apply ~= nil or S.pendingApply or S.afterSaveRun or S.shownAt == nil or now() - S.shownAt > 1.0 then
+        return
+    end
+
+    local key = M.rule_status_key()
+    if key == nil then
+        return
+    end
+
+    local rst = S.rst
+    if rst == nil or rst.askedKey ~= key or now() - rst.askedAt >= (rst.failed and M.RULE_STATUS_AGAIN or M.RULE_STATUS_EVERY) then
+        M.rule_status_read(key)
+    end
+end
+
+-- the status of rule i of the open set, or nil when it is not known for exactly this set
+function M.rule_status(i)
+    local rst, d = S.rst, S.draft
+    if rst == nil or rst.rows == nil or S.hideRuleStatus or d == nil or rst.key ~= M.rule_status_key() or now() - rst.at > M.RULE_STATUS_OLD
+        or rst.total ~= #d.rules or rst.set ~= (d.stockView and 0 or d.num) then
+        return nil
+    end
+
+    return rst.rows[i]
+end
+
+-- how many of the open set's rules have a status line now (they take a row each in the list)
+function M.rule_status_lines()
+    local n = 0
+    for i, r in ipairs(S.draft and S.draft.rules or {}) do
+        if r.on ~= false and not r.opaque and M.rule_status(i) ~= nil then
+            n = n + 1
+        end
+    end
+
+    return n
+end
+
+local function ago(seconds)
+    if seconds < 60 then
+        return string.format('%d s ago', seconds)
+    elseif seconds < 3600 then
+        return string.format('%d min ago', math.floor(seconds / 60))
+    end
+
+    return 'over an hour ago'
+end
+
+-- one rule's status in words: a short line, its tone ('ok' | 'note' | 'gold'), and the longer wording for the tooltip.
+-- The numbers are the server's (gambits_rule_note.h Reason and Detail, squad_rule_notes.lua).
+M.RULE_STATES = {
+    [0]  = { 'not looked at yet', 'The mate has not come to this rule since it was called or got its rules.' },
+    [1]  = { 'used', 'The mate acted on this rule the last time it looked.' },
+    [2]  = { 'waits for a fight', 'This rule works only in a fight.' },
+    [3]  = { 'the mate is resting', 'The mate is resting and this rule does not wake it.' },
+    [4]  = { 'the mate is moving', 'A spell or a shot needs the mate to stand still.' },
+    [5]  = { 'the mate is out of its place', 'The mate is on its way back to its place and uses nothing until it is there.' },
+    [6]  = { 'no such target', 'Nobody the rule may be used on is here now.' },
+    [7]  = { 'condition not met', 'This condition does not hold now' },
+    [8]  = { 'nothing to use', 'The target and the conditions fit, but the mate has nothing that fits the action now.' },
+    [9]  = { 'not ready', 'The target and the conditions fit, but the action cannot be used yet.' },
+    [10] = { 'could not be used', 'The mate tried, and the game refused it: out of range or sight, a status effect, or the target cannot take it.' },
+    [11] = { 'waits its turn', 'The target and the conditions fit, but a rule higher up acted first.' },
+    [12] = { 'walking to the target', 'The mate is walking up to the target to use this.' },
+    [20] = { 'cannot be used now', 'Left out when the mate got its rules: its level, sub job or weapon does not allow it. Check says why.' },
+    [21] = { 'waits', 'Used a short time ago: the rule waits the seconds its "Then wait" says.' },
+}
+M.RULE_DETAILS = {
+    [1] = { 'not enough MP', 'The target and the conditions fit, but the mate does not have the MP.' },
+    [2] = { 'still recharging', 'The target and the conditions fit, but the recast has not run out.' },
+    [3] = { 'not enough TP', 'The target and the conditions fit, but the mate does not have the TP.' },
+    [4] = { 'prepares another rule', 'The mate gets ready for a rule higher up first.' },
+}
+function M.rule_status_text(r, e, cat)
+    local words = M.RULE_STATES[e.state]
+    if words == nil then
+        return nil -- (a newer server's number)
+    end
+
+    local short, long, tone = words[1], words[2], 'note'
+    if (e.state == 9 or e.state == 10) and M.RULE_DETAILS[e.arg] then
+        short, long = M.RULE_DETAILS[e.arg][1], M.RULE_DETAILS[e.arg][2]
+    elseif e.state == 7 then
+        -- the condition the engine stopped at, with the others of its "or" group
+        local left, found = e.arg, false
+        for _, group in ipairs(M.cond_groups(r)) do
+            if left >= 1 and left <= #group then
+                local function said(textOf)
+                    local out = {}
+                    for _, p in ipairs(group) do
+                        out[#out + 1] = (p[3] == 'SELF' and 'this mate: ' or p[3] == 'ENEMY' and 'its enemy: ' or p[3] == 'ENEMY_TARGET' and 'its enemy\'s target: '
+                            or p[3] == 'PET' and 'its pet: ' or '') .. textOf(p[1], p[2], cat)
+                    end
+
+                    return table.concat(out, ' or ')
+                end
+
+                short, long, found = 'not now: ' .. said(M.cond_short), long .. ': ' .. said(M.cond_text), true
+                break
+            end
+
+            left = left - #group
+        end
+
+        long = found and long or 'A condition of this rule does not hold now.'
+    elseif e.state == 21 then
+        short = string.format('waits %d s', e.arg)
+    elseif e.state == 20 then
+        tone = 'gold'
+    end
+
+    if e.used ~= nil then
+        local when = 'used ' .. ago(e.used) .. (e.target and (' on ' .. e.target) or '')
+        short = e.state == 1 and when or (when .. ' - ' .. short)
+        long = long .. '\nLast used ' .. ago(e.used) .. (e.target and (' on ' .. e.target) or '') .. '.'
+        tone = (e.state == 1 or e.used <= 10) and 'ok' or tone
+    else
+        long = long .. '\nNot used since the mate was called or got its rules.'
+    end
+
+    return short, tone, long
+end
+
 function M.tick()
     T.tick()
     apply_tick()
     live_tick()
+    rule_status_tick()
     if S.pendingApply and not T.busy() and S.apply == nil then
         local p = S.pendingApply
         S.pendingApply = nil
@@ -4705,6 +4967,8 @@ M.SUBJECTS = {
     { key = 'MISSING', label = 'Missing HP',  ops = { { 'at least', 'HP_MISSING' } }, unit = 'HP', default = 500, advanced = true },
     { key = 'AGGRO',   label = 'Aggro',       ops = { { 'this mate has it', 'HAS_TOP_ENMITY' },
                                                       { 'this mate does not have it', 'NOT_HAS_TOP_ENMITY' } } },
+    -- (0.4.40, 2026-12-13, server capability hatename1) how close this mate is to taking the monster, in percent of the most hated
+    { key = 'HATE',    label = 'My hate',     ops = { { 'below', 'HATE_LT' }, { 'at least', 'HATE_GTE' } }, unit = '%', default = 80 },
     -- (hotfix 2026-11-21) the engine's party tank test (a party member whose main job is NIN, PLD or RUN; the rule's
     -- target does not matter). The Basic Warrior starter uses NOT_PT_HAS_TANK, which the builder could not offer.
     { key = 'PTTANK',  label = 'Party has a tank', ops = { { 'yes (a NIN, PLD or RUN)', 'PT_HAS_TANK' },
@@ -4721,6 +4985,9 @@ M.SUBJECTS = {
     -- (community feedback F1/F2, server version 11) the enemy's family, and counts: offered only when the server's catalog
     -- describes them (catm "jmf")
     { key = 'FAMILY',  label = 'Enemy family',  ops = { { 'is', 'ENEMY_FAMILY' } }, default = 'GOBLIN', advanced = true },
+    -- (0.4.40, server capability hatename1) one monster by its name, and one of its moves
+    { key = 'ENAME',   label = 'Enemy name',    ops = { { 'is', 'ENEMY_NAMED' }, { 'is not', 'NOT_ENEMY_NAMED' } } },
+    { key = 'EMOVE',   label = 'Enemy move',    ops = { { 'is readying or using', 'ENEMY_MOVE' } } },
     { key = 'PCOUNT',  label = 'Party members (count)', ops = { { 'count', 'PARTY_COUNT' } }, default = 'AT_LEAST.2.ASLEEP', advanced = true },
     { key = 'ECOUNT',  label = 'Enemies (count)', ops = { { 'count', 'ENEMY_COUNT' } }, default = 'AT_LEAST.3.0.10', advanced = true },
     -- (2026-11-29) the enemy's ecosystem (Undead, Aquan ...; catm "jmfso") and "not in a fight" (the rule then also runs
@@ -4833,6 +5100,14 @@ M.SUBJECT_HELP = {
     MISSING    = 'How many HP the target is missing: maximum HP minus current HP.',
     AGGRO      = 'Whether THIS squad mate has the monster\'s attention (it is the one being hit), whoever the rule is for. The row\'s '
         .. 'choice only decides which monster: the rule\'s enemy, an Add, or its own. For who else is being hit use Its enemy\'s target.',
+    HATE       = 'This mate\'s hate on the enemy it fights, in percent of the one the enemy hates most (100% = this mate). '
+        .. '"My hate below 80% -> Thunder III" stops nuking before the enemy turns, until the tank has pulled ahead. It is read '
+        .. 'before the action: one big nuke at 79% can still go past the tank.',
+    ENAME      = 'The enemy has this name, as you see it in the game. Type a part of it and pick it in the list. For a rule that is '
+        .. 'only for one notorious monster, or for everything but that one ("is not"). Works with any target: Self, Party, Enemy ...',
+    EMOVE      = 'The enemy is readying this special move or weapon skill, or is in the middle of it: "Enemy move Hundred Fists -> '
+        .. 'Dodge" or a Stun kept for one move. Type a part of the name and pick it in the list. An instant move can be answered, '
+        .. 'not stopped. Works with any target: Self, Party, Enemy ...',
     PTTANK     = 'Whether the party has a tank (a member whose main job is NIN, PLD or RUN). The rule\'s target does not matter.',
     STATUS     = 'Whether the target has a status effect (a buff or a debuff), e.g. Protect missing -> Protect.',
     ENEMY      = 'What the enemy is doing now (target Enemy only): casting a spell, or readying a weapon skill, special move '
@@ -4994,6 +5269,11 @@ M.COND_LABELS = {
     MAGIC_TAKES        = { 'Takes magic damage' },
     WEAK_TO            = { 'Weak to', 'dmgtype' },             -- (0.4.30)
     RESISTS_TO         = { 'Resists', 'dmgtype' },
+    HATE_LT            = { 'My hate below', '%' },             -- (0.4.40)
+    HATE_GTE           = { 'My hate at least', '%' },
+    ENEMY_NAMED        = { 'Enemy is', 'name' },
+    NOT_ENEMY_NAMED    = { 'Enemy is not', 'name' },
+    ENEMY_MOVE         = { 'Enemy move:', 'name' },
     UNDER_TWO_HOUR     = { 'Under', 'twohour' },               -- (0.4.30) "Under Chainspell", "Under Any 2-hour"
 }
 
@@ -5040,7 +5320,8 @@ function M.cond_unit(id, cat)
     local c = cat and cat.conds and cat.conds[id or '']
     return c and (c.kind == 'e' and 'effect' or c.kind == 'j' and 'ja' or c.kind == 'm' and 'mod' or c.kind == 'r' and ''
         or c.kind == 'y' and 'family' or c.kind == 'p' and 'pcount' or c.kind == 'q' and 'ecount' or c.kind == 'o' and 'ecosys'
-        or c.kind == 'i' and 'immunity' or c.kind == 'k' and (id == 'UNDER_TWO_HOUR' and 'twohour' or 'dmgtype') or nil) or nil
+        or c.kind == 'i' and 'immunity' or c.kind == 'k' and (id == 'UNDER_TWO_HOUR' and 'twohour' or 'dmgtype')
+        or c.kind == 'w' and 'name' or nil) or nil
 end
 
 -- "UTSUSEMI.2" -> "Utsusemi shadows below 2"
@@ -5071,6 +5352,8 @@ function M.cond_text(id, arg, cat)
         return label .. ' ' .. (M.IMMUNITY_LABEL[tostring(arg or '')] or (arg and M.pretty(arg)) or '?') -- (0.4.13)
     elseif unit == 'dmgtype' then
         return label .. ' ' .. M.dmg_type_label(arg) -- (0.4.30) "Weak to Blunt"
+    elseif unit == 'name' then
+        return label .. ' ' .. (arg and arg ~= '' and M.pretty(arg) or '?') -- (0.4.40) "Enemy is Goblin Thug"
     elseif unit == 'twohour' then
         return label .. ' ' .. M.two_hour_label(arg) -- (0.4.30) "Under Chainspell"
     elseif unit == nil then
@@ -5167,7 +5450,7 @@ M.COND_SHORT_VALUE = { -- id -> prefix, suffix
     HPP_LT = { 'HP < ', '%' }, HPP_GTE = { 'HP >= ', '%' }, MPP_LT = { 'MP < ', '%' }, MPP_GTE = { 'MP >= ', '%' },
     HAS_MP_MPP_LT = { 'Mage MP < ', '%' }, HAS_MP_MPP_GTE = { 'Mage MP >= ', '%' }, TP_LT = { 'TP < ', '' }, TP_GTE = { 'TP >= ', '' },
     HP_MISSING = { 'Missing ', ' HP' }, LVL_LT = { 'Lv < ', '' }, LVL_GTE = { 'Lv >= ', '' }, RANDOM = { '', '% chance' },
-    TIMER = { 'Every ', ' s' },
+    TIMER = { 'Every ', ' s' }, HATE_LT = { 'My hate < ', '%' }, HATE_GTE = { 'My hate >= ', '%' }, -- (0.4.40)
 }
 
 -- (0.3.3) a role target with filters, as players read it: "Melee, not Tank", "Tank or Mage"; nil without filters
@@ -5201,6 +5484,8 @@ function M.cond_short(id, arg, cat)
         return 'No ' .. (arg and M.pretty(M.tier_song(arg) or arg) or '?')
     elseif id == 'JA_ON_COOLDOWN' then
         return (arg and M.pretty(arg) or '?') .. ' on cooldown'
+    elseif id == 'ENEMY_NAMED' or id == 'NOT_ENEMY_NAMED' or id == 'ENEMY_MOVE' then -- (0.4.40)
+        return (id == 'NOT_ENEMY_NAMED' and 'Not ' or id == 'ENEMY_MOVE' and 'Uses ' or '') .. (arg and arg ~= '' and M.pretty(arg) or '?')
     elseif id == 'MOD_LT' then
         local name, n = M.mod_parse(arg)
         local short = { UTSUSEMI = 'Shadows', BLINK = 'Images' }
@@ -6605,6 +6890,51 @@ local function condition_editor(r, slot, cat, labelW)
         r[ak] = combo('##gsq-imm' .. slot, r[ak], names, function(v) return v and (M.IMMUNITY_LABEL[v] or M.pretty(v)) or '(choose)' end) or r[ak]
         tooltip('The effect the monster is (or is not) immune to. Use the subject Its enemy: "Its enemy: is not immune to '
             .. 'Slow -> Slow".')
+    elseif spec and spec.kind == 'w' then
+        -- (0.4.40, server capability hatename1) a monster's name or a move's: type a part of it, pick it in the list beside
+        local which = cond == 'ENEMY_MOVE' and 'moves' or 'monsters'
+        S.nameTyped = S.nameTyped or {}
+        local typed = S.nameTyped[slot]
+        -- what was typed stays as typed ("goblin " while on the way to "goblin thug") as long as it is this rule's name
+        local shown = typed and typed.plain == (r[ak] or '') and typed.text or (r[ak] and M.pretty(r[ak]) or '')
+        same_if_fits(s(190), labelW)
+        width(s(190))
+        local text = text_field('##gsq-name' .. slot, shown, M.ENEMY_NAME_MAX + 8)
+        tooltip(which == 'moves' and 'The move, as the game writes it ("readies ..."). Type a part of it, then pick it in the list.'
+            or 'The monster\'s name, as you see it. Type a part of it, then pick it in the list.')
+        if text ~= shown then
+            local plain = M.plain_name(text)
+            S.nameTyped[slot] = { text = text, plain = plain }
+            r[ak] = plain ~= '' and plain or nil
+        end
+
+        local found, total = M.name_matches(which, r[ak] or '')
+        local _, set = M.enemy_names(which)
+        local known = r[ak] ~= nil and set[r[ak]] == true
+        if total > 0 and not (known and total == 1) then
+            same_if_fits(s(170), labelW)
+            width(s(170))
+            local picked = combo('##gsq-names' .. slot, nil, found, function(v)
+                return v and M.pretty(v) or (total == 1 and '1 name' or string.format('%d names', total))
+            end)
+            tooltip(total > #found and string.format('The first %d of %d names. Type more of the name to see fewer.', #found, total)
+                or 'The names with that text. Pick one.')
+            if picked ~= nil then
+                S.nameTyped[slot] = nil
+                r[ak] = picked
+            end
+        end
+
+        local why = M.count_problem('w', r[ak], cond)
+        if why then
+            same()
+            colored(M.theme.bad, '(' .. why .. ')')
+        elseif not known and next(set) ~= nil then
+            same()
+            colored(M.theme.gold, '(not a known name)')
+            tooltip('No ' .. (which == 'moves' and 'move' or 'monster') .. ' in the game\'s data has exactly this name. The rule can be saved, but is '
+                .. 'probably never true: pick a name in the list.')
+        end
     elseif spec and spec.kind == 'k' and cond == 'UNDER_TWO_HOUR' then
         -- (0.4.30, the owner 2026-12-10) UNDER_TWO_HOUR: Any, or one 2-hour
         local names = {}
@@ -8304,6 +8634,18 @@ local function rule_list(d, cat, readonly, height)
             if S.checks[i] then
                 wrapped(M.theme.bad, 'Rule ' .. i .. ' is left out for this mate now: ' .. M.readable(S.checks[i]))
             end
+
+            -- (0.4.40) what the rule is doing now, under it (only the set the member runs, without unsaved changes)
+            local status = r.on ~= false and not r.opaque and M.rule_status(i) or nil
+            local short, tone, long
+            if status then
+                short, tone, long = M.rule_status_text(r, status, cat)
+            end
+
+            if short then
+                colored(tone == 'ok' and M.UI.states(M.theme).active or tone == 'gold' and M.theme.gold or M.theme.muted, '      ' .. short)
+                tooltip(long)
+            end
             end)
         end
     end)
@@ -9041,6 +9383,20 @@ local function editor_panel()
     end
     same_if_fits(s(100))
     colored(#d.rules >= M.MAX_RULES and M.theme.gold or M.theme.secondary, string.format('%d of %d rules', #d.rules, M.MAX_RULES))
+    if M.cap('rulestat1') then
+        same_if_fits(s(110))
+        local shown = { not S.hideRuleStatus }
+        if imgui().Checkbox('Rule status##gsq-rulestat', shown) then
+            S.hideRuleStatus = not shown[1] or nil
+            if api.set_pref then
+                api.set_pref('hide_rule_status', S.hideRuleStatus == true)
+            end
+        end
+
+        tooltip('Under each rule: when the mate used it last, or why it is not used now. Read from the server every '
+            .. M.RULE_STATUS_EVERY .. ' s while this window is open. Shown for the rules the mate runs: not with unsaved changes, and not while the mate is not called.')
+    end
+
     if not readonly then
         same_if_fits(s(180))
         width(math.max(s(180), math.min(s(320), available() - s(4))))
@@ -9101,7 +9457,7 @@ local function editor_panel()
     -- rule is selected
     local bodyH = S.layout.bodyH or s(420)
     local rest = S.layout.restH or s(240)
-    local rulesH = M.rule_list_height(#d.rules, row_h(), bodyH, rest, S.listRows)
+    local rulesH = M.rule_list_height(#d.rules + M.rule_status_lines(), row_h(), bodyH, rest, S.listRows)
     rule_list(d, S.cat, readonly, rulesH)
     list_grip(rulesH)
     local afterList = cursor_y()
@@ -10173,7 +10529,7 @@ function M.wx_block(mate)
     same_if_fits(s(260))
     if x.choices == nil or x.choicesFor ~= x.eq then
         if button('Show items##gsq-wx-list') then M.wx_list(mate.slot, x.eq) end
-        tooltip('The items ' .. mate.name .. ' may wear there (given to your squad, or all gear with "Squad gets all gear").')
+        tooltip('The items ' .. mate.name .. ' may wear there (given to your squad, or all gear with Squad gear set to All gear).')
     else
         local ids = {}
         local names = {}

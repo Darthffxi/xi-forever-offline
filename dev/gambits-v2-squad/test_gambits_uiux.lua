@@ -761,7 +761,7 @@ do
 
     -- Gambits.lua keeps it
     local gs = assert(readAll(ADDON_DIR .. '/Gambits.lua'))
-    check(gs:find('list_rows = true }', 1, true) and not gs:find('list_rows = 0', 1, true)
+    check(gs:find('list_rows = true[,%s}]') and not gs:find('list_rows = 0', 1, true)
           and gs:find("if key == 'list_rows' then", 1, true) and gs:find('s.list_rows = rows > 0 and math.max(2, math.min(32, rows)) or nil', 1, true),
           'Gambits.lua: list_rows allowed for the editor, saved as a number, cleaned (2..32), no default (an old settings file stays as it is)')
     prefs.list_rows = nil
