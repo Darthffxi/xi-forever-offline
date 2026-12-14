@@ -545,20 +545,25 @@ def session_rates(kit, rates, memory=None):
     return (dict(rates, **wanted), changed) if changed else (rates, {})
 
 
+QUIET_RESHADE = (("TutorialProgress", "4"), ("ShowFPS", "0"))
+
+
 def quiet_reshade(bootloader):
     """(2026-12-13, Zadagast: "the ReShade overlay at the top shouldn't be on by default") a new ReShade.ini shows
-    "ReShade is now installed successfully! Press 'F5' to start the tutorial." over the game until the tutorial is done.
-    TutorialProgress=4 is "done"; a value the player's own ReShade already wrote is kept."""
+    "ReShade is now installed successfully! Press 'F5' to start the tutorial." over the game until the tutorial is done,
+    and an fps counter in the corner. TutorialProgress=4 is "done", ShowFPS=0 is off; a value the player's own ReShade
+    already wrote is kept."""
     path = os.path.join(bootloader, "ReShade.ini")
     with open(path, encoding="utf-8", errors="replace", newline="") as f:
         text = f.read()
-    if re.search(r"(?mi)^TutorialProgress=", text):
-        return False
     end = "\r\n" if "\r\n" in text else "\n"
+    lines = "".join(k + "=" + v + end for k, v in QUIET_RESHADE if not re.search(r"(?mi)^%s=" % k, text))
+    if not lines:
+        return False
     if re.search(r"(?mi)^\[OVERLAY\]\r?$", text):
-        text = re.sub(r"(?mi)^(\[OVERLAY\]\r?\n)", lambda m: m.group(1) + "TutorialProgress=4" + end, text, count=1)
+        text = re.sub(r"(?mi)^(\[OVERLAY\]\r?\n)", lambda m: m.group(1) + lines, text, count=1)
     else:
-        text = text.rstrip("\r\n") + end + end + "[OVERLAY]" + end + "TutorialProgress=4" + end
+        text = text.rstrip("\r\n") + end + end + "[OVERLAY]" + end + lines
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     return True

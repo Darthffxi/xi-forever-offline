@@ -495,15 +495,16 @@ class QuietReshade(unittest.TestCase):
         changed = d.quiet_reshade(folder)
         return changed, open(os.path.join(folder, "ReShade.ini"), newline="").read()
 
-    def test_banner_off(self):
-        self.assertEqual(self.run_on("[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nShowFPS=2\r\n"),
-                         (True, "[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nTutorialProgress=4\r\nShowFPS=2\r\n"))
-        self.assertEqual(self.run_on("[GENERAL]\r\nA=1\r\n"), (True, "[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nTutorialProgress=4\r\n"))
+    def test_banner_and_counter_off(self):
+        self.assertEqual(self.run_on("[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nClockFormat=0\r\n"),
+                         (True, "[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nTutorialProgress=4\r\nShowFPS=0\r\nClockFormat=0\r\n"))
+        self.assertEqual(self.run_on("[GENERAL]\r\nA=1\r\n"),
+                         (True, "[GENERAL]\r\nA=1\r\n\r\n[OVERLAY]\r\nTutorialProgress=4\r\nShowFPS=0\r\n"))
 
-    def test_own_value_kept(self):
-        text = "[OVERLAY]\nTutorialProgress=2\n"
+    def test_own_values_kept(self):
+        text = "[OVERLAY]\nTutorialProgress=2\nShowFPS=2\n"
         self.assertEqual(self.run_on(text), (False, text))
-
+        self.assertEqual(self.run_on("[OVERLAY]\nShowFPS=2\n"), (True, "[OVERLAY]\nTutorialProgress=4\nShowFPS=2\n"))
 
 
 unittest.main()
