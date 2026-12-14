@@ -633,7 +633,8 @@ class Look(unittest.TestCase):
 
     def test_read(self):
         self.assertEqual(d.read_look(self.boot()), {"relight": True, "style": 2, "strength": 1.3, "sharpness": 0.49})
-        self.assertEqual(d.read_look(self.boot("[DlssNr]\nEnabled=auto\nStyle = auto\n", "enabled=1\n")), d.LOOK_DEFAULTS)
+        self.assertEqual(d.read_look(self.boot("[DlssNr]\nEnabled=auto\nStyle = auto\n", "enabled=1\n")),
+                         dict(d.LOOK_DEFAULTS, relight=False))                              # "auto" is off, the ini says
         self.assertEqual(d.read_look(tempfile.mkdtemp()), d.LOOK_DEFAULTS)                # no files: nothing to show, no error
 
     def test_write_touches_only_its_own_lines(self):
@@ -668,6 +669,7 @@ class Addon(unittest.TestCase):
     def setUp(self):
         import launcher_core as core
         self.kit, self.ashita = tempfile.mkdtemp(), tempfile.mkdtemp()
+        self.boot = os.path.join(self.ashita, "bootloader"); os.makedirs(self.boot)
         os.makedirs(os.path.join(self.kit, "addons-src", "dlss5"))
         open(os.path.join(self.kit, "addons-src", "dlss5", "dlss5.lua"), "w").write("-- the add-on")
         self.said, test = [], self
@@ -686,18 +688,26 @@ class Addon(unittest.TestCase):
     def test_follows_the_switch(self):
         self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())                      # not installed
         self.assertFalse(os.path.exists(os.path.join(self.ashita, "addons", "dlss5")))
-        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.ashita})
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.boot})
         self.assertTrue(self.sync()); self.assertEqual(self.manager.on, {"dlss5"})
         self.assertTrue(os.path.isfile(os.path.join(self.ashita, "addons", "dlss5", "dlss5.lua")))
         self.assertEqual(len(self.said), 1); self.sync(); self.assertEqual(len(self.said), 1)        # said once
         self.assertEqual(open(os.path.join(self.ashita, "config", "addons", "dlss5", "defaults.txt")).read(),
                          "relight=1\nstyle=2\nstrength=1.30\nsharpness=0.49\n")                         # for the window's Defaults
-        d.save_state(self.kit, {"version": "1.3.3", "enabled": False, "bootloader": self.ashita})
+        self.manager.on.discard("dlss5"); self.assertTrue(self.sync())
+        self.assertEqual(self.manager.on, set())                                                 # unticked by the player: stays off
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": False, "bootloader": self.boot})
+        self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.boot})
+        self.assertTrue(self.sync()); self.assertEqual(self.manager.on, {"dlss5"})              # on again with DLSS 5
+
+    def test_installed_into_another_folder(self):
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": tempfile.mkdtemp()})
         self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
 
     def test_no_addon_in_the_kit(self):
         os.remove(os.path.join(self.kit, "addons-src", "dlss5", "dlss5.lua")); os.rmdir(os.path.join(self.kit, "addons-src", "dlss5"))
-        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.ashita})
+        d.save_state(self.kit, {"version": "1.3.3", "enabled": True, "bootloader": self.boot})
         self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
 
 
@@ -726,6 +736,14 @@ class FeederUpdate(unittest.TestCase):
         self.assertEqual(open(os.path.join(self.boot, "host64", "dlss5-feed-host64.exe"), "rb").read(), b"new host")
         self.assertFalse(self.dl.update_feeder(self.kit, self.boot, log=said.append))      # nothing to do the second time
         self.assertEqual(sum("is now" in line for line in said), 1)
+
+    def test_a_file_that_is_gone_comes_back_and_the_window_setting_stays(self):
+        folder = os.path.join(self.kit, "downloads", "dlss5", self.dl.FEEDER_TAG); os.makedirs(folder)
+        for n, b in self.new.items(): open(os.path.join(folder, n), "wb").write(b)
+        os.remove(os.path.join(self.boot, "host64", "dlss5-feed-host64.exe"))
+        self.assertTrue(self.dl.update_feeder(self.kit, self.boot, log=lambda line: None))
+        self.assertEqual(open(os.path.join(self.boot, "host64", "dlss5-feed-host64.exe"), "rb").read(), b"new host")
+        self.assertIn("host_window=1", open(os.path.join(self.boot, "dlss5-feed.cfg")).read())      # the player's own
 
     def test_offline_keeps_the_old_one(self):
         def fetch(*a, **k): raise OSError("no network")

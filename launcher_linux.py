@@ -523,10 +523,10 @@ def prepare_dlss5(kit, cfg, log=print, fetch=None):
     if installed:                       # (2026-12-14) a newer pinned feeder build reaches an existing install
         try:
             with open(os.path.join(kit, DLSS5_STATE), encoding="utf-8") as handle:
-                bootloader = json.load(handle).get("bootloader", "")
-        except (OSError, ValueError):
+                bootloader = str(json.load(handle).get("bootloader", ""))
+        except (OSError, ValueError, AttributeError):       # a dlss5.json that is no object never stops PLAY
             bootloader = ""
-        if os.path.isfile(os.path.join(bootloader, "dlss5-feed.addon32")):
+        if bootloader and os.path.isfile(os.path.join(bootloader, "dlss5-feed.cfg")):
             launcher_dlss5_linux.update_feeder(kit, bootloader, log=log, fetch=fetch)
 
 

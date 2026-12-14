@@ -687,7 +687,7 @@ def read_look(bootloader):
     ini = _look_text(os.path.join(bootloader, *LOOK_INI))
     cfg = _look_text(os.path.join(bootloader, "dlss5-feed.cfg"))
     on = (_ini_get(ini, LOOK_SECTION, "Enabled") or "").lower()
-    return {"relight": on != "false" if on in ("true", "false") else LOOK_DEFAULTS["relight"],
+    return {"relight": on == "true" if on else LOOK_DEFAULTS["relight"],       # "auto" is off, the ini's comment says
             "style": int(max(0, min(2, _number(_ini_get(ini, LOOK_SECTION, "Style"), LOOK_DEFAULTS["style"])))),
             "strength": max(0.0, min(2.0, _number(_ini_get(ini, LOOK_SECTION, "Intensity"), LOOK_DEFAULTS["strength"]))),
             "sharpness": max(0.0, min(1.0, _number(_ini_get(cfg, None, "work_sharpness"), LOOK_DEFAULTS["sharpness"])))}
@@ -724,7 +724,7 @@ def clarity_look(state):
     look = dict(LOOK_CLARITY)
     ini, cfg = _look_text(os.path.join(defaults, "OptiScaler.ini")), _look_text(os.path.join(defaults, "dlss5-feed.cfg"))
     if ini or cfg:
-        tmp = {"relight": (_ini_get(ini, LOOK_SECTION, "Enabled") or "true").lower() != "false",
+        tmp = {"relight": (_ini_get(ini, LOOK_SECTION, "Enabled") or "true").lower() == "true",
                "style": int(_number(_ini_get(ini, LOOK_SECTION, "Style"), look["style"])),
                "strength": _number(_ini_get(ini, LOOK_SECTION, "Intensity"), look["strength"]),
                "sharpness": _number(_ini_get(cfg, None, "work_sharpness"), look["sharpness"])}
@@ -777,11 +777,18 @@ ADDON = "dlss5"            # the look in one window in the game (addons-src/dlss
 
 def sync_addon(kit, ashita_dir, boot_name, log=print):
     """Before PLAY: the /dlss5 window starts with the game while DLSS 5 is installed and on, and not otherwise (the
-    line in Ashita's start script; the Addons page shows it like any other). Returns True when it is on."""
+    line in Ashita's start script; the Addons page shows it like any other). It is switched on ONCE each time DLSS 5
+    comes on (the marker config/addons/dlss5/enabled-once.txt, as launcher_setup.enable_new_addons does it): a player
+    who unticks it on the Addons page keeps it off. Returns True when the window belongs to this install."""
     import shutil
     import launcher_core as core
     state = load_state(kit)
     want = bool(state and state.get("enabled"))
+    # the window reads <Ashita>\bootloader; an install into another folder (gfxmod_target) gets no window that would
+    # only say "not installed"
+    if want and os.path.normcase(os.path.abspath(state.get("bootloader", ""))) != \
+            os.path.normcase(os.path.abspath(os.path.join(ashita_dir, "bootloader"))):
+        want = False
     src, dst = os.path.join(kit, "addons-src", ADDON), os.path.join(ashita_dir, "addons", ADDON)
     if want and os.path.isdir(src):
         shutil.copytree(src, dst, dirs_exist_ok=True)
@@ -793,12 +800,20 @@ def sync_addon(kit, ashita_dir, boot_name, log=print):
         with open(os.path.join(folder, "defaults.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("relight=%d\nstyle=%d\nstrength=%.2f\nsharpness=%.2f\n"
                     % (1 if look["relight"] else 0, look["style"], look["strength"], look["sharpness"]))
+    marker = os.path.join(ashita_dir, "config", "addons", ADDON, "enabled-once.txt")
+    if want and os.path.exists(marker):
+        return True                         # done before: on or off is the player's choice now
     manager = core.ScriptManager(ashita_dir, boot_name)
     manager.prepare()
     if (ADDON in {a.lower() for a in manager.enabled("addon")}) != want:
         manager.set("addon", ADDON, want)
         if want:
             log("DLSS 5: type /dlss5 in game for its settings.")
+    if want:
+        with open(marker, "w", encoding="utf-8") as f:
+            f.write("on\n")
+    elif os.path.exists(marker):
+        os.remove(marker)                   # DLSS 5 is off or gone: the next time it comes on, the window does too
     return want
 
 
@@ -1140,6 +1155,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     def work(job, done):
         busy[0] = True
+        for cb, _var, _choices in look_boxes.values():      # a Style picked mid-Remove changed a file Clarity then refused to restore
+            cb.configure(state="disabled")
         for b in (install_btn, remove_btn, switch, keep_btn, own_btn, relight_btn, reset_btn):   # nothing is written mid-Remove
             b.configure(state="disabled")
 
@@ -1153,6 +1170,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                 busy[0] = False
                 for b in (switch, keep_btn, own_btn, relight_btn, reset_btn):
                     b.configure(state="normal")
+                for cb, _var, _choices in look_boxes.values():
+                    cb.configure(state="readonly")
                 if err:
                     write("Stopped: " + err)
                     result.set("Stopped: " + err.splitlines()[0])

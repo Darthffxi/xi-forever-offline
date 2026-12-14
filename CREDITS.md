@@ -55,7 +55,10 @@ Each comes from its official release page and keeps its own license.
 | Gambatte (libretro core, used by Crystal Boy) | the Gambatte and libretro authors | GPL v2 |
 | dgVoodoo | Dege | see its site |
 | ReShade | crosire and contributors | see its site |
-| [FFXI-DLSS5-Clarity](https://github.com/OpMoonRise2/FFXI-DLSS5-Clarity) (DLSS 5 page download, unchanged; its bundled tools keep their own licenses, and the two NVIDIA DLLs are the player's own) | OpMoonRise2 | MIT (OptiScaler settings: GPL v3) |
+| [FFXI-DLSS5-Clarity](https://github.com/OpMoonRise2/FFXI-DLSS5-Clarity) (DLSS 5 page download, unchanged; its bundled tools keep their own licenses. On Windows the two NVIDIA DLLs are the player's own; on Linux the launcher downloads them, see the next rows) | OpMoonRise2 | MIT (OptiScaler settings: GPL v3) |
+| [DLSS5-Feeder](https://github.com/jlrouzies-fr/DLSS5-Feeder) 1.17.0 (Linux: downloaded as built by [Zadagast/DLSS5-Feeder](https://github.com/Zadagast/DLSS5-Feeder), with its pull request 162 for Wine, a fix to it, and a helper restart that can be asked for from outside) | Jean-Laurent Rouzies | MIT |
+| `nvngx_dlss.dll` (Linux: downloaded from [NVIDIA/DLSS](https://github.com/NVIDIA/DLSS)) and `nvngx_dlssnr.dll` (Linux: downloaded from [RankFTW/rhi-repo](https://github.com/RankFTW/rhi-repo), a third-party host; RTX 20/30/40 cards get its modified build) | NVIDIA | NVIDIA's license; never part of our downloads |
+| `d3dcompiler_47.dll` (Linux, DLSS 5 only: taken from Microsoft's Windows SDK download into the game's Proton prefix) | Microsoft | Microsoft's redistributable terms |
 | [Ollama](https://ollama.com) and the chosen AI model (optional) | Ollama; the model's authors | their own terms |
 
 ## Our own work

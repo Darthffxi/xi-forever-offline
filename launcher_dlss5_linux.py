@@ -735,10 +735,16 @@ def update_feeder(kit, bootloader, log=print, fetch=None):
     """Every PLAY while DLSS 5 is installed: a launcher update that pins a newer feeder build brings it to an install
     made with the older one. Nothing is asked for when the two files are the pinned ones. A failed download leaves
     the feeder that is there (it works; only what the newer build adds is missing). Returns True when it replaced it."""
+    def pinned(where, want):
+        path = os.path.join(bootloader, *where.split("/"))
+        return os.path.isfile(path) and sha256(path) == want        # a file that is gone is fetched again too
     try:
-        if all(sha256(os.path.join(bootloader, *where.split("/"))) == want for where, want in FEEDER_FILES.values()):
+        if all(pinned(where, want) for where, want in FEEDER_FILES.values()):
             return False
-        apply_feeder(bootloader, fetch_feeder(kit, log=log, fetch=fetch))
+        folder = fetch_feeder(kit, log=log, fetch=fetch)
+        for name, (where, _want) in FEEDER_FILES.items():           # the two files only: the helper's window stays
+            shutil.copyfile(os.path.join(folder, name), os.path.join(bootloader, *where.split("/")))    # as the player has it
+        set_cpu_sync(bootloader)
         log("DLSS 5: the feeder is now %s." % FEEDER_TAG)
         return True
     except Exception as problem:

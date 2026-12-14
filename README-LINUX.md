@@ -27,6 +27,23 @@ Launcher: **SYSTEM > Linux > Add to Steam and the menu**, then in Steam's window
 *Add Selected Programs*. In Game Mode start it from your library; press PLAY with the touchscreen or the trackpad.
 For the game itself, a controller layout with the trackpads as mouse works well (FFXI's own gamepad settings apply too).
 
+## DLSS 5 (NVIDIA RTX cards)
+Launcher: **CONFIG > OPTIONS > DLSS 5**, then **Install**. It sets up OpMoonRise2's FFXI-DLSS5-Clarity and downloads
+what it needs, the two NVIDIA files included (150 to 250 MB in all); nothing else has to be installed. It is heavy: an RTX 30
+or newer is best. Tested on an RTX 4070 SUPER with GE-Proton11-15 and NVIDIA's 620 driver.
+
+- In game, `/dlss5` opens its settings: AI relighting on or off, style, sharpness and strength. The same choices are
+  on the launcher's page (they apply at the next PLAY).
+- **Chat AI with DLSS 5** on that page: the relighting needs most of an 8 to 12 GB card's memory, so the chat AI is
+  left off while DLSS 5 is on unless you switch it back on (cards with 20 GB or more keep it).
+- What the launcher changes for it, and puts back with **Remove**: in its own copy of Proton, Wine's name is hidden
+  from dgVoodoo in 21 files (dgVoodoo crashes under Wine otherwise); Microsoft's shader compiler
+  (`d3dcompiler_47.dll`) goes into the game's Proton prefix; and Clarity's feeder is replaced by a build with a fix
+  for Proton ([Zadagast/DLSS5-Feeder](https://github.com/Zadagast/DLSS5-Feeder)). A Proton update is prepared again
+  at the next PLAY.
+- Clarity's own settings menu (Ctrl+F9, then F6) does not open under Proton; `/dlss5` and the launcher's page are
+  the way to its settings here.
+
 ## If something goes wrong
 - Logs are in the `logs` folder. Send `logs/ashita.log`, `logs/proton-setup.log` and `logs/xi_map.log` with a report.
 - SYSTEM > Linux > **Write Proton logs** makes Proton write `logs/steam-*.log` too (big, only while you need it).

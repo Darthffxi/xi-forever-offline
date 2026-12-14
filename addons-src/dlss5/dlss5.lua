@@ -139,7 +139,7 @@ local function load_files(first)
     S.strength[1]  = clamp(get(ini, 'DlssNr', 'Intensity'), 0, 2, 1.0);
     S.sharpness[1] = clamp(get(cfg, nil, 'work_sharpness'), 0, 1, 0.3);
     if first then
-        S.relight[1] = (get(ini, 'DlssNr', 'Enabled') or 'true'):lower() ~= 'false';
+        S.relight[1] = (get(ini, 'DlssNr', 'Enabled') or 'true'):lower() == 'true';      -- "auto" is off there
         S.style      = math.floor(clamp(get(ini, 'DlssNr', 'Style'), 0, 2, 0));
         S.at_start   = S.strength[1];
     end
@@ -273,12 +273,22 @@ local function watch()
     end
 end
 
+local function starting()
+    if os.clock() >= S.busy_until and not S.applying then return false; end
+    say('DLSS 5 is starting again. Try in a moment.');
+    return true;
+end
+
 local function set_relight(on)
+    if starting() then S.relight[1] = not on; return; end
+    S.relight[1] = on;
     press({ VK.CTRL, VK.SHIFT, on and (VK.F3 + 1 + S.style) or VK.F3 });
     save(ini_path(), 'DlssNr', 'Enabled', on and 'true' or 'false');
 end
 
 local function set_style(style)
+    if starting() then return; end
+    S.relight[1], S.style = true, style;        -- now, not when watch() sees the key: the next click builds on it
     press({ VK.CTRL, VK.SHIFT, VK.F3 + 1 + style });
     save(ini_path(), 'DlssNr', 'Style', tostring(style));
     save(ini_path(), 'DlssNr', 'Enabled', 'true');
@@ -287,6 +297,7 @@ end
 -- Back to Clarity's look. The launcher writes what that is for this install (config\\addons\\dlss5\\defaults.txt,
 -- launcher_dlss5.sync_addon); without the file, Clarity 1.3.3's values. Strength still wants "Apply now".
 local function defaults()
+    if starting() then return; end
     local text = read(AshitaCore:GetInstallPath():gsub('[\\/]+$', '') .. '\\config\\addons\\dlss5\\defaults.txt');
     local relight = clamp(get(text, nil, 'relight'), 0, 1, 1) >= 1;
     S.style = math.floor(clamp(get(text, nil, 'style'), 0, 2, 2));
