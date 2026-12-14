@@ -49,7 +49,7 @@ local HOLD = 0.20;          -- seconds a pressed shortcut is held: the helper lo
 local S = {
     shown = { false }, found = false, at_start = nil,
     relight = { true }, style = 0, strength = { 1.0 }, sharpness = { 0.3 },
-    applying = nil, no_restart = true, busy_until = 0,
+    applying = nil, no_restart = true, busy_until = 0, park_until = 0, park_next = 0, game = nil,
     was = {}, queue = {}, down = nil, release_at = 0, note = nil, note_until = 0, read_at = 0,
 };
 
@@ -145,6 +145,7 @@ local function load_files(first)
 end
 
 -- ------------------------------------------------------------------------------------------------ apply now
+local user32;       -- Windows' user32, set further down (the shortcuts)
 local function restart_path() return boot() .. '\\dlss5-feed.restart'; end
 local say;
 
@@ -162,6 +163,23 @@ local function apply_now()
     if not f then say('The bootloader folder cannot be written to. Strength applies at the next PLAY.'); return; end
     f:close();
     S.applying = os.clock();
+    pcall(function() S.game = user32.GetForegroundWindow(); end);     -- the game's window: the click was in it
+end
+
+-- The helper that starts again puts its window behind the game, as the first one does, but by then the game's
+-- window is long there and the desktop may stack the new one on top ("it popped up by itself"). While it starts,
+-- twice a second: the helper's window to the bottom, the game's back to the top. Nothing is activated or moved.
+local function park(now)
+    if not user32 or now > S.park_until or now < S.park_next then return; end
+    S.park_next = now + 0.5;
+    pcall(function()
+        local ffi = require('ffi');
+        local helper = user32.FindWindowA('dlss5feedhost', nil);
+        if helper ~= nil then
+            user32.SetWindowPos(helper, ffi.cast('void*', 1), 0, 0, 0, 0, 0x0013);       -- HWND_BOTTOM; no size, move, activate
+        end
+        if S.game ~= nil then user32.BringWindowToTop(S.game); end
+    end);
 end
 
 -- Every frame while a restart is asked for: the file gone means the feeder took it.
@@ -170,6 +188,7 @@ local function applying()
     local f = io.open(restart_path(), 'rb');
     if not f then
         S.applying, S.busy_until = nil, os.clock() + STARTING;
+        S.park_until, S.park_next = os.clock() + STARTING + 8, 0;
         load_files(true);               -- the helper starts with what the files say: that is what is on now
         say(('Starting again with strength %.2f. The picture is plain for a few seconds.'):format(S.strength[1]));
     else
@@ -183,7 +202,6 @@ local function applying()
 end
 
 -- ------------------------------------------------------------------------------------------------ the shortcuts
-local user32;
 do
     local ok, ffi = pcall(require, 'ffi');
     if ok then
@@ -191,6 +209,10 @@ do
             ffi.cdef[[
                 void __stdcall keybd_event(unsigned char bVk, unsigned char bScan, unsigned long dwFlags, uintptr_t dwExtraInfo);
                 short __stdcall GetAsyncKeyState(int vKey);
+                void* __stdcall FindWindowA(const char* cls, const char* title);
+                void* __stdcall GetForegroundWindow(void);
+                int __stdcall SetWindowPos(void* hwnd, void* after, int x, int y, int cx, int cy, unsigned int flags);
+                int __stdcall BringWindowToTop(void* hwnd);
             ]];
         end);
         local ok2, lib = pcall(ffi.load, 'user32');
@@ -385,6 +407,7 @@ ashita.events.register('d3d_present', 'dlss5_present', function ()
     pump(now);
     watch();
     applying();
+    park(now);
     if not S.shown[1] then pointer(false); return; end
     if now - S.read_at > 2 and not (has('IsAnyItemActive') and imgui.IsAnyItemActive()) then
         S.read_at = now;                -- the launcher's page or Clarity's own menu may have written the files
