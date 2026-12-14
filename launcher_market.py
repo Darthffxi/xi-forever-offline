@@ -201,10 +201,18 @@ def _set_gil(cur, charid, value):
                 (max(0, min(999999999, int(value))), charid, GIL))
 
 
-def apply(cur, charid, name, orders, deliver, item_name, fees, hardcore=0, unsold=None, now=None):
+TROVE_BAG = "XITrove"       # (the name the card gives the trove in Market > My bags, launcher_armory.build_card)
+
+
+def apply(cur, charid, name, orders, deliver, item_name, fees, hardcore=0, unsold=None, now=None, trove=None):
     """Takes one report's orders into the database. deliver(cur, charid, name, {item: count}) sends bought items home;
     item_name(id) -> its name. Returns the lines for the phone. unsold: the empty buyer_name of this database (None or
-    "", ah_sim.unsold_buyer)."""
+    "", ah_sim.unsold_buyer).
+    trove (2026-12-13, Hasuko: "App is also eating AH items"): XITrove switched on, {"count": f(item) -> how many plain
+    pieces the trove holds, "take": f(item, n, seq) -> how many it took, "put": f(item, n, seq) -> how many went back}.
+    A sell from the phone's XITrove bag is taken from the trove with it. Before, that bag's name was not one of
+    BAG_NAMES and the listing was taken from the Inventory instead: a copy carried in the Inventory vanished while the
+    trove kept its own. A bag name the launcher doesn't know now lists nothing."""
     now = int(now or time.time())
     orders = clean_orders(orders)
     lines = []
@@ -213,7 +221,7 @@ def apply(cur, charid, name, orders, deliver, item_name, fees, hardcore=0, unsol
     if hardcore in (1, 2, 3):
         return [f"{name} is a hardcore character: there is no auction house for them. Nothing was bought or sold."]
     nm = item_name
-    for o in orders["sells"]:
+    for oi, o in enumerate(orders["sells"]):
         item, stack, price = o["item"], o["stack"], o["price"]
         what = f"{nm(item)}{' (stack)' if stack else ''}"
         info = _one(cur, "SELECT stackSize, flags FROM item_basic WHERE itemid = ?", (item,))
@@ -227,7 +235,14 @@ def apply(cur, charid, name, orders, deliver, item_name, fees, hardcore=0, unsol
         if stack and size <= 1:
             lines.append(f"Not listed: {nm(item)} doesn't come in stacks.")
             continue
-        for _ in range(o["count"]):
+        from_trove = o["bag"] == TROVE_BAG
+        if from_trove and trove is None:
+            lines.append(f"Not listed: {what} - XITrove is switched off in the launcher.")
+            continue
+        if not from_trove and o["bag"] not in BAG_IDS:
+            lines.append(f"Not listed: {what} - the launcher doesn't know the bag \"{o['bag']}\".")
+            continue
+        for k in range(o["count"]):
             limit = int(fees.get("AH_LIST_LIMIT", 7) or 0)
             if limit:
                 n = _one(cur, "SELECT COUNT(*) FROM auction_house WHERE seller = ? AND sale = 0", (charid,))
@@ -235,7 +250,28 @@ def apply(cur, charid, name, orders, deliver, item_name, fees, hardcore=0, unsol
                     lines.append(f"Not listed: {what} - you already have {limit} things on the auction house (the game's limit).")
                     break
             need = size if stack else 1
-            loc = BAG_IDS.get(o["bag"], 0)
+            if from_trove:
+                if int(trove["count"](item) or 0) < need:
+                    lines.append(f"Not listed: {what} - not enough left in your XITrove.")
+                    break
+                fee = listing_fee(price, stack, fees)
+                gil = _gil(cur, charid)
+                if gil < fee:
+                    lines.append(f"Not listed: {what} - the fee is {fee:,} gil and you have {gil:,}.")
+                    break
+                seq = f"s{oi}.{k}"
+                took = int(trove["take"](item, need, seq) or 0)
+                if took < need:                   # (the trove changed under us: what was taken goes back, nothing is listed)
+                    if took:
+                        trove["put"](item, took, f"r{oi * 12 + k}.")
+                    lines.append(f"Not listed: {what} - not enough left in your XITrove.")
+                    break
+                _set_gil(cur, charid, gil - fee)
+                cur.execute("INSERT INTO auction_house (itemid, stack, seller, seller_name, date, price, buyer_name, sale, sell_date) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)", (item, stack, charid, name, now, price, unsold))
+                lines.append(f"Listed {what} for {price:,} gil (fee {fee:,}).")
+                continue
+            loc = BAG_IDS[o["bag"]]
             worn = {(int(c), int(s)) for c, s in _all(cur, "SELECT containerid, slotid FROM char_equip WHERE charid = ?", (charid,))}
             rows = [r for r in _all(cur, "SELECT location, slot, quantity FROM char_inventory WHERE charid = ? AND itemId = ? AND location = ? "
                                          "ORDER BY quantity DESC", (charid, item, loc)) if (int(r[0]), int(r[1])) not in worn]

@@ -802,10 +802,13 @@ class CrystalOptionsPage(cr.CrystalPage):
         elif isinstance(item, (tk.Entry, ttk.Entry, tk.Spinbox, ttk.Spinbox)):
             name = str(item.cget("textvariable"))
             if name:
-                # (2026-12-13, a Steam Deck player: the add-on search did nothing) the box shares the real box's variable by
-                # its name. A tk.StringVar(name=...) made here was thrown away after drawing, and tkinter unsets the Tcl
-                # variable of a thrown-away Variable, which took the real page's trace with it (the list never filtered)
-                self.box(right - size, mid, name, size, on, None, tag)
+                # (2026-12-12, Hurami: the DLSS 5 Install button stayed off with both files picked) a second Python
+                # variable under the real one's name must never be thrown away: when Python frees it, Tk unsets the
+                # variable and the real page stops hearing its changes. One per name, kept for the page's life.
+                kept = self.__dict__.setdefault("_real_vars", {})
+                if name not in kept:
+                    kept[name] = tk.StringVar(self, name=name)
+                self.box(right - size, mid, kept[name], size, on, None, tag)
         elif is_link(item):
             words = label_words(item)
             link = s.create_text(right, mid, text=words, anchor="e", fill=pal.GLOW if on else pal.DIM, font=(pal.font, 9, "underline"),

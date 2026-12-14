@@ -121,5 +121,61 @@ class AppTrovePut(unittest.TestCase):
         self.assertEqual(sorted(r[0] for r in cur.execute("SELECT quantity FROM warehouse_item WHERE itemid = 17386")), [1, 1, 1])
 
 
+class AppTroveExtraBytes(unittest.TestCase):
+    """(2026-12-13, Hasuko, Amikron) XITrove calls a stack with anything but 24 extra bytes invalid ("corrupt") and never
+    hands it out: what the app puts in must carry them, and what it put in before is mended at PLAY."""
+
+    def test_put_writes_24_zero_bytes(self):
+        cur = world().cursor()
+        self.assertEqual(T.put(cur, 1, 4401, 30, 12, "rep-3", "f4401"), 30)
+        extras = [bytes(r[0]) if r[0] is not None else None for r in cur.execute("SELECT extra FROM warehouse_item WHERE itemid = 4401")]
+        self.assertEqual(extras, [bytes(24)] * 3)
+        T.put(cur, 1, 640, 7, 12, "rep-4", "f640")                         # fills the plain stack of 5 (and its NULL neighbour is over-full)
+        for qty, extra in cur.execute("SELECT quantity, extra FROM warehouse_item WHERE itemid = 640 AND owner = '' AND signature = ''"):
+            if qty == 12:
+                self.assertEqual(bytes(extra), bytes(24))
+
+    def _broken(self, lock=""):
+        """A trove as v0.4.24 left it: two app-made stacks with NULL extra, one of them in a hardcore trove."""
+        conn = world(lock=lock)
+        cur = conn.cursor()
+        for owner, item, qty in (("", 4401, 12), ("1:5", 4402, 3)):
+            cur.execute("INSERT INTO warehouse_item (accid, owner, itemid, quantity, signature, extra, from_charid) VALUES (1000, ?, ?, ?, '', NULL, 1)",
+                        (owner, item, qty))
+            cur.execute("INSERT INTO warehouse_log (accid, actor_charid, reqid, op, params, result, item_row, inv_slot, itemid, quantity, "
+                        "signature, extra, gen, rev) VALUES (1000, 1, ?, 'app', ?, 'x', ?, 0, ?, ?, '', NULL, 0, 7)",
+                        (f"appold-{item}", f"char=1|item={item}|qty={qty}|src=xifo-app|dir=in", cur.lastrowid, item, qty))
+        conn.commit()
+        return conn
+
+    def test_repair_mends_only_app_rows(self):
+        conn = self._broken()
+        cur = conn.cursor()
+        self.assertEqual(T.repair(cur), 2)
+        mended = {r[0]: bytes(r[1]) for r in cur.execute("SELECT itemid, extra FROM warehouse_item WHERE itemid IN (4401, 4402)")}
+        self.assertEqual(mended, {4401: bytes(24), 4402: bytes(24)})
+        untouched = cur.execute("SELECT COUNT(*) FROM warehouse_item WHERE extra IS NULL AND itemid IN (640, 4096, 17396, 17386)").fetchone()
+        self.assertEqual(untouched, (6,))                                  # rows the app never wrote stay as they are
+        log = cur.execute("SELECT op, actor_charid, reqid, itemid, rev FROM warehouse_log WHERE reqid LIKE 'appfix-%' ORDER BY id").fetchall()
+        self.assertEqual([r[:2] + r[3:] for r in log], [("app", 1, 4401, 8), ("app", 1, 4402, 9)])
+        self.assertEqual(cur.execute("SELECT rev FROM warehouse_account").fetchone(), (9,))
+        self.assertEqual(T.repair(cur), 0)                                 # once only
+
+    def test_repair_leaves_locked_and_counts_still_work(self):
+        cur = self._broken(lock="locked").cursor()
+        self.assertEqual(T.repair(cur), 0)
+        cur = self._broken().cursor()
+        T.repair(cur)
+        self.assertEqual(T.counts(cur, 1)[4401], 12)                       # still a plain stack for the app
+
+    def test_repair_world_commits_and_says_so(self):
+        conn = self._broken()
+        said = []
+        self.assertEqual(T.repair_world(conn, said.append), 2)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM warehouse_item WHERE itemid IN (4401, 4402) AND extra IS NULL").fetchone(), (0,))
+        self.assertIn("2 stacks", said[0])
+        self.assertEqual(T.repair_world(Z.world(), said.append), 0)          # no XITrove tables: nothing, no error
+
+
 if __name__ == "__main__":
     unittest.main()
