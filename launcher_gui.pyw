@@ -4883,6 +4883,15 @@ class App(tk.Tk):
             self.rates = launcher_hardcore_gui.before_play(self, self.rates)
         except Exception as e:
             self.say(f"Hardcore: {e}")
+        self.dlss5_kept = {}
+        try:                                   # (2026-12-13, Zadagast) DLSS 5 on: no chat AI on the card, for this session
+            import launcher_dlss5              # only (rates.json above stays your own; see launcher_dlss5.session_rates)
+            self.rates, self.dlss5_kept = launcher_dlss5.session_rates(HERE, self.rates)
+            if self.dlss5_kept:
+                self.say("DLSS 5 is on: squad and crowd chat use written lines this session (the chat AI would take the "
+                         "card's memory DLSS 5 needs).")
+        except Exception as e:
+            self.say(f"DLSS 5: {e}")
         if self.graphics_tab is not None:
             self.graphics = self.graphics_tab.collect()
             try:
@@ -5452,7 +5461,7 @@ class App(tk.Tk):
             self.rates["bots_head_start"], self.rates["bots_head_start_done"] = False, True
             self.rates_tab.head_start_done = True
             try:
-                core.save_rates(HERE, self.rates)
+                core.save_rates(HERE, dict(self.rates, **getattr(self, "dlss5_kept", {})))   # your own AI choices, not this session's
             except OSError:
                 pass
             self.say("Bot head start: on. The starting bots get a few months of history as they log in.")

@@ -450,5 +450,34 @@ class LinuxProton(unittest.TestCase):
             self.assertEqual(self.read(n), b)
         self.assertEqual(open(os.path.join(self.sys, "d3dcompiler_47.dll"), "rb").read(), self.files["d3dcompiler_47.dll"])
 
+class ChatAi(unittest.TestCase):
+    """While DLSS 5 is on the chat AI stays off the card (session_rates)."""
+
+    def kit(self, state):
+        kit = tempfile.mkdtemp()
+        if state is not None:
+            d.save_state(kit, state)
+        return kit
+
+    def test_on_small_card(self):
+        rates, kept = d.session_rates(self.kit({"enabled": True}), {"crowds_chat_ai": True, "bots": True}, memory=12282)
+        self.assertEqual((rates["crowds_chat_ai"], rates["squad_chat_written"]), (False, True))
+        self.assertEqual(kept, {"crowds_chat_ai": True, "squad_chat_written": False})
+        import launcher_core as core
+        self.assertFalse(core.needs_ai(rates))
+
+    def test_left_alone(self):
+        mine = {"crowds_chat_ai": True}
+        for kit, memory in ((self.kit(None), 12282), (self.kit({"enabled": False}), 12282), (self.kit({"enabled": True}), 24564)):
+            self.assertEqual(d.session_rates(kit, mine, memory=memory), (mine, {}))
+
+    def test_unknown_card_counts_as_small(self):
+        self.assertTrue(d.session_rates(self.kit({"enabled": True}), {}, memory=0)[1])
+
+    def test_card_memory(self):
+        self.assertEqual(d.card_memory_mb(lambda: "12282\n24564\n"), 24564)
+        self.assertEqual(d.card_memory_mb(lambda: "no card"), 0)
+
+
 
 unittest.main()

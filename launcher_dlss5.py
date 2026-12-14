@@ -491,6 +491,39 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
     return state
 
 
+# (2026-12-13, Zadagast: 7 fps with DLSS 5 on an RTX 4070 SUPER, 58 fps with the chat AI kept away) the local AI model
+# (Ollama) takes about 9 GB of the card's memory when the world starts; DLSS 5's relighting model then has no room on a
+# 12 GB card and each frame takes 70-140 ms instead of 8. While DLSS 5 is on, nothing talks through the AI: the squad
+# uses its written lines and the crowds theirs. A card with AI_ROOM_MB or more holds both and is left alone.
+AI_ROOM_MB = 20000
+
+
+def card_memory_mb(run=None):
+    """The NVIDIA card's memory in MB (the largest card), or 0 when nvidia-smi has no answer."""
+    try:
+        if run is None:
+            import subprocess
+            out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], capture_output=True,
+                                 text=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        else:
+            out = run()
+        return max([int(x) for x in out.split() if x.isdigit()], default=0)
+    except Exception:
+        return 0
+
+
+def session_rates(kit, rates, memory=None):
+    """(the rates for this session, what was changed {key: your own value}): no AI chat while DLSS 5 is on."""
+    state = load_state(kit)
+    if not state or not state.get("enabled", True):
+        return rates, {}
+    if (card_memory_mb() if memory is None else memory) >= AI_ROOM_MB:
+        return rates, {}
+    wanted = {"crowds_chat_ai": False, "squad_chat_written": True}
+    changed = {k: rates.get(k, k == "crowds_chat_ai") for k, v in wanted.items() if bool(rates.get(k, k == "crowds_chat_ai")) != v}
+    return (dict(rates, **wanted), changed) if changed else (rates, {})
+
+
 def load_state(kit):
     try:
         with open(os.path.join(kit, STATE_FILE), encoding="utf-8") as f:
@@ -654,7 +687,8 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
     tk.Label(page, text="DLSS anti-aliasing and DLSS 5's AI relighting, through FFXI-DLSS5-Clarity. NVIDIA RTX cards only "
                         "(RTX 30 or newer is best). It is heavy, and a \"DLSS 5 Feed host\" window opens beside the game. "
-                        "Close the squad chat AI (Ollama) while you use it; with TrueFPS, cap it at 30 fps." +
+                        "While it is on, squad and crowd chat use written lines (the chat AI needs the card's memory). "
+                        "With TrueFPS, cap it at 30 fps." +
                         (" While it is installed the Shaders page stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
     status_label = tk.Label(page, textvariable=status, bg=BG, fg=ACCENT, font=(UI, 11, "bold"))
