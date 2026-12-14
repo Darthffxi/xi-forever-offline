@@ -747,7 +747,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             var.set(os.path.normpath(chosen))
 
     old_driver = "" if IS_WINDOWS else driver_note(linux_driver())      # once: the driver doesn't change under the launcher
-    looked, offered = set(), [""]
+    offered = [""]
 
     def refresh(*_):
         state = load_state(kit)
@@ -768,15 +768,15 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             remove_btn.configure(state="disabled" if busy[0] else "normal")
             return
         status.set("Status: not installed")
-        if not dlssnr.get() and k not in ("none", "") and k not in looked:      # once per card choice: the Downloads folder
-            looked.add(k)
+        if not dlssnr.get() and k not in ("none", ""):                          # the Downloads folder (watch() comes back here)
             in_downloads = find_dlssnr(k)
             if in_downloads:
                 offered[0] = in_downloads
                 dlssnr.set(in_downloads)
                 return                  # setting the box calls this again
         problems, notes = check_dlls(k, dlss.get().strip(), dlssnr.get().strip()) if (dlss.get() or dlssnr.get() or k == "none") \
-            else (["Pick your nvngx_dlssnr.dll (step 2)."], [])
+            else (["You need one file the launcher can't download: nvngx_dlssnr.dll. Get it from the RenoDX Discord (button "
+                   "below, #dlss5 channel) and save it in your Downloads folder. This page picks it up by itself."], [])
         if not problems and offered[0] and offered[0] == dlssnr.get():
             notes.insert(0, "Found nvngx_dlssnr.dll in your Downloads folder.")
         if not problems:
@@ -868,6 +868,12 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             found.append([])
     threading.Thread(target=detect, daemon=True).start()
     page.after(100, show_cards)
+
+    def watch():        # the player went to fetch the file: look in Downloads again every few seconds until it is there
+        if not busy[0] and not dlssnr.get() and not load_state(kit):
+            refresh()
+        page.after(4000, watch)
+    page.after(4000, watch)
     page.bind("<Visibility>", lambda _e: refresh())   # the Graphics page may have changed meanwhile
     refresh()
     return page
