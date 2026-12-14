@@ -684,7 +684,7 @@ def repair_for_restore(state, log=print):
         else:
             (bad if os.path.isfile(full) else missing).append(rel)
     if fixed:
-        log("DLSS 5: put back %d file(s) that had changed since installation." % fixed)
+        log("DLSS 5: %d file(s) set back to how Install left them first (normal: the game and this launcher change them)." % fixed)
     return fixed, bad, missing
 
 
@@ -878,6 +878,9 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
 
     old_driver = "" if IS_WINDOWS else driver_note(linux_driver())      # once: the driver doesn't change under the launcher
 
+    found = []              # the card lookup's answer (detect, below)
+    looked = [False]        # ... and whether the page has taken it in (show_cards)
+
     def refresh(*_):
         state = load_state(kit)
         k = key()
@@ -897,6 +900,10 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             remove_btn.configure(state="disabled" if busy[0] else "normal")
             return
         status.set("Status: not installed")
+        if not looked[0]:                       # the card is still being looked up: no verdict yet (it flashed "needs an RTX card")
+            verdict.configure(text="")
+            install_btn.configure(state="disabled")
+            return
         problems, notes = check_dlls(k, dlss.get().strip(), dlssnr.get().strip())
         if not problems:        # one line when all is well; what the file is only when it is in doubt
             notes = [n for n in notes if "right for" not in n and "works on RTX 50" not in n]
@@ -975,7 +982,6 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-10, Kenny Wong's report and fix) the lookup runs on a thread that only stores its answer: a thread may not call
     # page.after before the launcher's main loop runs (Tk raises "main thread is not in main loop" and the page stayed on
     # "Looking at your graphics card..."). The window checks for the answer itself.
-    found = []
 
     def show_cards():
         if not found:
@@ -983,6 +989,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             return
         names = found[0]
         best = best_class(names)
+        looked[0] = True
         if not card.get():
             card.set(dict(CARD_CHOICES)[best])
         seen.set(("Windows" if IS_WINDOWS else "Your system") + " reports: " + (", ".join(names) if names else "nothing (pick yours)"))
