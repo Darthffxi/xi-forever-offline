@@ -576,31 +576,34 @@ def session_rates(kit, rates, memory=None):
     return (dict(rates, **wanted), changed) if changed else (rates, {})
 
 
-QUIET_RESHADE = (("TutorialProgress", "4"), ("ShowFPS", "0"))
-
-
 def quiet_reshade(bootloader):
     """(2026-12-13, Zadagast: "the ReShade overlay at the top shouldn't be on by default") a new ReShade.ini shows
-    "ReShade is now installed successfully! Press 'F5' to start the tutorial." over the game until the tutorial is done,
-    and an fps counter in the corner. TutorialProgress=4 is "done", ShowFPS=0 is off; a value the player's own ReShade
-    already wrote is kept."""
-    changed = [_quiet_ini(os.path.join(bootloader, *rel)) for rel in (("ReShade.ini",), ("host64", "ReShade.ini"))]
-    return any(changed)      # host64: the DLSS 5 Feed host window runs its own ReShade, with the same banner
+    "ReShade is now installed successfully! Press ... to start the tutorial." over the picture until the tutorial is
+    done, and an fps counter in the corner. Both off, in the game's ReShade.ini and in the DLSS 5 Feed host window's
+    (host64, Clarity's own file, which ships with both on). A tutorial the player has started, and an fps counter in the
+    game's own ReShade.ini, stay as they are."""
+    changed = [_quiet_ini(os.path.join(bootloader, "ReShade.ini"), False),
+               _quiet_ini(os.path.join(bootloader, "host64", "ReShade.ini"), True)]
+    return any(changed)
 
 
-def _quiet_ini(path):
+def _quiet_ini(path, counter_too):
     if not os.path.isfile(path):
         return False
     with open(path, encoding="utf-8", errors="replace", newline="") as f:
-        text = f.read()
-    end = "\r\n" if "\r\n" in text else "\n"
-    lines = "".join(k + "=" + v + end for k, v in QUIET_RESHADE if not re.search(r"(?mi)^%s=" % k, text))
-    if not lines:
-        return False
-    if re.search(r"(?mi)^\[OVERLAY\]\r?$", text):
+        old = f.read()
+    end = "\r\n" if "\r\n" in old else "\n"
+    text = re.sub(r"(?mi)^TutorialProgress=0(\r?)$", r"TutorialProgress=4\1", old)       # 0: never started; 4: done
+    if counter_too:
+        text = re.sub(r"(?mi)^ShowFPS=[1-9]\d*(\r?)$", r"ShowFPS=0\1", text)
+    lines = "".join(k + "=" + v + end for k, v in (("TutorialProgress", "4"), ("ShowFPS", "0"))
+                    if not re.search(r"(?mi)^%s=" % k, text))
+    if lines and re.search(r"(?mi)^\[OVERLAY\]\r?$", text):
         text = re.sub(r"(?mi)^(\[OVERLAY\]\r?\n)", lambda m: m.group(1) + lines, text, count=1)
-    else:
+    elif lines:
         text = text.rstrip("\r\n") + end + end + "[OVERLAY]" + end + lines
+    if text == old:
+        return False
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     return True

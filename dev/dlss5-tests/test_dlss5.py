@@ -525,10 +525,12 @@ class QuietReshade(unittest.TestCase):
 
     def test_helper_window_too(self):
         folder = tempfile.mkdtemp(); os.makedirs(os.path.join(folder, "host64"))
+        shipped = "[OVERLAY]\r\nShowFPS=2\r\nTutorialProgress=0\r\n"                      # as Clarity ships host64\\ReShade.ini
         for rel in ("ReShade.ini", "host64/ReShade.ini"):
-            open(os.path.join(folder, rel), "w", newline="").write("[OVERLAY]\r\nClockFormat=0\r\n")
+            open(os.path.join(folder, rel), "w", newline="").write(shipped)
         self.assertTrue(d.quiet_reshade(folder))
-        self.assertIn("TutorialProgress=4", open(os.path.join(folder, "host64", "ReShade.ini")).read())
+        self.assertEqual(open(os.path.join(folder, "host64", "ReShade.ini"), newline="").read(), "[OVERLAY]\r\nShowFPS=0\r\nTutorialProgress=4\r\n")
+        self.assertEqual(open(os.path.join(folder, "ReShade.ini"), newline="").read(), "[OVERLAY]\r\nShowFPS=2\r\nTutorialProgress=4\r\n")
         self.assertFalse(d.quiet_reshade(folder))
 
     def test_own_values_kept(self):
