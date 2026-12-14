@@ -2,6 +2,18 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.25 · 13 December 2026
+
+### New
+• An Anniversary Ring for every character that has none: one in the delivery box at the next log in, once per character, hardcore characters included. Thanks TOS King Tae.
+• Auction house: rare notorious monster drops are priced by hand next to their closest HorizonXI items (Areion Boots, Hermes' Sandals, the eight elemental grips, Rapture Earring, Murasame, Reviler's Helm, the four sky god winds), and Herald's Gaiters at 15,000,000. Old cheap listings restock at the new prices.
+
+### Fixes
+• XITrove: what the XIFO app and Ventures put in the trove in v0.4.24 could show as invalid data. Those stacks are mended at the next PLAY. Thanks Hasuko and Amikron.
+• XIFO app auction house: a sale from the phone's XITrove bag comes out of the trove, not the Inventory, and bought items go into the trove first. Thanks Hasuko and koaka_koala.
+• OPTIONS > DLSS 5: the Install button works again once both NVIDIA files are picked.
+• OPTIONS > Controller: your settings are kept when the launcher is closed without PLAY.
+
 ## v0.4.24 · 12 December 2026
 
 ### New
