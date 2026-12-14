@@ -786,6 +786,13 @@ def sync_addon(kit, ashita_dir, boot_name, log=print):
     if want and os.path.isdir(src):
         shutil.copytree(src, dst, dirs_exist_ok=True)
     want = want and os.path.isfile(os.path.join(dst, ADDON + ".lua"))
+    if want:                    # what the window's Defaults button goes back to: Clarity's look, as this install has it
+        look = clarity_look(state)
+        folder = os.path.join(ashita_dir, "config", "addons", ADDON)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "defaults.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("relight=%d\nstyle=%d\nstrength=%.2f\nsharpness=%.2f\n"
+                    % (1 if look["relight"] else 0, look["style"], look["strength"], look["sharpness"]))
     manager = core.ScriptManager(ashita_dir, boot_name)
     manager.prepare()
     if (ADDON in {a.lower() for a in manager.enabled("addon")}) != want:
@@ -1015,7 +1022,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         cb.grid(row=row, column=1, sticky="w", padx=6, pady=1)
         cb.bind("<<ComboboxSelected>>", lambda _e, n=name, c=choices, v=var: set_look(**{n: dict(c)[v.get()]}) if v.get() in dict(c) else None)
         look_boxes[name] = (cb, var, choices)
-    reset_btn = tk.Button(there, text="Clarity's look", bg=PANEL2, fg=FG, relief="flat", padx=12, pady=4,
+    reset_btn = tk.Button(there, text="Defaults", bg=PANEL2, fg=FG, relief="flat", padx=12, pady=4,
                           command=lambda: set_look(**clarity_look(load_state(kit) or {})))
     reset_btn.pack(anchor="w", pady=(0, 6))
 

@@ -690,6 +690,8 @@ class Addon(unittest.TestCase):
         self.assertTrue(self.sync()); self.assertEqual(self.manager.on, {"dlss5"})
         self.assertTrue(os.path.isfile(os.path.join(self.ashita, "addons", "dlss5", "dlss5.lua")))
         self.assertEqual(len(self.said), 1); self.sync(); self.assertEqual(len(self.said), 1)        # said once
+        self.assertEqual(open(os.path.join(self.ashita, "config", "addons", "dlss5", "defaults.txt")).read(),
+                         "relight=1\nstyle=2\nstrength=1.30\nsharpness=0.49\n")                         # for the window's Defaults
         d.save_state(self.kit, {"version": "1.3.3", "enabled": False, "bootloader": self.ashita})
         self.assertFalse(self.sync()); self.assertEqual(self.manager.on, set())
 

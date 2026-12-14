@@ -26,6 +26,7 @@ the chat log what it did.
   /dlss5                      show or hide the window
   /dlss5 on | off             AI relighting
   /dlss5 default | natural | cinematic
+  /dlss5 defaults             back to Clarity's look (the window's Defaults button)
   /dlss5 panel                Clarity's own panel (Ctrl+F9), for everything else
 
 The launcher loads this add-on with the game while DLSS 5 is on (launcher_dlss5.sync_addon).
@@ -283,6 +284,20 @@ local function set_style(style)
     save(ini_path(), 'DlssNr', 'Enabled', 'true');
 end
 
+-- Back to Clarity's look. The launcher writes what that is for this install (config\\addons\\dlss5\\defaults.txt,
+-- launcher_dlss5.sync_addon); without the file, Clarity 1.3.3's values. Strength still wants "Apply now".
+local function defaults()
+    local text = read(AshitaCore:GetInstallPath():gsub('[\\/]+$', '') .. '\\config\\addons\\dlss5\\defaults.txt');
+    local relight = clamp(get(text, nil, 'relight'), 0, 1, 1) >= 1;
+    S.style = math.floor(clamp(get(text, nil, 'style'), 0, 2, 2));
+    S.strength[1], S.sharpness[1] = clamp(get(text, nil, 'strength'), 0, 2, 1.3), clamp(get(text, nil, 'sharpness'), 0, 1, 0.49);
+    save(ini_path(), 'DlssNr', 'Intensity', ('%.6f'):format(S.strength[1]));
+    save(cfg_path(), nil, 'work_sharpness', ('%.2f'):format(S.sharpness[1]));
+    save(ini_path(), 'DlssNr', 'Style', tostring(S.style));
+    S.relight[1] = relight;
+    set_relight(relight);               -- presses the style's own shortcut when it is on
+end
+
 -- Clarity's own panel: the key it is set to (dlss5-feed.cfg cast_key / cast_mods; Ctrl+F9 as shipped).
 local function open_panel()
     local cfg = read(cfg_path());
@@ -379,6 +394,11 @@ local function draw()
     end
     imgui.Spacing();
 
+    if imgui.Button('Defaults') then defaults(); end
+    if has('IsItemHovered') and imgui.IsItemHovered() and has('SetTooltip') then
+        imgui.SetTooltip('Back to how DLSS 5 comes: relighting on, Cinematic, strength 1.30, sharpness 0.49.');
+    end
+    imgui.SameLine();
     if imgui.Button('More settings') then open_panel(); end
     if has('IsItemHovered') and imgui.IsItemHovered() and has('SetTooltip') then
         imgui.SetTooltip('Clarity\'s own panel. Press F6 in it for every setting; the same button closes it.');
@@ -434,9 +454,11 @@ ashita.events.register('command', 'dlss5_command', function (e)
         set_relight(what == 'on');
     elseif what == 'default' or what == 'natural' or what == 'cinematic' then
         set_style(what == 'default' and 0 or what == 'natural' and 1 or 2);
+    elseif what == 'defaults' then
+        defaults();
     elseif what == 'panel' then
         open_panel();
     else
-        say('/dlss5 (the window)  |  /dlss5 on | off  |  /dlss5 default | natural | cinematic  |  /dlss5 panel');
+        say('/dlss5 (the window)  |  /dlss5 on | off  |  /dlss5 default | natural | cinematic  |  /dlss5 defaults  |  /dlss5 panel');
     end
 end);
