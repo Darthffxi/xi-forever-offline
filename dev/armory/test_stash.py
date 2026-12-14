@@ -53,6 +53,23 @@ class Stash(unittest.TestCase):
         self.assertEqual(la.where_text(n), "19 in the Mog Safe, 13 in the Mog Sack, 2 in the delivery box")
         self.assertEqual(self.rows(db, "location = 0"), [])                              # never the inventory
 
+    def test_mog_locker_only_while_its_lease_runs(self):
+        # (2026-12-14, Miraglyth) a locker whose rent ran out keeps its size, but the game won't open it
+        import time
+        for expiry, where in ((int(time.time()) - la.VANADIEL_EPOCH + 86400, 4), (int(time.time()) - la.VANADIEL_EPOCH - 60, None),
+                              (None, None)):
+            db = world(safe=0, locker=5, sack=0)
+            db.execute("CREATE TABLE char_vars (charid INT, varname TEXT, value INT)")
+            if expiry is not None:
+                db.execute("INSERT INTO char_vars VALUES (1, 'mog-locker-expiry-timestamp', ?)", (expiry,))
+            la.deliver(db.cursor(), 1, "Castle", {CARP: 12}, "Phone Fishing")
+            locker = self.rows(db, "location = 4")
+            box = db.execute("SELECT itemid, quantity FROM delivery_box").fetchall()
+            if where == 4:
+                self.assertEqual((locker, box), ([(4, 1, CARP, 12)], []))
+            else:
+                self.assertEqual((locker, box), ([], [(CARP, 12)]))
+
     def test_rare_goes_to_the_box(self):
         db = world(safe=10)
         la.deliver(db.cursor(), 1, "Castle", {RARE_FISH: 1}, "Craftzilla")

@@ -465,16 +465,36 @@ class CardScreen(tk.Toplevel):
         self.app.hardcore_mode = mode if mode in (1, 2, 3, 4) else 0      # its mode's rules, as PLAY HARDCORE did
         self.app.hardcore_perma = bool(c.get("perma")) and mode == 4     # (2026-12-01) permadeath Randomized: its own rates
         second = self.second_pick
+        if second is not None and self.mode_clash(second, self.app.hardcore_mode):
+            second = self.second_pick = None
         self.close()
         self.app.start()
         if second is not None:
             _second_after_main(self.app, second.get("slot"), second.get("name"))
+
+    # (2026-12-14, Reika: the second window took a hardcore character, then the game sent it out) a session started from
+    # a card takes only that card's mode (hardcore.lua), the second window's character too: refuse the mismatch here
+    def mode_clash(self, c, session_mode):
+        mode = int(c.get("hc") or 0)
+        mode = mode if mode in (1, 2, 3, 4) else 0
+        if mode == int(session_mode or 0):
+            return False
+        names = {0: "a regular character", 1: "an Iron character", 2: "a Steel character", 3: "a Silver character",
+                 4: "a Randomized character"}
+        messagebox.showinfo(c.get("name") or "Second window",
+                            "%s is %s, and this session is for %s. Hardcore and Randomized characters only play in a "
+                            "session of their own mode, so both windows need the same kind of character."
+                            % (c.get("name") or "That character", names[mode], names.get(int(session_mode or 0), "another mode")),
+                            parent=self)
+        return True
 
     def picked_second(self, c):
         if c.get("perma") and c.get("dead"):
             self.picked(c)
             return
         if self.app.running:
+            if self.mode_clash(c, getattr(self.app, "hardcore_mode", 0)):
+                return
             self.close()
             _launch_second(self.app, int(c["slot"]), c.get("name"))
             return

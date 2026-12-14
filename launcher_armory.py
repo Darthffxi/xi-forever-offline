@@ -786,6 +786,19 @@ last_trove = [0]            # how many of the last deliver() went into XITrove
 EX = 0x4000
 
 
+VANADIEL_EPOCH = 1009810800         # earth_time.h: the Vana'diel epoch, in Unix seconds
+
+
+def locker_open(cur, charid, now=None):
+    """True while the character's Mog Locker lease runs (the game lets it be opened)."""
+    try:
+        row = _one(cur, "SELECT value FROM char_vars WHERE charid = ? AND varname = 'mog-locker-expiry-timestamp'", (charid,))
+    except Exception:                  # no char_vars table (a stand-in database): no lease to read
+        return False
+    expiry = int(row[0]) if row and row[0] is not None else 0
+    return expiry > 0 and expiry > int((time.time() if now is None else now) - VANADIEL_EPOCH)
+
+
 def stash(cur, charid, stacks, sizes, flags):
     """Puts what fits into the Mog House storage; returns {item: how many} still to deliver. Fills last_put."""
     last_put.clear()
@@ -795,6 +808,11 @@ def stash(cur, charid, stacks, sizes, flags):
     if not row:
         return stacks
     room = dict(zip((1, 4, 6, 7, 5), (int(v or 0) for v in row)))
+    # (2026-12-14, Miraglyth) the Mog Locker keeps its size after the rent runs out, but the game only opens it while the
+    # lease runs ("mog-locker-expiry-timestamp", seconds since the Vana'diel epoch, charutils::hasMogLockerAccess):
+    # catches put there after that could not be reached. Without a running lease the locker is skipped.
+    if not locker_open(cur, charid):
+        room[4] = 0
     left = dict(stacks)
     for loc, _col in STASH_ORDER:
         size = min(80, room.get(loc, 0))

@@ -660,7 +660,65 @@ def ensure_module_tables(cfg, server_dir, log=print, run=subprocess.run):
     if missing:
         log("Database: tables are missing (" + ", ".join(missing) + "); importing the add-on data again...")
         import_sql(mdb, port, pw, module_sql_files(server_dir), log=lambda m: None, run=run)
+    try:
+        repair_guild_points(cfg, server_dir, log=log, run=run)
+    except Exception as problem:         # a repair that cannot run never stops PLAY
+        log("Database: the guild point check was skipped (%s)." % problem)
     return missing
+
+
+# (2026-12-14, shandi235: "Woodworking is giving me 11 points today for Tarutaru Stool") Until v0.4.24 every start
+# imported the modules' SQL files again, and the era module's guild_item_points.sql divides the daily caps by 3 each
+# time it runs: a world played often had caps of a few points. The import bug is fixed, but the shrunk caps stayed.
+# One row tells: the Woodworkers' Tarutaru Stool (guild 1, item 92, pattern 2) has a cap of 8160 in sql/, 2720 after
+# the era's one division. Below what this install should have, the game's table and the era's division are put back.
+GUILD_PROBE = "SELECT max_points FROM guild_item_points WHERE guildid = 1 AND itemid = 92 AND pattern = 2"
+GUILD_ERA_SQL = os.path.join("modules", "era", "sql", "rov", "guild_item_points.sql")
+
+
+def guild_points_expected(server_dir):
+    """The probe row's cap this install should have: 8160, or 2720 with the era's division; None when unknown."""
+    import re
+    try:
+        with open(os.path.join(server_dir, "sql", "guild_item_points.sql"), encoding="utf-8", errors="replace") as handle:
+            m = re.search(r"VALUES \(1,92,\d+,\d+,(\d+),2\)", handle.read())
+    except OSError:
+        return None
+    if not m:
+        return None
+    base = int(m.group(1))
+    era = os.path.normcase(os.path.join(server_dir, GUILD_ERA_SQL)) in {os.path.normcase(p) for p in module_sql_files(server_dir)}
+    return (base // 3) if era else base
+
+
+def repair_guild_points(cfg, server_dir, log=print, run=subprocess.run):
+    """Puts the guild point caps back when they were shrunk by repeated imports. Returns True when it did."""
+    want = guild_points_expected(server_dir)
+    if not want:
+        return False
+    import launcher_trove
+    if launcher_trove.restore_pending() is not None:
+        return False
+    mdb, port, pw = cfg["mariadb_dir"], int(cfg.get("db_port", 3306)), cfg["db_pass"]
+    have = sql(mdb, port, cfg.get("db_user", DB_USER), pw, GUILD_PROBE, database=cfg.get("db_name", DB_NAME), run=run).strip()
+    if not have.isdigit() or int(have) >= want:
+        return False
+    log("Database: the guild points' daily caps had shrunk (an old import bug); putting them back...")
+    files = [os.path.join(server_dir, "sql", "guild_item_points.sql")]
+    if want != guild_points_expected_base(server_dir):
+        files.append(os.path.join(server_dir, GUILD_ERA_SQL))
+    import_sql(mdb, port, pw, files, log=lambda m: None, run=run)
+    return True
+
+
+def guild_points_expected_base(server_dir):
+    import re
+    try:
+        with open(os.path.join(server_dir, "sql", "guild_item_points.sql"), encoding="utf-8", errors="replace") as handle:
+            m = re.search(r"VALUES \(1,92,\d+,\d+,(\d+),2\)", handle.read())
+    except OSError:
+        return None
+    return int(m.group(1)) if m else None
 
 
 def create_account(mariadb_dir, port, db_password, login, password, run=subprocess.run):
