@@ -341,8 +341,14 @@ def create_mate(conn, charid, name, job, level):
     slot = next((s for s in range(1, MAX_SLOTS + 1) if s not in taken), None)
     if slot is None:
         raise ValueError(f"Your squad is full ({MAX_SLOTS}). Delete one first.")
-    _run(conn, "INSERT INTO squad_mate (charid, slot, name, race, face, nation, mjob, sjob, template) VALUES (?, ?, ?, 1, 0, 0, ?, 0, 0)",
-         (charid, slot, name, job))
+    # (2026-12-15, Discord Mechachu) a new mate is of its player's nation, not always San d'Oria (0)
+    try:
+        row = _all(conn, "SELECT nation FROM chars WHERE charid = ?", (charid,))
+        nation = int(row[0][0]) if row and row[0][0] is not None else 0
+    except Exception:
+        nation = 0
+    _run(conn, "INSERT INTO squad_mate (charid, slot, name, race, face, nation, mjob, sjob, template) VALUES (?, ?, ?, 1, 0, ?, ?, 0, 0)",
+         (charid, slot, name, nation, job))
     mate_id = int(_all(conn, "SELECT id FROM squad_mate WHERE charid = ? AND slot = ?", (charid, slot))[0][0])
     set_job_level(conn, mate_id, job, level, 0)
     return mate_id

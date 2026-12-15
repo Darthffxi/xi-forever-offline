@@ -193,6 +193,10 @@ local function load()
 end
 
 -- ---------------------------------------------------------------- the game's own item data
+-- (2026-12-15, Discord Zerikferil: a squad mate could not be given the Light Crossbow or the Crossbow Bolt) the server lets
+-- every job wear the level-1 crossbow and bolts (modules/custom/sql/all_jobs_crossbow.sql), but a game client whose item
+-- file was not changed (all_jobs_crossbow.py) still names only WAR, DRK and RNG, so the Gear lists left them out.
+local ALL_JOBS = { [17216] = true, [17335] = true, [17336] = true, [17339] = true };
 local function itemRes(id)
     local cached = res[id];
     if cached ~= nil then return cached or nil; end
@@ -204,6 +208,7 @@ local function itemRes(id)
         if name == nil or name == '' then return; end
         info = { id = id, name = tostring(name), level = tonumber(item.Level or 0) or 0, slots = tonumber(item.Slots or 0) or 0,
             jobs = tonumber(item.Jobs or 0) or 0 };
+        if ALL_JOBS[id] then info.jobs = 0x7FFFFE; end
     end);
     res[id] = info;
     return info or nil;
