@@ -230,6 +230,43 @@ class Prefix(unittest.TestCase):
                 self.skipTest("no Proton in this test kit")
             self.assertEqual(env["WINEDLLOVERRIDES"], "d3d9=n,b;" + ll.VC_OVERRIDES)
 
+    def test_dlss5_overrides(self):
+        """(2026-12-13) DLSS 5 installed: Proton loads dgVoodoo, ReShade and OptiScaler from beside the programs, NVAPI on."""
+        with tempfile.TemporaryDirectory() as kit:
+            cfg = self.make_kit(kit)
+            env = ll.game_env(kit, cfg, base={})
+            self.assertNotIn("d3d8", env["WINEDLLOVERRIDES"])
+            self.assertNotIn("PROTON_ENABLE_NVAPI", env)
+            open(os.path.join(kit, ll.DLSS5_STATE), "w").write("{}")
+            env = ll.game_env(kit, cfg, base={})
+            self.assertEqual(env["WINEDLLOVERRIDES"], ll.VC_OVERRIDES + ";" + ll.DLSS5_OVERRIDES)
+            self.assertIn("d3dcompiler_47", ll.DLSS5_OVERRIDES)
+            self.assertEqual(env["PROTON_ENABLE_NVAPI"], "1")
+            env = ll.game_env(kit, dict(cfg, proton_env={"PROTON_ENABLE_NVAPI": "0"}), base={})
+            self.assertEqual(env["PROTON_ENABLE_NVAPI"], "0")         # a tester's own value wins
+
+    def test_dlss5_proton(self):
+        """(2026-12-13) PLAY with DLSS 5 installed hides Wine's names from dgVoodoo in Proton's 32-bit files; PLAY after
+        Remove puts them back. A kit that never had DLSS 5 is not looked at."""
+        import launcher_dlss5_linux as dl
+        with tempfile.TemporaryDirectory() as kit:
+            cfg = self.make_kit(kit)
+            wine = os.path.join(kit, "proton", "GE-Proton11-11", dl.WINE_PROGRAMS)
+            os.makedirs(wine)
+            ntdll = os.path.join(wine, "ntdll.dll")
+            open(ntdll, "wb").write(b"MZ wine_get_version")
+            said = []
+            ll.prepare_dlss5(kit, cfg, log=said.append)
+            self.assertEqual(open(ntdll, "rb").read(), b"MZ wine_get_version"); self.assertEqual(said, [])
+            open(os.path.join(kit, ll.DLSS5_STATE), "w").write("{}")
+            ll.prepare_dlss5(kit, cfg, log=said.append, fetch=lambda url, timeout=0: b"")   # no prefix yet: no download
+            self.assertEqual(open(ntdll, "rb").read(), b"MZ wine_gex_version")
+            self.assertTrue(os.path.isfile(os.path.join(kit, "proton", "GE-Proton11-11", ll.DLSS5_PROTON_STAMP)))
+            self.assertEqual(ll.DLSS5_PROTON_STAMP, dl.PROTON_STAMP)
+            os.remove(os.path.join(kit, ll.DLSS5_STATE))
+            ll.prepare_dlss5(kit, cfg, log=said.append)
+            self.assertEqual(open(ntdll, "rb").read(), b"MZ wine_get_version")
+
     def test_prefix_failure(self):
         with tempfile.TemporaryDirectory() as kit:
             cfg = self.make_kit(kit)

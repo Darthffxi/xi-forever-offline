@@ -4082,18 +4082,19 @@ class App(tk.Tk):
         if IS_WINDOWS:
             self.gfx_tab = GfxModTab(tabs, HERE, self.cfg)
             tabs.add(self.gfx_tab, text="  Shaders  ")
-            # (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity: the player picks the card and the two NVIDIA files (launcher_dlss5.py)
-            try:
-                import launcher_dlss5
-                self.dlss5_tab = launcher_dlss5.build_tab(
-                    tabs, HERE,
-                    lambda: core.gfx_find_target(self.cfg.get("gfxmod_target", ""), self.cfg.get("ashita_dir", "")),
-                    lambda: self.graphics_tab.collect() if self.graphics_tab is not None else self.graphics,
-                    {"bg": BG, "panel": PANEL, "panel2": PANEL2, "fg": FG, "dim": DIM, "accent": ACCENT, "bad": RED},
-                    (UI_FONT, MONO_FONT))
-                tabs.add(self.dlss5_tab, text="  DLSS 5  ")
-            except Exception as e:      # never let it stop the launcher
-                print("DLSS 5 page not shown:", e)
+        # (2026-12-10) DLSS 5 through FFXI-DLSS5-Clarity: the player picks the card and the two NVIDIA files (launcher_dlss5.py).
+        # (2026-12-13, Zadagast) on Linux too: launcher_dlss5_linux.py installs it, Proton loads it (launcher_linux.game_env)
+        try:
+            import launcher_dlss5
+            self.dlss5_tab = launcher_dlss5.build_tab(
+                tabs, HERE,
+                lambda: core.gfx_find_target(self.cfg.get("gfxmod_target", ""), self.cfg.get("ashita_dir", "")),
+                lambda: self.graphics_tab.collect() if self.graphics_tab is not None else self.graphics,
+                {"bg": BG, "panel": PANEL, "panel2": PANEL2, "fg": FG, "dim": DIM, "accent": ACCENT, "bad": RED},
+                (UI_FONT, MONO_FONT))
+            tabs.add(self.dlss5_tab, text="  DLSS 5  ")
+        except Exception as e:      # never let it stop the launcher
+            print("DLSS 5 page not shown:", e)
 
         # (2026-12-14, Hurami and 35Mill_) Mods: mods made by players register here (mods/<id>/mod.json); the launcher warns
         # before an update a mod doesn't support yet and reapplies a mod after one (launcher_mods.py)
@@ -4943,6 +4944,15 @@ class App(tk.Tk):
             self.rates = launcher_hardcore_gui.before_play(self, self.rates)
         except Exception as e:
             self.say(f"Hardcore: {e}")
+        self.dlss5_kept = {}
+        try:                                   # (2026-12-13, Zadagast) DLSS 5 on: no chat AI on the card, for this session
+            import launcher_dlss5              # only (rates.json above stays your own; see launcher_dlss5.session_rates)
+            self.rates, self.dlss5_kept = launcher_dlss5.session_rates(HERE, self.rates)
+            if self.dlss5_kept:
+                self.say("DLSS 5 is on: squad and crowd chat use written lines this session (the chat AI would take the "
+                         "card's memory DLSS 5 needs).")
+        except Exception as e:
+            self.say(f"DLSS 5: {e}")
         if self.graphics_tab is not None:
             self.graphics = self.graphics_tab.collect()
             try:
@@ -5384,6 +5394,11 @@ class App(tk.Tk):
                 launcher_setup.enable_hcicons(cfg["ashita_dir"], cfg.get("ashita_boot", "phoenixsolo.ini"), log=self.say)
             except Exception as e:
                 self.say(f"Could not turn the hardcore badges on ({e}) - starting anyway.")
+            try:                              # (2026-12-14, Zadagast) the /dlss5 window: with the game while DLSS 5 is on
+                import launcher_dlss5
+                launcher_dlss5.sync_addon(HERE, cfg["ashita_dir"], cfg.get("ashita_boot", "phoenixsolo.ini"), log=self.say)
+            except Exception as e:
+                self.say(f"Could not set up the /dlss5 window ({e}) - starting anyway.")
             try:                              # era game files an FFXI update wrote over (Yumainai, Altair 2026-11-19)
                 for line in launcher_setup.check_era_dats(HERE, cfg.get("ffxi_client_dir", ""), log=self.say):
                     self.say(line)
@@ -5512,7 +5527,7 @@ class App(tk.Tk):
             self.rates["bots_head_start"], self.rates["bots_head_start_done"] = False, True
             self.rates_tab.head_start_done = True
             try:
-                core.save_rates(HERE, self.rates)
+                core.save_rates(HERE, dict(self.rates, **getattr(self, "dlss5_kept", {})))   # your own AI choices, not this session's
             except OSError:
                 pass
             self.say("Bot head start: on. The starting bots get a few months of history as they log in.")

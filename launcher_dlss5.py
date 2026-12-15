@@ -5,8 +5,10 @@ CREDITS.md). We never host its zip (dgVoodoo's readme forbids bundling inside la
 downloaded from its GitHub release at install time and its binaries are checked against the hashes the
 project itself pins (tools/known-good.json).
 
-NVIDIA's two runtimes are never shipped: the player picks them. Which nvngx_dlssnr.dll is right depends
-on the card:
+NVIDIA's two runtimes are not in the kit. Left unpicked, Install fetches them, pinned by hash (2026-12-14, Hurami:
+"we want the launcher to fetch them (on Windows too)"): nvngx_dlss.dll from NVIDIA's own GitHub repository (DLSS_URL)
+and, after the player says yes, nvngx_dlssnr.dll from a public collection (DLSSNR_HOST). The player can still pick
+their own files instead. Which nvngx_dlssnr.dll is right depends on the card:
   * RTX 50: NVIDIA's original signed build (or the modified one).
   * RTX 20/30/40: the modified build from the RenoDX Discord. NVIDIA's original fails silently there
     (DLAA only).
@@ -16,7 +18,9 @@ every second, so it also works with the game open. Clarity's Restore refuses if 
 changed, so before removing we put back the exact bytes of every file we (or the player, through
 the feeder's own menus) may have changed since the install.
 
-No GUI here: launcher_gui.pyw calls these functions. Windows only (PowerShell, Win32_VideoController).
+No GUI here: launcher_gui.pyw calls these functions. On Windows, Clarity's own Setup.ps1 installs and removes it
+(PowerShell, Win32_VideoController). On Linux / Steam Deck there is no PowerShell: launcher_dlss5_linux.py runs the same
+steps, the NVIDIA driver names the card, and launcher_linux.game_env has Proton load what Clarity installed.
 """
 
 import hashlib
@@ -28,12 +32,13 @@ import subprocess
 import urllib.request
 import zipfile
 
+IS_WINDOWS = os.name == "nt"
+
 REPO = "OpMoonRise2/FFXI-DLSS5-Clarity"
 VERSION = "1.3.3"
 ZIP_NAME = "FFXI-DLSS5-Clarity-%s.zip" % VERSION
 ZIP_URL = "https://github.com/%s/releases/download/v%s/%s" % (REPO, VERSION, ZIP_NAME)
 HOME_PAGE = "https://github.com/%s" % REPO
-RENODX_DISCORD = "https://discord.com/invite/renodx"
 
 # Clarity's tools/known-good.json at v1.3.3 (commit 731283b).
 KNOWN_GOOD = {
@@ -56,6 +61,30 @@ CARD_CHOICES = [
     ("other_rtx", "Other RTX card (workstation, TITAN RTX)"),
     ("none", "Not an RTX card (GTX, AMD, Intel)"),
 ]
+
+# (2026-12-13, Zadagast) nvngx_dlss.dll is public: NVIDIA's own DLSS repository on GitHub. Left unpicked, the launcher
+# fetches it from there (pinned).
+DLSS_VERSION = "310.9.16"
+DLSS_URL = "https://github.com/NVIDIA/DLSS/raw/v%s/lib/Windows_x86_64/rel/nvngx_dlss.dll" % DLSS_VERSION
+DLSS_SHA256 = "D00B5B0AB29C3CA101B70C3A5ECB3A01B7EF33766A3383A28A18623083E6123E"
+
+# (2026-12-13, Zadagast: "the users won't have these files, right?") nvngx_dlssnr.dll, the relighting model. NVIDIA has no
+# download for it and the launcher never ships it: left unpicked, Install fetches it from a public collection other
+# DLSS 5 tools already install from (RankFTW/rhi-repo's releases on GitHub; DLSS5-Feeder's own installer uses it), after
+# the player says yes (dlssnr_question). Pinned twice: the zip's SHA-256 and the DLL's.
+#   modified: the build for RTX 20/30/40 cards. Tested here: RTX 4070 SUPER, driver 620.73.04, 58 fps with relighting.
+#   original: NVIDIA's own signed 310.9.16 (signature valid), which only relights on RTX 50.
+DLSSNR_HOST = "github.com/RankFTW/rhi-repo"
+DLSSNR_PUBLIC = {
+    "modified": ("https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.8.0-RTX40/nvngx_dlssnr_310.8.0-RTX40.zip",
+                 "46124CFAEF532AD5F6DA07494772EA8C1B3E719F934E254385697F38D1289E3F",
+                 "4B8D19BC3EFF58A084F5ECA7489C921501C203450169FB82FF4F649A4482BA05", 106),
+    "original": ("https://github.com/RankFTW/rhi-repo/releases/download/dlssnr-310.9.16-nvidia/nvngx_dlssnr_310.9.16-nvidia.zip",
+                 "5277355F0578D36F2A25413D8C7FF4C6F9966CEA5BAD714305F23B20173E09F6",
+                 "2BC19BC09A7B89DD44F73E2AC0108FCC586E2154BDD0830F242F4F040E28789F", 177),
+}
+DLSSNR_MODIFIED.add(DLSSNR_PUBLIC["modified"][2])
+DLSSNR_ORIGINAL.add(DLSSNR_PUBLIC["original"][2])
 
 STATE_FILE = "dlss5.json"          # in the kit folder, next to config.json
 SNAP_DIR = "XIFO-DLSS5-snapshot"   # in the bootloader folder
@@ -120,8 +149,84 @@ def best_class(names):
     return min(found, key=order.index)
 
 
+def linux_cards(read=None, run=subprocess.run):
+    """Adapter names on Linux: NVIDIA's driver first (/proc/driver/nvidia/gpus/*/information, "Model: ..."), then
+    nvidia-smi, then lspci (its "[GeForce RTX 4070 SUPER]" part). Empty when none of them can say."""
+    def _read(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    read = read or _read
+    names = []
+    root = "/proc/driver/nvidia/gpus"
+    try:
+        for bus in sorted(os.listdir(root)):
+            try:
+                m = re.search(r"(?m)^Model:\s*(.+)$", read(os.path.join(root, bus, "information")))
+            except OSError:
+                continue
+            if m:
+                names.append(m.group(1).strip())
+    except OSError:
+        pass
+    if names:
+        return names
+    try:
+        p = run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True, timeout=15)
+        names = [l.strip() for l in (p.stdout or "").splitlines() if l.strip()] if p.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        names = []
+    if names:
+        return names
+    try:
+        p = run(["lspci", "-mm"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    for line in (p.stdout or "").splitlines():
+        if not re.search(r'"(VGA compatible controller|3D controller|Display controller)"', line):
+            continue
+        fields = re.findall(r'"([^"]*)"', line)
+        device = fields[3] if len(fields) > 3 else ""
+        m = re.search(r"\[([^\]]+)\]", device)
+        names.append(" ".join(x for x in (fields[2] if len(fields) > 2 else "", m.group(1) if m else device) if x))
+    return names
+
+
+LINUX_DRIVER = (615,)       # the first NVIDIA Linux branch whose DLSS 5 relighting ("feature 18") answers (616.56 on Windows)
+
+
+def linux_driver(read=None, run=subprocess.run):
+    """NVIDIA's Linux driver version ("620.73.04"): /proc/driver/nvidia/version, then nvidia-smi. '' when neither says."""
+    def _read(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    try:
+        m = re.search(r"(?m)^NVRM version:.*?\s(\d+\.\d+(?:\.\d+)?)\s", (read or _read)("/proc/driver/nvidia/version"))
+        if m:
+            return m.group(1)
+    except OSError:
+        pass
+    try:
+        p = run(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"], capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"\d+\.\d+(?:\.\d+)?", p.stdout or "") if p.returncode == 0 else None
+    return m.group(0) if m else ""
+
+
+def driver_note(version):
+    """(2026-12-13, Zadagast: driver 595 gave anti-aliasing only, 620 the relighting) What the page says about an NVIDIA
+    Linux driver older than LINUX_DRIVER; '' when it is new enough or unknown."""
+    numbers = tuple(int(x) for x in re.findall(r"\d+", version or ""))
+    if not numbers or numbers >= LINUX_DRIVER:
+        return ""
+    return ("Your NVIDIA driver is %s. DLSS 5's relighting needs %d or newer on Linux: with this one you only get "
+            "anti-aliasing. Update the driver through your system's driver tool." % (version, LINUX_DRIVER[0]))
+
+
 def detect_cards():
-    """Adapter names Windows reports (empty list when it can't say)."""
+    """Adapter names the system reports (empty list when it can't say)."""
+    if not IS_WINDOWS:
+        return linux_cards()
     try:
         code, out = _ps("Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }", 30)
     except (OSError, subprocess.SubprocessError):
@@ -136,13 +241,64 @@ def needs_modified(card):
 
 # ---------------------------------------------------------------- the two NVIDIA files
 
+SPC_INDIRECT_DATA = bytes.fromhex("060a2b0601040182370201 04".replace(" ", ""))    # OID 1.3.6.1.4.1.311.2.1.4
+DIGEST_OIDS = ((bytes.fromhex("0609608648016503040201"), "sha256", 32),          # 2.16.840.1.101.3.4.2.1
+               (bytes.fromhex("06052b0e03021a"), "sha1", 20))                     # 1.3.14.3.2.26
+
+
+def authenticode_status(path):
+    """(2026-12-13, Zadagast) Linux has no Get-AuthenticodeSignature. This answers its one question that dlssnr_build
+    asks: does the file still match the digest in its own signature? "Valid" when it does, "HashMismatch" when the
+    file was edited after signing (the modified nvngx_dlssnr.dll), "NotSigned" without a signature. The certificate
+    chain is not checked, only the file's own digest: enough to tell the two builds apart, not to trust a file."""
+    with open(path, "rb") as f:
+        data = f.read()
+    pe = int.from_bytes(data[0x3C:0x40], "little")
+    if data[:2] != b"MZ" or data[pe:pe + 4] != b"PE\0\0":
+        return "NotSigned"
+    opt = pe + 24
+    magic = int.from_bytes(data[opt:opt + 2], "little")
+    dirs = opt + (112 if magic == 0x20B else 96)        # PE32+ / PE32 data directories
+    sec_entry = dirs + 4 * 8                            # IMAGE_DIRECTORY_ENTRY_SECURITY
+    cert_at = int.from_bytes(data[sec_entry:sec_entry + 4], "little")
+    cert_size = int.from_bytes(data[sec_entry + 4:sec_entry + 8], "little")
+    if not cert_at or not cert_size or cert_at + cert_size > len(data):
+        return "NotSigned"
+    blob = data[cert_at + 8:cert_at + cert_size]        # WIN_CERTIFICATE header, then the PKCS#7 SignedData
+    at = blob.find(SPC_INDIRECT_DATA)
+    if at < 0:
+        return "NotSigned"
+    for oid, algo, size in DIGEST_OIDS:
+        o = blob.find(oid, at)
+        if o < 0:
+            continue
+        d = blob.find(bytes((0x04, size)), o + len(oid))
+        if d < 0 or d > o + len(oid) + 8:
+            continue
+        signed = blob[d + 2:d + 2 + size]
+        h = hashlib.new(algo)
+        checksum = opt + 64
+        h.update(data[:checksum])
+        h.update(data[checksum + 4:sec_entry])
+        h.update(data[sec_entry + 8:cert_at])
+        h.update(data[cert_at + cert_size:])
+        return "Valid" if h.digest() == signed else "HashMismatch"
+    return "NotSigned"
+
+
 def dlssnr_build(path):
-    """modified / original / unknown, by hash first, then by NVIDIA's signature (Windows only)."""
+    """modified / original / unknown, by hash first, then by NVIDIA's signature."""
     h = sha256(path)
     if h in DLSSNR_MODIFIED:
         return "modified"
     if h in DLSSNR_ORIGINAL:
         return "original"
+    if not IS_WINDOWS:          # no Get-AuthenticodeSignature: the file's own signature digest (authenticode_status)
+        try:
+            status = authenticode_status(path)
+        except (OSError, ValueError):
+            return "unknown"
+        return {"Valid": "original", "HashMismatch": "modified"}.get(status, "unknown")
     try:
         code, out = _ps("(Get-AuthenticodeSignature -LiteralPath '%s').Status" % path.replace("'", "''"), 30)
     except (OSError, subprocess.SubprocessError):
@@ -155,31 +311,98 @@ def dlssnr_build(path):
     return "unknown"
 
 
+def fetch_dlss(kit, log=print, fetch=None):
+    """NVIDIA's nvngx_dlss.dll from NVIDIA's own repository into downloads/dlss5/ (kept, checked against DLSS_SHA256)."""
+    import launcher_thirdparty as tp
+    path = os.path.join(kit, "downloads", "dlss5", "nvngx_dlss.dll")
+    if os.path.isfile(path) and sha256(path) == DLSS_SHA256:
+        return path
+    if os.path.isfile(path):
+        os.remove(path)
+    log("Getting nvngx_dlss.dll %s from NVIDIA (56 MB)..." % DLSS_VERSION)
+    return tp.download_file(DLSS_URL, path, log=log, sha256=DLSS_SHA256, fetch=fetch)
+
+
+def dlssnr_kind(card):
+    return "modified" if needs_modified(card) else "original"
+
+
+def dlssnr_question(card):
+    """What the player is asked before the launcher fetches nvngx_dlssnr.dll for them."""
+    mb = DLSSNR_PUBLIC[dlssnr_kind(card)][3]
+    if dlssnr_kind(card) == "modified":
+        what = ("DLSS 5's relighting needs a file NVIDIA only makes for RTX 50 cards. For RTX 20 / 30 / 40 cards there is a "
+                "version modified by the community. It is not from NVIDIA and not from XI: Forever Offline.")
+    else:
+        what = "DLSS 5's relighting needs NVIDIA's nvngx_dlssnr.dll, which NVIDIA does not offer as a download."
+    return ("%s\n\nThe launcher can download it from a public collection other DLSS 5 tools use (%s, %d MB) and checks "
+            "that it is exactly the file that was tested.\n\nDownload it?" % (what, DLSSNR_HOST, mb))
+
+
+def dlssnr_cache(kit, card):
+    return os.path.join(kit, "downloads", "dlss5", "dlssnr-" + dlssnr_kind(card), "nvngx_dlssnr.dll")
+
+
+def have_dlssnr(kit, card):
+    """True when the exact pinned file is already downloaded (then Install has nothing to ask)."""
+    path = dlssnr_cache(kit, card)
+    return os.path.isfile(path) and sha256(path) == DLSSNR_PUBLIC[dlssnr_kind(card)][2]
+
+
+def fetch_dlssnr(kit, card, log=print, fetch=None):
+    """nvngx_dlssnr.dll for this card from DLSSNR_PUBLIC into downloads/dlss5/dlssnr-<kind>/ (kept, both hashes checked)."""
+    import zipfile
+    import launcher_thirdparty as tp
+    kind = dlssnr_kind(card)
+    url, zip_sha, dll_sha, mb = DLSSNR_PUBLIC[kind]
+    path = dlssnr_cache(kit, card)
+    folder = os.path.dirname(path)
+    if have_dlssnr(kit, card):
+        return path
+    log("Getting nvngx_dlssnr.dll (%s, %d MB) from %s..." % (kind, mb, DLSSNR_HOST))
+    packed = tp.download_file(url, os.path.join(folder, "nvngx_dlssnr.zip"), log=log, sha256=zip_sha, fetch=fetch)
+    try:
+        with zipfile.ZipFile(packed) as z:
+            member = next((n for n in z.namelist() if n.replace("\\", "/").split("/")[-1].lower() == "nvngx_dlssnr.dll"), None)
+            if not member:
+                raise RuntimeError("The download has no nvngx_dlssnr.dll in it.")
+            with z.open(member) as src, open(path + ".part", "wb") as dst:
+                shutil.copyfileobj(src, dst, 1 << 20)
+    finally:
+        os.remove(packed)
+    if sha256(path + ".part") != dll_sha:
+        os.remove(path + ".part")
+        raise RuntimeError("The downloaded nvngx_dlssnr.dll is not the file that was tested. Nothing was installed.")
+    os.replace(path + ".part", path)
+    return path
+
+
 def check_dlls(card, dlss_path, dlssnr_path):
-    """What the setup page shows under the two file boxes: (problems, notes). Problems block Install."""
+    """What the setup page shows under the file boxes: (problems, notes). Problems block Install. No nvngx_dlss.dll
+    picked is fine: Install fetches NVIDIA's (fetch_dlss). No nvngx_dlssnr.dll picked is fine too (fetch_dlssnr)."""
     problems, notes = [], []
     if card == "none":
         problems.append("DLSS needs an NVIDIA RTX card. GTX, AMD and Intel cards can't run it.")
     for label, path, want in (("nvngx_dlss.dll", dlss_path, "nvngx_dlss.dll"),
                               ("nvngx_dlssnr.dll", dlssnr_path, "nvngx_dlssnr.dll")):
         if not path:
-            problems.append("Pick your %s." % label)
-        elif not os.path.isfile(path):
+            continue
+        if not os.path.isfile(path):
             problems.append("%s: file not found." % label)
         elif os.path.basename(path).lower() != want:
             problems.append("That file is %s, not %s." % (os.path.basename(path), want))
         elif not is_x64_dll(path):
             problems.append("%s is not a 64-bit DLL." % label)
-    if problems or card == "none":
+    if problems or card == "none" or not dlssnr_path:
         return problems, notes
     build = dlssnr_build(dlssnr_path)
     if needs_modified(card):
         if build == "original":
             problems.append("This nvngx_dlssnr.dll is NVIDIA's original. On RTX 20/30/40 cards it does nothing "
-                            "(you'd only get anti-aliasing). Get the modified build from the RenoDX Discord.")
+                            "(you'd only get anti-aliasing). Press \"Let the launcher get it\" for the right one.")
         elif build == "unknown":
-            notes.append("Couldn't tell which nvngx_dlssnr.dll build this is. If the picture doesn't change "
-                         "in game, it's NVIDIA's original: get the modified one from the RenoDX Discord.")
+            notes.append("Couldn't tell which nvngx_dlssnr.dll build this is. If the picture doesn't change in game, "
+                         "it was NVIDIA's original: use \"Let the launcher get it\" instead.")
         else:
             notes.append("Modified nvngx_dlssnr.dll: right for your card.")
     else:
@@ -230,10 +453,22 @@ def unpack(zip_path, bootloader):
 
 # ---------------------------------------------------------------- install / switch / remove
 
-def _run_setup(package, action, bootloader, extra=()):
-    script = os.path.join(package, "Setup.ps1")
-    args = " ".join(["-Action", action, "-Target", "'%s'" % bootloader.replace("'", "''")] + list(extra))
-    return _ps("& '%s' %s" % (script.replace("'", "''"), args), 300)
+def _run_setup(package, action, bootloader, depth=None, skip_gpu=False, backup=None):
+    """Clarity's Setup.ps1 -Action Check / Install / Restore: (exit code, output). On Linux, launcher_dlss5_linux's port."""
+    if not IS_WINDOWS:
+        import launcher_dlss5_linux
+        return launcher_dlss5_linux.run(package, action, bootloader, depth=depth or 0, depth_given=depth is not None,
+                                        skip_gpu=skip_gpu, backup=backup,
+                                        cards=None if skip_gpu or action == "Restore" else detect_cards())
+    quote = lambda s: "'%s'" % s.replace("'", "''")
+    args = ["-Action", action, "-Target", quote(bootloader)]
+    if depth is not None:
+        args += ["-DepthFilter", str(int(depth))]
+    if skip_gpu:
+        args.append("-SkipGpuCheck")
+    if backup:
+        args += ["-Backup", quote(backup)]
+    return _ps("& %s %s" % (quote(os.path.join(package, "Setup.ps1")), " ".join(args)), 300)
 
 
 def graphics_problem(g):
@@ -248,16 +483,25 @@ def graphics_problem(g):
 
 def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096, log=print):
     """Unpack, put the two DLLs in Dependencies\\, run Clarity's Check then Install. Returns the state."""
+    feeder = None
+    if not IS_WINDOWS:      # the feeder that works under Proton (launcher_dlss5_linux), fetched before anything is installed
+        import launcher_dlss5_linux
+        old_driver = driver_note(linux_driver())
+        if old_driver:
+            log("DLSS 5: " + old_driver)
+        feeder = launcher_dlss5_linux.fetch_feeder(kit, log=log)
+    if not dlss_path:
+        dlss_path = fetch_dlss(kit, log=log)
+    if not dlssnr_path:
+        dlssnr_path = fetch_dlssnr(kit, card, log=log)
     package = unpack(zip_path, bootloader)
     deps = os.path.join(package, "Dependencies")
     os.makedirs(deps, exist_ok=True)
     shutil.copy2(dlss_path, os.path.join(deps, "nvngx_dlss.dll"))
     shutil.copy2(dlssnr_path, os.path.join(deps, "nvngx_dlssnr.dll"))
-    extra = ["-DepthFilter", str(int(depth))]
-    if card == "other_rtx":
-        extra.append("-SkipGpuCheck")   # the player says RTX; Windows' name for it didn't match
+    skip_gpu = card == "other_rtx"     # the player says RTX; the system's name for it didn't match
     for action in ("Check", "Install"):
-        code, out = _run_setup(package, action, bootloader, extra)
+        code, out = _run_setup(package, action, bootloader, depth=int(depth), skip_gpu=skip_gpu)
         for line in out.splitlines():
             log(line)
         needed = [l[len("NEEDED: "):] for l in out.splitlines() if l.startswith("NEEDED: ")]
@@ -287,8 +531,218 @@ def install(kit, bootloader, zip_path, dlss_path, dlssnr_path, card, depth=4096,
         log("DLSS 5: the installed files could not all be kept aside (%s); Remove may need Clarity's own files." % problem)
     state = {"version": VERSION, "bootloader": bootloader, "package": package,
              "backup": m.group(1).strip(), "card": card, "depth": int(depth), "enabled": True}
-    save_state(kit, state)
+    save_state(kit, state)  # before the steps below: if one of them stops, the page still knows it is installed (Remove works)
+    if feeder:              # after the copies above: Remove puts Clarity's own two files back from them
+        launcher_dlss5_linux.apply_feeder(bootloader, feeder)
+    try:
+        quiet_reshade(bootloader)
+    except OSError as problem:
+        log("DLSS 5: ReShade's welcome banner could not be switched off (%s)." % problem)
     return state
+
+
+# (2026-12-13, Zadagast: 7 fps with DLSS 5 on an RTX 4070 SUPER, 58 fps with the chat AI kept away) the local AI model
+# (Ollama) takes about 9 GB of the card's memory when the world starts; DLSS 5's relighting model then has no room on a
+# 12 GB card and each frame takes 70-140 ms instead of 8. While DLSS 5 is on, nothing talks through the AI: the squad
+# uses its written lines and the crowds theirs. It is a switch on the DLSS 5 page ("keep_ai" in dlss5.json): off to begin
+# with on a card under AI_ROOM_MB, on where the card holds both.
+AI_ROOM_MB = 20000
+
+
+def keeps_ai(state, memory=None):
+    """True when the chat AI stays on beside DLSS 5: the player's own choice, else by the card's memory."""
+    if isinstance((state or {}).get("keep_ai"), bool):
+        return state["keep_ai"]
+    return (card_memory_mb() if memory is None else memory) >= AI_ROOM_MB
+
+
+def set_keep_ai(kit, keep):
+    state = load_state(kit)
+    if not state:
+        return False
+    state["keep_ai"] = bool(keep)
+    save_state(kit, state)
+    return True
+
+
+def card_memory_mb(run=None):
+    """The NVIDIA card's memory in MB (the largest card), or 0 when nvidia-smi has no answer."""
+    try:
+        if run is None:
+            import subprocess
+            out = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], capture_output=True,
+                                 text=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        else:
+            out = run()
+        return max([int(x) for x in out.split() if x.isdigit()], default=0)
+    except Exception:
+        return 0
+
+
+def session_rates(kit, rates, memory=None):
+    """(the rates for this session, what was changed {key: your own value}): no AI chat while DLSS 5 is on."""
+    state = load_state(kit)
+    if not state or not state.get("enabled", True):
+        return rates, {}
+    if keeps_ai(state, memory):
+        return rates, {}
+    wanted = {"crowds_chat_ai": False, "squad_chat_written": True}
+    changed = {k: rates.get(k, k == "crowds_chat_ai") for k, v in wanted.items() if bool(rates.get(k, k == "crowds_chat_ai")) != v}
+    return (dict(rates, **wanted), changed) if changed else (rates, {})
+
+
+def quiet_reshade(bootloader):
+    """(2026-12-13, Zadagast: "the ReShade overlay at the top shouldn't be on by default") a new ReShade.ini shows
+    "ReShade is now installed successfully! Press ... to start the tutorial." over the picture until the tutorial is
+    done, and an fps counter in the corner. Both off, in the game's ReShade.ini and in the DLSS 5 Feed host window's
+    (host64, Clarity's own file, which ships with both on). A tutorial the player has started, and an fps counter in the
+    game's own ReShade.ini, stay as they are."""
+    changed = [_quiet_ini(os.path.join(bootloader, "ReShade.ini"), False),
+               _quiet_ini(os.path.join(bootloader, "host64", "ReShade.ini"), True)]
+    return any(changed)
+
+
+def _quiet_ini(path, counter_too):
+    if not os.path.isfile(path):
+        return False
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
+        old = f.read()
+    end = "\r\n" if "\r\n" in old else "\n"
+    old_text = old if old.endswith("\n") or not old else old + end        # a last line without its line end
+    text = re.sub(r"(?mi)^TutorialProgress=0(\r?)$", r"TutorialProgress=4\1", old_text)  # 0: never started; 4: done
+    if counter_too:
+        text = re.sub(r"(?mi)^ShowFPS=[1-9]\d*(\r?)$", r"ShowFPS=0\1", text)
+    lines = "".join(k + "=" + v + end for k, v in (("TutorialProgress", "4"), ("ShowFPS", "0"))
+                    if not re.search(r"(?mi)^%s=" % k, text))
+    if lines and re.search(r"(?mi)^\[OVERLAY\]\r?$", text):
+        text = re.sub(r"(?mi)^(\[OVERLAY\]\r?\n)", lambda m: m.group(1) + lines, text, count=1)
+    elif lines:
+        text = text.rstrip("\r\n") + end + end + "[OVERLAY]" + end + lines
+    if text == old:
+        return False
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    return True
+
+
+# ---------------------------------------------------------------- the look (2026-12-14, Zadagast)
+# "I want an intuitive way to control the settings through a GUI, not these command shortcuts." Four of Clarity's
+# settings, as plain choices on the page. They are values in two of its files, read when the game starts:
+#   host64\OptiScaler.ini [DlssNr]  Enabled (the relighting; off leaves DLSS anti-aliasing), Style 0/1/2, Intensity 0-2
+#   dlss5-feed.cfg                  work_sharpness 0-1
+# Everything else in those files stays as it is; a value set in game that is none of the choices shows as "Custom".
+LOOK_INI = ("host64", "OptiScaler.ini")
+LOOK_SECTION = "DlssNr"
+LOOK_STYLES = (("Default", 0), ("Natural", 1), ("Cinematic", 2))
+LOOK_STRENGTHS = (("Very mild", 0.6), ("Mild", 0.8), ("Normal", 1.0), ("Strong", 1.3), ("Very strong", 1.6))
+LOOK_SHARPNESS = (("Off", 0.0), ("Soft", 0.25), ("Normal", 0.5), ("Sharp", 0.75), ("Very sharp", 1.0))
+LOOK_DEFAULTS = {"relight": True, "style": 0, "strength": 1.0, "sharpness": 0.3}       # what "auto" / a missing key means
+LOOK_CLARITY = {"relight": True, "style": 2, "strength": 1.3, "sharpness": 0.49}       # as Clarity 1.3.3 ships it
+
+
+def _look_text(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace", newline="") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _ini_span(text, section):
+    """(start, end) of a section's body in an ini text, or None."""
+    m = re.search(r"(?mi)^\[%s\][ \t]*\r?$" % re.escape(section), text)
+    if not m:
+        return None
+    nxt = re.search(r"(?m)^\[[^\]\r\n]+\][ \t]*\r?$", text[m.end():])
+    return m.end(), (m.end() + nxt.start()) if nxt else len(text)
+
+
+def _ini_get(text, section, key):
+    span = _ini_span(text, section) if section else (0, len(text))
+    if not span:
+        return None
+    m = re.search(r"(?mi)^%s[ \t]*=[ \t]*([^\r\n;]*)" % re.escape(key), text[span[0]:span[1]])
+    return m.group(1).strip() if m else None
+
+
+def _ini_set(text, section, key, value):
+    """The text with key=value in that section (the line's own spacing and line end kept; added when missing)."""
+    end = "\r\n" if "\r\n" in text else "\n"
+    span = _ini_span(text, section) if section else (0, len(text))
+    if not span:
+        return text + ("" if text.endswith("\n") or not text else end) + "[%s]%s%s=%s%s" % (section, end, key, value, end)
+    body = text[span[0]:span[1]]
+    new, n = re.subn(r"(?mi)^(%s[ \t]*=[ \t]*)[^\r\n]*" % re.escape(key), lambda m: m.group(1) + value, body, count=1)
+    if not n:
+        new = (body if body.endswith("\n") or not body else body + end) + key + "=" + value + end
+        if section and not body.startswith(("\n", "\r")):
+            new = end + new
+    return text[:span[0]] + new + text[span[1]:]
+
+
+def _number(word, default):
+    try:
+        return float(word)
+    except (TypeError, ValueError):
+        return default
+
+
+def read_look(bootloader):
+    """{"relight": bool, "style": 0-2, "strength": 0-2, "sharpness": 0-1} as the files have them now."""
+    ini = _look_text(os.path.join(bootloader, *LOOK_INI))
+    cfg = _look_text(os.path.join(bootloader, "dlss5-feed.cfg"))
+    on = (_ini_get(ini, LOOK_SECTION, "Enabled") or "").lower()
+    return {"relight": on == "true" if on else LOOK_DEFAULTS["relight"],       # "auto" is off, the ini's comment says
+            "style": int(max(0, min(2, _number(_ini_get(ini, LOOK_SECTION, "Style"), LOOK_DEFAULTS["style"])))),
+            "strength": max(0.0, min(2.0, _number(_ini_get(ini, LOOK_SECTION, "Intensity"), LOOK_DEFAULTS["strength"]))),
+            "sharpness": max(0.0, min(1.0, _number(_ini_get(cfg, None, "work_sharpness"), LOOK_DEFAULTS["sharpness"])))}
+
+
+def write_look(bootloader, look):
+    """Writes the given ones of relight / style / strength / sharpness. Returns the look as it then is."""
+    ini_path, cfg_path = os.path.join(bootloader, *LOOK_INI), os.path.join(bootloader, "dlss5-feed.cfg")
+    ini, cfg = _look_text(ini_path), _look_text(cfg_path)
+    new_ini, new_cfg = ini, cfg
+    if "relight" in look:
+        new_ini = _ini_set(new_ini, LOOK_SECTION, "Enabled", "true" if look["relight"] else "false")
+    if "style" in look:
+        new_ini = _ini_set(new_ini, LOOK_SECTION, "Style", str(int(max(0, min(2, look["style"])))))
+    if "strength" in look:
+        new_ini = _ini_set(new_ini, LOOK_SECTION, "Intensity", "%.6f" % max(0.0, min(2.0, float(look["strength"]))))
+    if "sharpness" in look:
+        new_cfg = _ini_set(new_cfg, None, "work_sharpness", "%.2f" % max(0.0, min(1.0, float(look["sharpness"]))))
+    for path, old, new in ((ini_path, ini, new_ini), (cfg_path, cfg, new_cfg)):
+        if new != old and old:              # a file that isn't there is not made: DLSS 5 isn't installed then
+            with open(path + ".xifo", "w", encoding="utf-8", newline="") as f:
+                f.write(new)
+            os.replace(path + ".xifo", path)
+    return read_look(bootloader)
+
+
+def clarity_look(state):
+    """Clarity's own look: what Install left (our snapshot), else the package's defaults."""
+    boot = state.get("bootloader", "")
+    for folder in (os.path.join(boot, SNAP_DIR), ):
+        if os.path.isfile(os.path.join(folder, *LOOK_INI)):
+            return read_look(folder)
+    defaults = os.path.join(state.get("package", ""), "defaults")
+    look = dict(LOOK_CLARITY)
+    ini, cfg = _look_text(os.path.join(defaults, "OptiScaler.ini")), _look_text(os.path.join(defaults, "dlss5-feed.cfg"))
+    if ini or cfg:
+        tmp = {"relight": (_ini_get(ini, LOOK_SECTION, "Enabled") or "true").lower() == "true",
+               "style": int(_number(_ini_get(ini, LOOK_SECTION, "Style"), look["style"])),
+               "strength": _number(_ini_get(ini, LOOK_SECTION, "Intensity"), look["strength"]),
+               "sharpness": _number(_ini_get(cfg, None, "work_sharpness"), look["sharpness"])}
+        look.update(tmp)
+    return look
+
+
+def look_label(choices, value):
+    """The choice's name for a value, or "Custom (x)" for one set elsewhere."""
+    for name, v in choices:
+        if abs(float(v) - float(value)) < 0.011:
+            return name
+    return "Custom (%s)" % ("%.2f" % value).rstrip("0").rstrip(".")
 
 
 def load_state(kit):
@@ -310,17 +764,62 @@ def set_enabled(kit, on):
     if not state:
         return False
     cfg = os.path.join(state["bootloader"], "dlss5-feed.cfg")
-    with open(cfg, encoding="utf-8", errors="replace") as f:
+    with open(cfg, encoding="utf-8", errors="replace", newline="") as f:      # newline="": CRLF stays CRLF
         text = f.read()
     line = "enabled=%d" % (1 if on else 0)
     text, n = re.subn(r"(?m)^enabled=\d+", line, text)
     if not n:
-        text = line + "\n" + text
+        text = line + ("\r\n" if "\r\n" in text else "\n") + text
     with open(cfg, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     state["enabled"] = bool(on)
     save_state(kit, state)
     return True
+
+
+ADDON = "dlss5"            # the look in one window in the game (addons-src/dlss5, /dlss5)
+
+
+def sync_addon(kit, ashita_dir, boot_name, log=print):
+    """Before PLAY: the /dlss5 window starts with the game while DLSS 5 is installed and on, and not otherwise (the
+    line in Ashita's start script; the Addons page shows it like any other). It is switched on ONCE each time DLSS 5
+    comes on (the marker config/addons/dlss5/enabled-once.txt, as launcher_setup.enable_new_addons does it): a player
+    who unticks it on the Addons page keeps it off. Returns True when the window belongs to this install."""
+    import shutil
+    import launcher_core as core
+    state = load_state(kit)
+    want = bool(state and state.get("enabled"))
+    # the window reads <Ashita>\bootloader; an install into another folder (gfxmod_target) gets no window that would
+    # only say "not installed"
+    if want and os.path.normcase(os.path.abspath(state.get("bootloader", ""))) != \
+            os.path.normcase(os.path.abspath(os.path.join(ashita_dir, "bootloader"))):
+        want = False
+    src, dst = os.path.join(kit, "addons-src", ADDON), os.path.join(ashita_dir, "addons", ADDON)
+    if want and os.path.isdir(src):
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+    want = want and os.path.isfile(os.path.join(dst, ADDON + ".lua"))
+    if want:                    # what the window's Defaults button goes back to: Clarity's look, as this install has it
+        look = clarity_look(state)
+        folder = os.path.join(ashita_dir, "config", "addons", ADDON)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "defaults.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("relight=%d\nstyle=%d\nstrength=%.2f\nsharpness=%.2f\n"
+                    % (1 if look["relight"] else 0, look["style"], look["strength"], look["sharpness"]))
+    marker = os.path.join(ashita_dir, "config", "addons", ADDON, "enabled-once.txt")
+    if want and os.path.exists(marker):
+        return True                         # done before: on or off is the player's choice now
+    manager = core.ScriptManager(ashita_dir, boot_name)
+    manager.prepare()
+    if (ADDON in {a.lower() for a in manager.enabled("addon")}) != want:
+        manager.set("addon", ADDON, want)
+        if want:
+            log("DLSS 5: type /dlss5 in game for its settings.")
+    if want:
+        with open(marker, "w", encoding="utf-8") as f:
+            f.write("on\n")
+    elif os.path.exists(marker):
+        os.remove(marker)                   # DLSS 5 is off or gone: the next time it comes on, the window does too
+    return want
 
 
 def read_receipt(backup):
@@ -366,8 +865,24 @@ def repair_for_restore(state, log=print):
         else:
             (bad if os.path.isfile(full) else missing).append(rel)
     if fixed:
-        log("DLSS 5: put back %d file(s) that had changed since installation." % fixed)
+        log("DLSS 5: %d file(s) set back to how Install left them first (normal: the game and this launcher change them)." % fixed)
     return fixed, bad, missing
+
+
+def _proton_as_it_came(kit, log):
+    """Linux, after Remove: Proton and the prefix without what DLSS 5 needed (launcher_linux.prepare_dlss5)."""
+    if IS_WINDOWS:
+        return
+    try:
+        import launcher_linux
+        try:
+            with open(os.path.join(kit, "config.json"), encoding="utf-8") as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            cfg = {}
+        launcher_linux.prepare_dlss5(kit, cfg, log=log)
+    except Exception as problem:        # the next PLAY does it again
+        log("DLSS 5: Proton's own files could not be put back now (%s); the next PLAY does it." % problem)
 
 
 def accept_settings(state, rels, log=print):
@@ -407,6 +922,10 @@ def remove(kit, log=print):
     state = load_state(kit)
     if not state:
         return False
+    if not IS_WINDOWS:      # Windows keeps a running game's files locked; Linux would let Proton change under it
+        import launcher_dlss5_linux
+        if launcher_dlss5_linux.running_game():
+            raise RuntimeError("Close the game first, then press Remove again. Nothing was changed.")
     boot = state["bootloader"]
     snap = os.path.join(boot, SNAP_DIR)
     for rel in SNAP_FILES:
@@ -424,6 +943,7 @@ def remove(kit, log=print):
         os.remove(os.path.join(kit, STATE_FILE))
         log("DLSS 5: some of its files were already deleted, so the launcher no longer counts it as installed. Your "
             "original files are in %s if you need any of them back." % state["backup"])
+        _proton_as_it_came(kit, log)
         return True
     if bad:
         try:
@@ -435,13 +955,13 @@ def remove(kit, log=print):
     if bad:
         raise RuntimeError("These DLSS 5 files were changed and can't be put back as installed, so Clarity won't remove "
                            "it: " + ", ".join(bad[:8]))
-    code, out = _run_setup(state["package"], "Restore", boot,
-                           ["-Backup", "'%s'" % state["backup"].replace("'", "''")])
+    code, out = _run_setup(state["package"], "Restore", boot, backup=state["backup"])
     for line in out.splitlines():
         log(line)
     if code != 0:
         raise RuntimeError("Clarity's Restore stopped (see the log). Nothing was put back.")
     os.remove(os.path.join(kit, STATE_FILE))
+    _proton_as_it_came(kit, log)
     return True
 
 
@@ -467,60 +987,158 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     on = tk.BooleanVar(value=bool((load_state(kit) or {}).get("enabled", True)))
     busy = [False]
 
+    sure = [""]         # the card's class when the system names an RTX 50 or RTX 20/30/40 card: then there is nothing to pick
+
     def key():
-        return next((k for k, label in CARD_CHOICES if label == card.get()), "none")
+        return sure[0] or next((k for k, label in CARD_CHOICES if label == card.get()), "none")
 
     tk.Label(page, text="DLSS 5 (experimental)", bg=BG, fg=FG, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(14, 2))
     # (2026-12-10, Torvo, from helping players: RTX 30+, Ollama, TrueFPS at 30)
-    tk.Label(page, text="NVIDIA's DLSS anti-aliasing plus DLSS 5's AI relighting, through FFXI-DLSS5-Clarity by OpMoonRise2. "
-                        "NVIDIA RTX cards only. It is heavy (about 27-29 fps on an RTX 4060 at 1440p) and it opens a second "
-                        "\"DLSS 5 Feed host\" window beside the game. It brings its own dgVoodoo and ReShade, so while it is "
-                        "installed the Shaders page stays hands-off. An RTX 30 series card or newer is "
-                        "recommended; close the squad chat AI (Ollama) while you use it, and if you use TrueFPS, cap it at 30 "
-                        "fps (uncapped causes hitching).",
+    tk.Label(page, text="Through FFXI-DLSS5-Clarity. It is heavy: an RTX 30 or newer is best. If you use the TrueFPS plugin, cap it at "
+                        "30 fps on a weaker card." +
+                        (" A \"DLSS 5 Feed host\" window opens beside the game, and while it is installed the Shaders page "
+                         "stays hands-off." if IS_WINDOWS else ""),
              bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9)).pack(anchor="w", padx=14)
-    tk.Label(page, textvariable=status, bg=BG, fg=ACCENT, font=(UI, 11, "bold")).pack(anchor="w", padx=14, pady=(8, 2))
+    status_label = tk.Label(page, textvariable=status, bg=BG, fg=ACCENT, font=(UI, 11, "bold"))
+    status_label.pack(anchor="w", padx=14, pady=(8, 2))
+    # (2026-12-13, Zadagast: "this isn't intuitive") one thing to do at a time. Not installed: the card, the one file only
+    # the player can bring, Install. Installed: the switch and Remove. What happened is one plain line; Clarity's own
+    # output is behind Details.
+    result = tk.StringVar()
+    result_label = tk.Label(page, textvariable=result, bg=BG, fg=FG, wraplength=860, justify="left", font=(UI, 10))
+    result_label.pack(anchor="w", padx=14)
 
-    grid = tk.Frame(page, bg=BG)
-    grid.pack(fill="x", padx=14, pady=4)
-    tk.Label(grid, text="1. Your graphics card", bg=BG, fg=FG, anchor="w", width=24).grid(row=0, column=0, sticky="w")
+    setup = tk.Frame(page, bg=BG)           # shown while DLSS 5 is not installed
+    grid = tk.Frame(setup, bg=BG)
+    grid.pack(fill="x", pady=4)
+    tk.Label(grid, text="Your graphics card", bg=BG, fg=FG, anchor="w", width=24).grid(row=0, column=0, sticky="w")
     box = ttk.Combobox(grid, values=labels, textvariable=card, state="readonly", width=48)
     box.grid(row=0, column=1, sticky="w", padx=6)
     tk.Label(grid, textvariable=seen, bg=BG, fg=DIM, font=(UI, 8)).grid(row=1, column=1, sticky="w", padx=6)
     hint = tk.StringVar()
-    for row, (text, var, name) in enumerate((("2. nvngx_dlss.dll", dlss, "nvngx_dlss.dll"),
-                                             ("3. nvngx_dlssnr.dll", dlssnr, "nvngx_dlssnr.dll")), start=1):
-        r = row * 2
-        tk.Label(grid, text=text, bg=BG, fg=FG, anchor="w", width=24).grid(row=r, column=0, sticky="w", pady=(6, 0))
-        tk.Entry(grid, textvariable=var, bg=PANEL2, fg=FG, insertbackground=FG, relief="flat", width=60).grid(row=r, column=1, padx=6, pady=(6, 0))
-        tk.Button(grid, text="Browse...", bg=PANEL2, fg=FG, relief="flat", padx=8,
-                  command=lambda v=var, n=name: pick(v, n)).grid(row=r, column=2, pady=(6, 0))
-    tk.Label(grid, textvariable=hint, bg=BG, fg=DIM, font=(UI, 8), wraplength=620, justify="left").grid(
-        row=5, column=1, columnspan=2, sticky="w", padx=6)
-    verdict = tk.Label(page, text="", bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9))
-    verdict.pack(anchor="w", padx=14, pady=(6, 2))
+    # No file boxes to begin with: Install gets NVIDIA's nvngx_dlss.dll (fetch_dlss) and, after asking, nvngx_dlssnr.dll
+    # (fetch_dlssnr). "Use my own file" opens one box for a player who has their own nvngx_dlssnr.dll.
+    own = tk.Frame(setup, bg=BG)
+    tk.Label(own, text="Your own nvngx_dlssnr.dll", bg=BG, fg=FG, anchor="w", width=24).grid(row=0, column=0, sticky="w")
+    tk.Entry(own, textvariable=dlssnr, bg=PANEL2, fg=FG, insertbackground=FG, relief="flat", width=60).grid(row=0, column=1, padx=6)
+    tk.Button(own, text="Browse...", bg=PANEL2, fg=FG, relief="flat", padx=8,
+              command=lambda: pick(dlssnr, "nvngx_dlssnr.dll")).grid(row=0, column=2)
+    tk.Label(own, textvariable=hint, bg=BG, fg=DIM, font=(UI, 8), wraplength=620, justify="left").grid(
+        row=1, column=1, columnspan=2, sticky="w", padx=6)
 
-    bar = tk.Frame(page, bg=BG)
-    bar.pack(anchor="w", padx=14, pady=4)
+    def show_own():
+        if own.winfo_manager():
+            own.pack_forget()
+            dlssnr.set("")
+        else:
+            own.pack(fill="x", pady=4, after=grid)
+        own_btn.configure(text="Let the launcher get it" if own.winfo_manager() else "Use my own file")
+    verdict = tk.Label(setup, text="", bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 9))
+    verdict.pack(anchor="w", pady=(6, 2))
 
-    def button(text, command):
+    def button(bar, text, command):
         b = tk.Button(bar, text=text, command=command, bg=PANEL2, fg=FG, relief="flat", padx=12, pady=4)
         b.pack(side="left", padx=(0, 6))
         return b
-    install_btn = button("Install DLSS 5", lambda: do_install())
-    switch = tk.Checkbutton(bar, text="DLSS 5 on", variable=on, command=lambda: do_switch(), bg=BG, fg=FG,
-                            selectcolor=PANEL, activebackground=BG, activeforeground=FG)
-    switch.pack(side="left", padx=(6, 12))
-    remove_btn = button("Remove", lambda: do_remove())
-    button("Clarity's page", lambda: webbrowser.open(HOME_PAGE))
-    button("RenoDX Discord", lambda: webbrowser.open(RENODX_DISCORD))
+    bar = tk.Frame(setup, bg=BG)
+    bar.pack(anchor="w", pady=4)
+    install_btn = button(bar, "Install DLSS 5", lambda: do_install())
+    own_btn = button(bar, "Use my own file", lambda: show_own())
 
+    there = tk.Frame(page, bg=BG)           # shown while it is installed
+    warn = tk.Label(there, text="", bg=BG, fg=BAD, wraplength=860, justify="left", font=(UI, 9))
+    bar2 = tk.Frame(there, bg=BG)
+    bar2.pack(anchor="w", pady=4)
+    switch = tk.Checkbutton(bar2, text="DLSS 5 on", variable=on, command=lambda: do_switch(), bg=BG, fg=FG,
+                            selectcolor=PANEL, activebackground=BG, activeforeground=FG)
+    switch.pack(side="left", padx=(0, 12))
+    # (2026-12-13, Zadagast: "the AI chat rule should be a toggle; high-end cards can still use it")
+    keep_ai = tk.BooleanVar(value=False)
+    keep_btn = tk.Checkbutton(there, text="Chat AI with DLSS 5", variable=keep_ai, command=lambda: set_keep_ai(kit, keep_ai.get()),
+                              bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)
+    keep_btn.pack(anchor="w")
+    tk.Label(there, text="Off: squad and crowd chat use written lines instead of the AI. Switch it on only if your card has 20 GB of "
+                         "memory or more; on a smaller card the game gets very slow.",
+             bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 6))
+    # ----- the look: four of Clarity's settings as plain choices (read_look / write_look) -----
+    tk.Label(there, text="Look", bg=BG, fg=FG, font=(UI, 10, "bold")).pack(anchor="w", pady=(6, 0))
+    tk.Label(there, text="Changes here apply at the next PLAY. In game, type /dlss5 for the same choices.",
+             bg=BG, fg=DIM, font=(UI, 8)).pack(anchor="w")
+    relight = tk.BooleanVar(value=True)
+    relight_btn = tk.Checkbutton(there, text="AI relighting", variable=relight, command=lambda: set_look(relight=relight.get()),
+                                 bg=BG, fg=FG, selectcolor=PANEL, activebackground=BG, activeforeground=FG)
+    relight_btn.pack(anchor="w")
+    tk.Label(there, text="Off: only DLSS anti-aliasing (clean edges, the game's own lighting), and much lighter on the card.",
+             bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", pady=(0, 4))
+    looks = tk.Frame(there, bg=BG)
+    looks.pack(anchor="w", pady=(0, 4))
+    look_boxes = {}
+    for row, (name, text, choices) in enumerate((("style", "Style", LOOK_STYLES), ("strength", "Strength", LOOK_STRENGTHS),
+                                                 ("sharpness", "Sharpness", LOOK_SHARPNESS))):
+        tk.Label(looks, text=text, bg=BG, fg=FG, anchor="w", width=24).grid(row=row, column=0, sticky="w", pady=1)
+        var = tk.StringVar()
+        cb = ttk.Combobox(looks, values=[n for n, _v in choices], textvariable=var, state="readonly", width=22)
+        cb.grid(row=row, column=1, sticky="w", padx=6, pady=1)
+        cb.bind("<<ComboboxSelected>>", lambda _e, n=name, c=choices, v=var: set_look(**{n: dict(c)[v.get()]}) if v.get() in dict(c) else None)
+        look_boxes[name] = (cb, var, choices)
+    reset_btn = tk.Button(there, text="Defaults", bg=PANEL2, fg=FG, relief="flat", padx=12, pady=4,
+                          command=lambda: set_look(**clarity_look(load_state(kit) or {})))
+    reset_btn.pack(anchor="w", pady=(0, 6))
+
+    def show_look(look):
+        relight.set(look["relight"])
+        for name, (cb, var, choices) in look_boxes.items():
+            label = look_label(choices, look[name])
+            cb.configure(values=[n for n, _v in choices] + ([label] if label not in dict(choices) else []))
+            if var.get() != label:
+                var.set(label)
+
+    def set_look(**changes):
+        state = load_state(kit)
+        if not state:
+            return
+        try:
+            show_look(write_look(state["bootloader"], changes))
+            result.set("Saved. It applies at the next PLAY.")
+        except OSError as e:
+            messagebox.showerror("DLSS 5", str(e))
+
+    memory = []             # the card's memory, asked once on a thread that only stores its answer (see detect below)
+    threading.Thread(target=lambda: memory.append(card_memory_mb()), daemon=True).start()
+    foot = tk.Frame(page, bg=BG)
+    foot.pack(anchor="w", padx=14, pady=4, side="bottom")
+    button(foot, "Clarity's page", lambda: webbrowser.open(HOME_PAGE))
+    details_btn = button(foot, "Details", lambda: show_details(not log.winfo_manager()))
+    # (2026-12-14, Zadagast) Remove is down here, away from the two switches; the keys are behind Details
+    remove_btn = button(foot, "Remove", lambda: do_remove())
+    keys = tk.Label(page, text="In game: Ctrl+Shift+F3 relighting off (anti-aliasing stays), Ctrl+Shift+F4 / F5 / F6 back on with the "
+                               "Default / Natural / Cinematic style"
+                               # Clarity's own panel leads to its full menu on Windows only (addons-src/dlss5, open_panel)
+                               + (", Ctrl+F9 shows Clarity's own settings panel" if IS_WINDOWS else "")
+                               + ". /dlss5 is the window for all of it. The switch above works in game too.",
+                    bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8))
     log = tk.Text(page, height=9, bg=PANEL, fg=DIM, relief="flat", font=(MONO, 9), state="disabled", bd=0, highlightthickness=0)
-    log.pack(fill="both", expand=True, padx=14, pady=(8, 6))
-    tk.Label(page, text="Close the game before installing or removing. The on/off switch works any time, even in game. "
-                        "Keys in game: Ctrl+Shift+F3 neural pass off (anti-aliasing stays), Ctrl+Shift+F4/F5/F6 back on with the "
-                        "Default / Natural / Cinematic style, Ctrl+F9 shows the DLSS 5 window.",
-             bg=BG, fg=DIM, wraplength=860, justify="left", font=(UI, 8)).pack(anchor="w", padx=14, pady=(0, 10))
+
+    def show_details(yes):
+        if yes:
+            keys.pack(anchor="w", padx=14, pady=(8, 0))
+            log.pack(fill="both", expand=True, padx=14, pady=(4, 6))
+        else:
+            keys.pack_forget()
+            log.pack_forget()
+        details_btn.configure(text="Hide details" if yes else "Details")
+
+    def show_part(installed):
+        """The setup rows or the installed controls, never both."""
+        for frame, wanted in ((setup, not installed), (there, installed)):
+            if wanted and not frame.winfo_manager():
+                frame.pack(fill="x", padx=14, after=result_label)
+            elif not wanted and frame.winfo_manager():
+                frame.pack_forget()
+        if installed and not remove_btn.winfo_manager():
+            remove_btn.pack(side="left", padx=(0, 6))
+        elif not installed and remove_btn.winfo_manager():
+            remove_btn.pack_forget()
 
     def write(line):
         def go():
@@ -535,38 +1153,55 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
         if chosen:
             var.set(os.path.normpath(chosen))
 
+    old_driver = "" if IS_WINDOWS else driver_note(linux_driver())      # once: the driver doesn't change under the launcher
+
+    found = []              # the card lookup's answer (detect, below)
+    looked = [False]        # ... and whether the page has taken it in (show_cards)
+
     def refresh(*_):
         state = load_state(kit)
         k = key()
         if k == "rtx50":
-            hint.set("RTX 50: NVIDIA's own nvngx_dlssnr.dll works (from a DLSS 5 game such as NBA 2K27, or DLSS Swapper). "
-                     "nvngx_dlss.dll comes with any DLSS game, or DLSS Swapper.")
+            hint.set("RTX 50 cards use NVIDIA's own file (from a DLSS 5 game, or DLSS Swapper).")
         elif k in ("rtx2040", "other_rtx"):
-            hint.set("RTX 20/30/40: you need the MODIFIED nvngx_dlssnr.dll from the RenoDX Discord (button below). "
-                     "NVIDIA's own one does nothing on these cards. nvngx_dlss.dll comes with any DLSS game, or DLSS Swapper.")
+            hint.set("RTX 20/30/40 cards need a MODIFIED file; NVIDIA's own does nothing on them.")
         else:
             hint.set("DLSS only runs on NVIDIA RTX cards.")
+        show_part(bool(state))
         if state:
             status.set("Status: installed (Clarity %s), %s" % (state.get("version", "?"), "ON" if state.get("enabled") else "OFF"))
-            verdict.configure(text="", fg=DIM)
-            install_btn.configure(state="disabled")
-            switch.configure(state="normal")
-            remove_btn.configure(state="normal")
+            keep_ai.set(keeps_ai(state, memory[0] if memory else 0))
+            try:
+                show_look(read_look(state["bootloader"]))
+            except (OSError, KeyError):
+                pass
+            warn.configure(text=old_driver)
+            if old_driver and not warn.winfo_manager():
+                warn.pack(anchor="w", before=bar2)
+            remove_btn.configure(state="disabled" if busy[0] else "normal")
             return
         status.set("Status: not installed")
-        switch.configure(state="disabled")
-        remove_btn.configure(state="disabled")
-        problems, notes = check_dlls(k, dlss.get().strip(), dlssnr.get().strip()) if (dlss.get() or dlssnr.get() or k == "none") \
-            else (["Pick your two NVIDIA files."], [])
+        if not looked[0]:                       # the card is still being looked up: no verdict yet (it flashed "needs an RTX card")
+            verdict.configure(text="")
+            install_btn.configure(state="disabled")
+            return
+        problems, notes = check_dlls(k, dlss.get().strip(), dlssnr.get().strip())
+        if not problems:        # one line when all is well; what the file is only when it is in doubt
+            notes = [n for n in notes if "right for" not in n and "works on RTX 50" not in n]
+            notes.insert(0, "Ready: press Install DLSS 5." + ("" if dlssnr.get().strip() else " The launcher downloads what it needs."))
         gp = graphics_problem(graphics_fn())
         if gp:
             problems.append(gp)
+        if old_driver:
+            notes.append(old_driver)
         verdict.configure(text="\n".join(problems + notes), fg=BAD if problems else ACCENT)
         install_btn.configure(state="disabled" if problems or busy[0] else "normal")
 
     def work(job, done):
         busy[0] = True
-        for b in (install_btn, remove_btn):
+        for cb, _var, _choices in look_boxes.values():      # a Style picked mid-Remove changed a file Clarity then refused to restore
+            cb.configure(state="disabled")
+        for b in (install_btn, remove_btn, switch, keep_btn, own_btn, relight_btn, reset_btn):   # nothing is written mid-Remove
             b.configure(state="disabled")
 
         def run():
@@ -577,8 +1212,13 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
                 err = str(e)
             def finish():
                 busy[0] = False
+                for b in (switch, keep_btn, own_btn, relight_btn, reset_btn):
+                    b.configure(state="normal")
+                for cb, _var, _choices in look_boxes.values():
+                    cb.configure(state="readonly")
                 if err:
                     write("Stopped: " + err)
+                    result.set("Stopped: " + err.splitlines()[0])
                     messagebox.showerror("DLSS 5", err)
                 else:
                     done()
@@ -592,26 +1232,37 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             messagebox.showerror("DLSS 5", "Couldn't find Ashita's bootloader folder (the one with xiloader.exe).")
             return
         g = graphics_fn()
+        card_key, own_dlss, own_dlssnr = key(), dlss.get().strip(), dlssnr.get().strip()     # read here, not on the worker thread
+        if not own_dlssnr and not have_dlssnr(kit, card_key):
+            if not messagebox.askyesno("DLSS 5", dlssnr_question(card_key)):
+                result.set("Nothing was installed. \"Use my own file\" takes an nvngx_dlssnr.dll you already have.")
+                return
+
+        result.set("Installing... this downloads a few files and takes a few minutes the first time.")
 
         def job():
             write("Downloading %s ..." % ZIP_NAME)
             z = download(os.path.join(kit, "downloads"))
             write("Checking and installing (Clarity's own Check, then Install) ...")
-            install(kit, boot, z, dlss.get().strip(), dlssnr.get().strip(), key(), depth=g["bg_w"], log=write)
-        work(job, lambda: (on.set(True), write("Done. Press PLAY: the \"DLSS 5 Feed host\" window opens beside the game.")))
+            install(kit, boot, z, own_dlss, own_dlssnr, card_key, depth=g["bg_w"], log=write)
+        work(job, lambda: (on.set(True), write("Done."),
+                           result.set("Installed. Press PLAY." + (" The \"DLSS 5 Feed host\" window opens beside the game."
+                                                                  if IS_WINDOWS else ""))))
 
     def do_switch():
         try:
             set_enabled(kit, on.get())
         except OSError as e:
             messagebox.showerror("DLSS 5", str(e))
-        write("DLSS 5 %s." % ("on" if on.get() else "off (dgVoodoo and ReShade stay; the DLSS 5 feed stops)"))
+        write("DLSS 5 %s." % ("on" if on.get() else "off"))
+        result.set("DLSS 5 is on." if on.get() else "DLSS 5 is off. Switch it back on any time, even in game.")
         refresh()
 
     def do_remove():
         if not messagebox.askyesno("DLSS 5", "Remove DLSS 5 and put back the files it replaced? Close the game first."):
             return
-        work(lambda: remove(kit, log=write), lambda: write("Removed. Your earlier dgVoodoo / ReShade files are back."))
+        result.set("Removing...")
+        work(lambda: remove(kit, log=write), lambda: (write("Removed."), result.set("Removed. Your earlier files are back.")))
 
     for var in (card, dlss, dlssnr):
         var.trace_add("write", refresh)
@@ -619,16 +1270,25 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
     # (2026-12-10, Kenny Wong's report and fix) the lookup runs on a thread that only stores its answer: a thread may not call
     # page.after before the launcher's main loop runs (Tk raises "main thread is not in main loop" and the page stayed on
     # "Looking at your graphics card..."). The window checks for the answer itself.
-    found = []
 
     def show_cards():
         if not found:
             page.after(100, show_cards)
             return
         names = found[0]
+        best = best_class(names)
+        looked[0] = True
         if not card.get():
-            card.set(dict(CARD_CHOICES)[best_class(names)])
-        seen.set("Windows reports: " + (", ".join(names) if names else "nothing (pick yours)"))
+            card.set(dict(CARD_CHOICES)[best])
+        seen.set(("Windows" if IS_WINDOWS else "Your system") + " reports: " + (", ".join(names) if names else "nothing (pick yours)"))
+        if best in ("rtx50", "rtx2040"):
+            # (2026-12-13, Zadagast: the list showed "RTX 50" on an RTX 4070 SUPER after Remove) a card the system names
+            # is not asked about: the list is only for a card it can't name (a workstation RTX, or no answer)
+            sure[0] = best
+            card.set(dict(CARD_CHOICES)[best])
+            box.grid_remove()
+            seen.set(", ".join(names) + "  (" + dict(CARD_CHOICES)[best] + ")")
+        refresh()
 
     def detect():
         try:
@@ -637,6 +1297,7 @@ def build_tab(parent, kit, bootloader_fn, graphics_fn, colours, fonts):
             found.append([])
     threading.Thread(target=detect, daemon=True).start()
     page.after(100, show_cards)
+
     page.bind("<Visibility>", lambda _e: refresh())   # the Graphics page may have changed meanwhile
     refresh()
     return page

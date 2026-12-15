@@ -330,6 +330,14 @@ def game_env(kit, cfg, base=None):
     shared += [p for p in discord_socket_paths(env) if p not in shared]
     if shared:
         env["PRESSURE_VESSEL_FILESYSTEMS_RW"] = ":".join(shared)
+    # (2026-12-13, Zadagast) DLSS 5 (launcher_dlss5) puts Windows DLLs into Ashita's bootloader folder: dgVoodoo's
+    # d3d8.dll and ReShade's dxgi.dll beside xiloader.exe, ReShade's dxgi.dll and OptiScaler's winmm.dll beside the DLSS 5
+    # Feed host (host64\). Wine uses its own d3d8 and winmm unless told to take the one beside the program first; where
+    # there is none it still falls back to its own. NVIDIA's DLSS needs Proton's NVAPI, which is off by default.
+    # d3dcompiler_47: Microsoft's shader compiler in the prefix (prepare_dlss5), which ReShade needs for the DLSS 5 effect.
+    if os.path.isfile(os.path.join(kit, DLSS5_STATE)):
+        env["WINEDLLOVERRIDES"] = ";".join(x for x in (env.get("WINEDLLOVERRIDES", ""), DLSS5_OVERRIDES) if x)
+        env.setdefault("PROTON_ENABLE_NVAPI", "1")
     if cfg.get("proton_log"):
         env["PROTON_LOG"] = "1"
         env["PROTON_LOG_DIR"] = os.path.join(kit, "logs")
@@ -457,6 +465,9 @@ def game_paths(cfg, kit):
             "common": "C:\\Program Files (x86)\\Common Files"}
 
 
+DLSS5_STATE = "dlss5.json"          # launcher_dlss5.STATE_FILE: there while DLSS 5 is installed
+DLSS5_PROTON_STAMP = "xiforever-dlss5.json"     # launcher_dlss5_linux.PROTON_STAMP
+DLSS5_OVERRIDES = "d3d8,dxgi,winmm,d3dcompiler_47=n,b"
 VC_OVERRIDES = "msvcp140,msvcp140_1,msvcp140_2,vcruntime140,vcruntime140_1,concrt140=n,b"
 VC_RUNTIME_URL = "https://aka.ms/vc14/vc_redist.x86.exe"     # the game and Ashita are 32-bit
 VC_STAMP = "xiforever-vcrun.json"
@@ -494,6 +505,31 @@ def ensure_vc_runtime(kit, cfg, log=print, run=None, fetch=None):
     return True
 
 
+def prepare_dlss5(kit, cfg, log=print, fetch=None):
+    """(2026-12-13, Zadagast) Proton as DLSS 5 needs it while it is installed (launcher_dlss5_linux.prepare_proton: Wine's
+    own names hidden from dgVoodoo, Microsoft's shader compiler in the prefix), and as it came once it is removed.
+    At every PLAY, before anything runs in the prefix: a Proton update brings its own files back."""
+    proton = installed_proton(kit, cfg.get("proton_version"))
+    installed = os.path.isfile(os.path.join(kit, DLSS5_STATE))
+    if not installed:
+        try:
+            patched = any(os.path.isfile(os.path.join(proton_root(kit), n, DLSS5_PROTON_STAMP)) for n in os.listdir(proton_root(kit)))
+        except OSError:
+            patched = False
+        if not patched and not os.path.isdir(os.path.join(kit, "downloads", "dlss5")):
+            return                      # DLSS 5 was never installed here: nothing to put back
+    import launcher_dlss5_linux
+    launcher_dlss5_linux.prepare_proton(kit, proton, prefix_path(kit), installed, log=log, fetch=fetch)
+    if installed:                       # (2026-12-14) a newer pinned feeder build reaches an existing install
+        try:
+            with open(os.path.join(kit, DLSS5_STATE), encoding="utf-8") as handle:
+                bootloader = str(json.load(handle).get("bootloader", ""))
+        except (OSError, ValueError, AttributeError):       # a dlss5.json that is no object never stops PLAY
+            bootloader = ""
+        if bootloader and os.path.isfile(os.path.join(bootloader, "dlss5-feed.cfg")):
+            launcher_dlss5_linux.update_feeder(kit, bootloader, log=log, fetch=fetch)
+
+
 def prefix_state(kit):
     try:
         with open(os.path.join(prefix_path(kit), PREFIX_STAMP), encoding="utf-8") as handle:
@@ -514,6 +550,7 @@ def prepare_prefix(kit, cfg, log=print, run=None, fetch=None):
     Returns True when something was done."""
     run = run or (lambda args, **kw: run_windows(kit, cfg, args, **kw))
     want = wanted_state(kit, cfg)
+    prepare_dlss5(kit, cfg, log=log, fetch=fetch)
     if prefix_state(kit) == want and os.path.isdir(os.path.join(prefix_path(kit), "drive_c")):
         return ensure_vc_runtime(kit, cfg, log=log, run=run, fetch=fetch)
     os.makedirs(prefix_path(kit), exist_ok=True)
@@ -535,6 +572,7 @@ def prepare_prefix(kit, cfg, log=print, run=None, fetch=None):
             raise RuntimeError(f"Registering the game in Proton failed (code {code}); see logs/proton-setup.log.")
     with open(os.path.join(prefix_path(kit), PREFIX_STAMP), "w", encoding="utf-8") as handle:
         json.dump(want, handle, indent=1)
+    prepare_dlss5(kit, cfg, log=log, fetch=fetch)       # again: the prefix (and its Windows folder) may be new
     ensure_vc_runtime(kit, cfg, log=log, run=run, fetch=fetch)
     return True
 
