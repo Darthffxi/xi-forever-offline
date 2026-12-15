@@ -155,6 +155,12 @@ song that plays and who made it.
   the pictures of Kupipi, the Star Onion Brigade, the Starlight Celebration and a Windurst street), © SQUARE ENIX. The
   wood, lacquer, stars and lettering are original; the captions are our own words.
 
+## Starlight Celebration launcher theme
+
+- [Merit’s 2019 Starlight tour](https://kasoukuukan.com/2019/12/22/ff11-seibousai-2019-tree/) on メリ爺のゲーム万歳 supplied the six game screenshots of San d’Oria, Bastok and Windurst. FINAL FANTASY XI © SQUARE ENIX CO., LTD. All Rights Reserved. [Individual images and build notes](art-src/starlight/README.md).
+- The courier, music box and nine menu icons are AI-generated pixel illustrations. `art-src/scripts/star_art.py` uses the project’s bitmap lettering, mode shields and crystal renderer, plus Galmuri11 by Lee Minseo (quiple) under the SIL Open Font License.
+- **A Starlight to Remember** by **J-NULL × NOX** is the Starlight theme song and is also in VanaSync’s Launcher Themes collection.
+
 ## Crystal Boy mini games
 
 Free Game Boy games shipped with the kit (`crystalboy-games`):
