@@ -123,7 +123,7 @@ local PACKAGED_ROMS = {
     -- (2026-12-14, Hurami: keep Forever XI Duel, take out the rest) Legend of Jueno and Dragonland no longer ship.
     duel = 'Forever XI Duel.gbc',
     flappy = 'Flappy Moogle.gbc',       -- Gobbiebag Part III
-    folk = 'Forever Folk.gbc',          -- Gobbiebag Part IV (not in crystalboy-games: see its CREDITS.md)
+    folk = 'Forever Folk.gbc',          -- Gobbiebag Part IV
 };
 
 -- Dev-only direct boot alias used by hidden /cb devmodeon flow.
