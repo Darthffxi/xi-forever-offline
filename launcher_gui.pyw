@@ -77,7 +77,7 @@ LIST_HINT_SECOND = "Tick what you want loaded in the second window (dualbox). Ch
 # in it. A page that is in none of them gets a MORE button, so nothing is ever unreachable.
 NAV_BUTTONS = (("home", "HOME", ("Play",)), ("squad", "SQUADS", ("Squad",)), ("coop", "CO-OP", ("Co-op",)),
                ("config", "CONFIG", ("Rates", "Graphics", "Shaders", "DLSS 5", "Controller")),
-               ("addons", "ADDONS", ("Addons", "Plugins", "Other")), ("settings", "SETTINGS", ("Settings",)))
+               ("addons", "ADDONS", ("Addons", "Plugins", "Mods", "Other")), ("settings", "SETTINGS", ("Settings",)))
 PRESS_ANCHOR = 0.38      # press pictures are wider than the frame is tall: keep the part 38% of the way down (sky and skyline are above, people below)
 PRESS_NOTE = ""
 ONCE_TAG = "__once"      # a press picture with this in its name (xifo__once.png) is a one-time banner: see load_once
@@ -3376,6 +3376,40 @@ class UpdatesTab(tk.Frame):
             return
         if self.busy:
             return
+        # (2026-12-14, 35Mill_: "a warning before updating past a mod's supported version") a mod that is on and does not
+        # list the new version: wait, or update anyway (the mod is then set aside until a version that supports it)
+        try:
+            import launcher_mods
+            import launcher_update as lu_mods
+            newest = max((info[k]["newest"] for k in ("kit", "server") if info[k]["newer"] and info[k]["newest"]),
+                         key=lu_mods.version_key, default=None)
+            behind = launcher_mods.before_update(HERE, self.app.cfg.get("server_dir"), newest) if newest else []
+        except Exception as e:
+            behind = []
+            self.write(f"Could not check your mods ({e}).")
+        set_aside = []
+        if behind:
+            try:                    # (2026-12-14) a mod whose repo already has a version for the new Forever: updated at PLAY
+                import launcher_thirdparty as tp_mods
+                ready = launcher_mods.check_updates(HERE, self.app.cfg.get("server_dir"), tp_mods._get, version=newest,
+                                                    log=lambda line: None)
+            except Exception:
+                ready = {}
+            behind = [(m, n) for m, n in behind if m not in ready]
+            if ready:
+                self.write("Mods updated for " + newest + " at your next PLAY: " + ", ".join(man.get("name", m) for m, (_r, man) in ready.items()))
+        if behind:
+            names = ", ".join(name for _, name in behind)
+            if launcher_mods.hold_updates(HERE):
+                self.write(f"Update held: {names} doesn't support {newest} yet (Mods page: Hold updates until my mods support them).")
+                return
+            if not messagebox.askyesno("Your mods", f"{names} doesn't list Forever {newest} yet.\n\nUpdate anyway? The mod is set "
+                                       "aside until a version of it supports the new one (a mod the launcher installed is "
+                                       "removed from your world first, and comes back then).\n\n"
+                                       "No: wait, and update later.", parent=self):
+                self.write("Update postponed for your mods.")
+                return
+            set_aside = [m for m, _n in behind]
         self.busy = True
         for button in self.buttons:
             button.configure(state="disabled")
@@ -3393,6 +3427,9 @@ class UpdatesTab(tk.Frame):
                 import launcher_thirdparty as tp
                 import launcher_setup
                 log = lambda m: self.lines.put(("line", m))
+                if set_aside:                    # (2026-12-14) mods that don't support the new version: out of the world first
+                    import launcher_mods
+                    launcher_mods.set_aside(HERE, cfg, set_aside, log=log)
                 # (2026-11-30, Unleashable) the server part first, as before; but when it stops, the launcher itself
                 # is still updated: a fix for what stopped it (a damaged table, an expired download link) is usually
                 # in the new launcher, which the old one never got because it gave up at the server.
@@ -4048,6 +4085,20 @@ class App(tk.Tk):
             tabs.add(self.dlss5_tab, text="  DLSS 5  ")
         except Exception as e:      # never let it stop the launcher
             print("DLSS 5 page not shown:", e)
+
+        # (2026-12-14, Hurami and 35Mill_) Mods: mods made by players register here (mods/<id>/mod.json); the launcher warns
+        # before an update a mod doesn't support yet and reapplies a mod after one (launcher_mods.py)
+        self.mods_tab = None
+        try:
+            import launcher_mods
+            self.mods_tab = launcher_mods.build_tab(
+                tabs, HERE, self,
+                {"bg": BG, "panel": PANEL, "panel2": PANEL2, "fg": FG, "dim": DIM, "accent": ACCENT, "good": GREEN,
+                 "warn": GOLD, "bad": RED, "border": BORDER},
+                (UI_FONT, MONO_FONT))
+            tabs.add(self.mods_tab, text="  Mods  ")
+        except Exception as e:          # never let it stop the launcher
+            print("Mods page not shown:", e)
 
         # Updates tab: new Phoenix versions
         self.updates_tab = UpdatesTab(tabs, self)
@@ -5474,6 +5525,23 @@ class App(tk.Tk):
             core.write_kit_paths(cfg["server_dir"], HERE, cfg.get("ashita_dir"))
         except Exception as e:
             self.say(f"Could not write kit_paths.lua ({e}) - squad chat and Crystal Boy rewards use the default folders.")
+        try:                                  # (2026-12-14) mods: reapplied after an update, their server modules, mods_state.lua
+            import launcher_mods                # (hardcore.lua: a hardcore or Randomized character played with mods on loses its shield)
+            launcher_mods.adopt(HERE, cfg, log=self.say)          # mods already in this world (Guardian) shown as on
+            try:                                                  # a waiting mod gets its version for this Forever, if out
+                import launcher_thirdparty as tp_mods
+                launcher_mods.at_play_updates(HERE, cfg, tp_mods._get, log=self.say)
+            except Exception as e:
+                self.say(f"Could not check your mods for updates ({e}).")
+            stale = launcher_mods.needs_reapply(HERE, cfg["server_dir"])
+            if stale:
+                self.say("Reapplying mods for this version: " + ", ".join(i["manifest"].get("name", m) for m, i in stale))
+                failed = launcher_mods.reapply(HERE, cfg["server_dir"], stale, log=self.say, cfg=cfg)
+                if failed:
+                    self.say("Could not reapply: " + ", ".join(failed) + " (Mods page: Reapply, or its own app).")
+            launcher_mods.at_play(HERE, cfg["server_dir"], log=self.say)
+        except Exception as e:
+            self.say(f"Could not set up your mods ({e}) - starting without changing them.")
 
         self.conquest_ticked = self.run_conquest("tick")      # catch the world up on the time you were away (servers are not running yet)
         # (2026-12-12, Dugahst, FalconX51: phone catches arrived as single logs with Modern item stacks on) the stack sizes

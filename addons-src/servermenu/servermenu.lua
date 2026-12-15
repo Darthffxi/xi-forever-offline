@@ -39,7 +39,7 @@ Settings (button place, last tab): config/addons/servermenu/settings.cfg
 
 addon.name    = 'servermenu';
 addon.author  = 'XI: Forever Offline';
-addon.version = '1.79';   -- (1.79, 2026-12-13) the squad list asks for what changed only (panel_feed.lua; server cap3 paneldiff). (1.77, 2026-12-13, Discord tealeah) Merits only where a mate's own merits count, no Merits or Release on a Classic mate's card. (1.76, 2026-12-13, Discord blitz) the Puller and Profile lists follow your call order. (1.75, 2026-12-13, Discord #suggestions, 18 squad slots) the mates stand in your call order and a card is moved by drag & drop, or with Arrange (Top / Up / Down), pages of 5 or 6 (Options; the server is asked about the page that is shown only), and party presets (!squad preset); (1.74, 2026-12-12, Discord "Allow Squadmates to be defensive") the Fight row's "Sheathe: squad fights on / stops" is called "Defend the party: on / off"; (1.73, 2026-12-11, Nix) the mate list is read also when another add-on (the squad EXP box) has hidden its lines first: the menu showed no squad mates; (1.72, 2026-12-11, Squadmates V2 step 5: the world's perks under Recruits) (1.71, 2026-12-11, Squadmates V2: 18 squad slots) the Call order row wraps under its first name when the mates do not fit on one line, and reads the server's order with commas ("3,12,") once a slot is 10-18; a mate's Bag button opens slot 10-18 too (XITrove 0.5.4); (1.70, 2026-12-10, recruits: merits; server cap3 recmerits) a recruit in the Bots tab has a Merits button: its own merit points, limit points and merits by group, with + and - (!recruit merits / merit, squad_recruit_merits.lua; server lines recm, recmi, recmend); (1.69, 2026-12-10, recruits stage 1; server cap3 recruits) the Bots tab lists your recruits (bot players that belong to you, there while they are away too: Call, Dismiss, Release) and a bot player in your party has a Recruit button (!recruit, squad_recruits.lua; server lines rec, recend); (1.68, 2026-12-10, Discord #suggestions) Position "Behind tank" (cap3 behindtank), Food tab: forget a food you gave (cap3 foodforget); (1.67, 2026-12-09) Gear view: an item is listed once, also when an equip asks for the list again while its first answer still comes in (the owner: "the list doubles when I equip something"); the kept list is a copy. (1.66, 2026-12-08) Camp: Fight radius (how far from the camp spot the mates fight, 5-20 yalms; the server's campfight line), Options: "This window only" beside Theme (the Squads menu keeps its own colours); (1.65, 2026-12-07) the Auto-attack row's label is "Attack" (it was cut off) and Range is as wide as the rows below it; (1.64, 2026-12-07, the owner) a mate's Settings has Auto-attack (auto by its job / On / Off: !squad autoattack, cap autoattack, the server's atk line): only the swings, it never moves the mate; Range "auto" says what it means for the mate's job; the WS at row is gone when weapon skills go only by rules (cap wsrules). (1.63, 2026-12-07) 1.62 did not load (X used before it was declared): fixed. (1.62, 2026-12-07, Gambits-only plan phase 2; server cap stock1) a mate with no Rule Set of its own runs the Stock set of its job: the Rules line names it; Role, Mode, the action switches and Actions ON/OFF are gone from the card, Settings and the profile (the Rule Set decides what a mate does, the Gambits Party roles who is Tank or Healer); no role buttons for a bot and no "By role" automaton setup either. On a server without stock1 everything is as in 1.61. (1.61, 2026-12-06, Discord tealeah_) the Camp row has Others MP: the MP the mates that are not healers need before a pull (!squad camp othersmp; cap othersmp, campothersmp line). (1.60, 2026-12-05, VirtualReality's squad gear lab, squadkeep.lua) gear lists are built from the squad's owned set kept on your side (the server sends it once, with a stamp, !squadown) and the game's own item data: instant, and no cut at 150 pieces; the Profile keeps the part of a mate's sheet that does not move and asks for one live line instead of the whole sheet; the server still checks every piece put on, and an older server is used as before. (1.59, 2026-12-05, Discord notsensible) Pull levels has a "from" choice: the lowest level in the party (as before) or You (!squad camp levels from; cap pullfrom: the server's plvlfrom line names whose level it is). (1.58, 2026-12-05, Discord Jaymz) the Camp row has Ready HP (the HP everyone needs before a pull, !squad camp readyhp; cap readyhp: the server's campreadyhp line) and, with Opener Spell, a Spell list of what the puller can open with (!squad camp opener spell; cap pullspell: the server's pullspell and pullspells lines, the list in parts). (1.57, 2026-12-05, the owner: "the gear should have its icon, and sort by part") the Rewards view shows each item's icon, and has Part (Weapons, Head, Feet ... with counts) and Sort (Its job first / By part / Level / Name) lists; the server's r| line carries the slot bits as a fifth number (an older server's four still read). (1.56, squad bags; upstream's 1.55 is the Camp row fix below) the profile window has a Food view (cap food1: the server's squad_meals.lua, !squad food ui; its squadfood: lines stay out of the chat log), opened by the card's Food button: what the mate eats, what it ate last and how long that lasts; in a world without squad bags as it comes, the unlocked foods and the locked ones with their price and Unlock (asked first); at squad bags level the foods in the mate's own bag with counts and the choice This one, else whatever is there / Only this one / Eat nothing. A Bag button on every mate card opens that mate's own bag in the XITrove window, only in a world at squad bags level (cap bags3). At squad bags level the profile window also has a Rewards view (cap reward1: the server's squad_rewards.lua, !squad reward ui; its squadreward: lines stay out of the chat log): copies of one-time quest rewards (artifact gear and other Rare/Ex gear a quest gives) for the quests the player has completed, bought for item level x 500 gil into the mate's bag (asked first). (1.54, 2026-12-03) the Gear view's Look has a Cipher choice (cap cipher: the server's squad_ciphers.lua, !squad cipher): the mate drawn as a story character of its own race and gender whose look the squad has unlocked (a Cipher traded to a mate, or the story), None for its own look, and how many are still to find with how to find each; the server's answer stays out of the chat log. (1.53, 2026-12-03) the Profile window has an Automaton view for a Puppetmaster mate (cap puppet: the server's squad_puppet.lua, from Levi Masterson's squad automatons; its squadpup: lines stay out of the chat log): the setup (the preset of her Role, a preset you choose, or her own), frame and head, the capacity per element, the twelve attachment slots, the maneuvers she keeps up, and a list to add an attachment from (what fits, what needs room, what the squad does not have yet). (1.52, 2026-12-03 Discord batch) the Camp row says what the puller waits for (campwait: "Waiting for pops: ...", a mate's HP/MP, a knocked out mate, you), an Avoid links choice (cap avoidlinks), a Rest button beside Idle (cap idlerest), the Position With you (cap withyou); the server's cap2 line adds to the cap words. (1.51, Discord performance thread) lighter to draw: the Gear table keeps its rows and draws only the ones that can be seen, a cut text is kept and cut by halves, a tooltip's text is made only under the mouse; and the menu does not ask for the squad list or the sheet by itself again while the last answer is still on its way. (1.50, Hasuko) the Spells and abilities window has a "Needs a scroll" section: the spells the mate could cast at its levels now but still needs the scroll for, by job and level, and how many more come later (server lines lockedspell, lockedlater; only with spells from scrolls on). (1.49) the Gear view's Sort Level is highest level first (a given low-level piece came first). (1.48) the Gear view's stat search finds a stat where a word starts ("agi" no longer finds "Magic"), and the game's element symbols show as names (Fire+4, not ?4). (1.47) the Gear view's stats column uses the window's width (it was cut after a few letters) and shows the searched stat first. (1.46) the Gear view's list is a table (Lv, name, stats on one line) in a scrolling box with a Search bar for names and stats and a Sort choice (level, name, the searched stat); the server lists up to 150 pieces per slot (was 40). (1.45) the Camp row has Opener for a mate puller (Auto, Ranged, Spell, Provoke: !squad camp opener, cap pullopener, kept per mate; the server's pullopen line). (1.44) Range has more steps when the server offers them (cap range7): close 6, near 10 and long 18 yalms between melee, mid 15 and far 20 (!squad range). (1.43) a resting squad mate sits down (the /heal pose, set in the client: the game never shows a pose on a squad mate) and stands up when it stops resting or moves; the server says which mates rest and with which pose (cap restpose, !squad restpose, rest|<index>|<pose> lines: 33 /heal, 47 /sit); an "Idle" button in the Setup row (!squad idle, cap idlefun: emotes and /sit while you stand still). (1.42) a mate card names the action switches that are off, and says when its Rule Set makes the server ignore them (at the end of its info line); a "Sheathe: squad fights on / stops" toggle (!squad fighton) in the Fight row. (1.41, UnNamedKiller) Weapon type: a second weapon chosen for Sub that the server will not put on (no Dual Wield, a two-handed Main, Auto-equip off) is marked beside the choice with the reason; the server's answer to a weapon type choice is shown in the Gear view instead of only hidden; (1.40) a Bots tab: the bot players in your party, and for each one while it stays in your party a Gambits Rule Set of its job, a party role (tank, melee, mage, ranged) and a range (melee, mid, far), as a squad mate has them (!bots party panel, !bots gambit, !bots set; server lines botopt, botp, bots, botend); (1.39, UnNamedKiller) the Gear view's Weapon type: Main and Sub combos beside Weapons (!squad weapon, cap weapontype), choosing a kind unlocks that slot; the server's lines about a piece put on, taken off or a look changed from the Gear view are kept out of the chat log, and a line that says something went wrong is shown in the Gear view instead; (1.38) a Randomized world's random squad: a mate's Job and Sub lists hold only the jobs fate gave it, and the Jobs row names them (server line fj); (UnNamedKiller) gear locks: a padlock on each Equipment slot (!squad gearlock, cap gearlock, squadsheet:lock), a locked slot is left alone by Auto-equip, and the server's lock lines are kept out of the chat log after a click; (1.37) a card's Settings has Rest in fights (below an MP %, the mate may sit out a fight and rest: !squad restfight, cap restfight), the Camp row has Pull range (!squad camp range, the server's value: camprange), the compact Camp bar keeps one width at the menu's Size so its buttons stay put, Healer MP's tip names you as a White Mage healer; (1.36) the Squad tab has a Ventures button: it loads the venture add-on (the XIFO app's Ventures screen as a window; the launcher copies it but does not start it with the game), shows its window and shuts it again; (1.35) a card's Settings has Position (Normal, Behind enemy, TA partner: where the mate stands in a fight, !squad position), when the server offers it (cap matepos); it takes effect at once; (1.34) every window's text drawn at its Size (the font pushed at the scaled size, as the Gambits window does: sharper at 120 %), themed scrollbars, the launcher's Gambits half opens AND closes the editor and is lit while it is shown, Options > Show Gambits shortcut, the Camp row's groups wrap whole and the monster kinds wrap under Anything; (1.33) the Camp row shows what the camp is doing (Ready, Pulling, Fighting, Paused), "Next pull at" an enemy HP % and "Healer MP" (squad.lua campst), Move camp here keeps the puller and Start / Pause (cap campmove), and an optional compact Camp bar (state, Start / Pause, Move here, Camp off) that follows the server's changes; (1.32) the menu's opacity reaches the cards and panels too, and no layer is laid over another; a theme picked here or in Gambits is in both windows at their next frame; (1.31) the launcher is as high as the menu's buttons, with one outline around both halves, and has the character's theme from its first frame; Sub stands in the second column, where Mode and WS at stand; (1.30) a card's Settings in two columns under a thin line, "Save size"; the Profile's Stats in groups (Role / Mode / Race, Actions, Attributes, Combat; numbers end in line; "Live stats" only when they are read from the mate that is out); the launcher is one control with a Squads half and a Gambits half, and is there only while the character is in the world; (1.29) Jobs is a button of its own on the card again (Job and Sub; the unlocked-job help is their tooltip), Settings keeps its name with a mark for open / closed, one call status at a time (Away, Calling..., Out) with Call and Dismiss in one place, the Rules line says what is expected while a mate is called, Engage is a plain button, the Gear rows are really drawn as one strip in the game (Ashita's cursor position is two numbers); (1.28) one look with the Gambits window: ImGui's own title bar and close button, the same tabs (a smaller kind for choices inside a view), row states and spacing; the commands in groups (Squad, Fight, Camp, Setup) and a clearer Engage button; compact mate cards with the same first row on every card and the rarely changed settings behind Settings; "rules skipped"; the Profile begins with the mate row, its Gear view has clickable slot rows in three groups; (1.27) themes (Classic, Squad, Crimson; Crimson for a new installation, an existing one keeps its look) shared with Gambits per character, Options row (Theme, Size, Opacity), a top row and cards that fit their content, Apply for one mate, the Profile's Stats and Gear views, tooltips that never read a % as a format; (1.26n) the Rules line: the rules a called mate really runs (Gambits Rule Set or default job rules), the selected set and Apply needed; (1.26m) each job's level in the Job and Sub lists (Dugahst); (1.26l) Spells and abilities window on the profile (Frost); (1.26k) the Auto-equip tip names "Squad gets all gear"; (1.26j) Attack my target / Stop; (1.26i) the menu opens again (opacity helper stood below the menu); (1.26h) a click right after a refresh is no longer dropped by the game; (1.26g) opacity, one gear button
+addon.version = '1.80';   -- (1.80, 2026-12-14) the Profile has a Skills view: the mate's combat, defense and magic skills with the caps for its jobs and levels, read from the mate while it is out (gear included) (server cap3 skills1: !squad sheet <slot> skills, squadskills: lines kept out of the chat log). (1.79, 2026-12-13) the squad list asks for what changed only (panel_feed.lua; server cap3 paneldiff). (1.77, 2026-12-13, Discord tealeah) Merits only where a mate's own merits count, no Merits or Release on a Classic mate's card. (1.76, 2026-12-13, Discord blitz) the Puller and Profile lists follow your call order. (1.75, 2026-12-13, Discord #suggestions, 18 squad slots) the mates stand in your call order and a card is moved by drag & drop, or with Arrange (Top / Up / Down), pages of 5 or 6 (Options; the server is asked about the page that is shown only), and party presets (!squad preset); (1.74, 2026-12-12, Discord "Allow Squadmates to be defensive") the Fight row's "Sheathe: squad fights on / stops" is called "Defend the party: on / off"; (1.73, 2026-12-11, Nix) the mate list is read also when another add-on (the squad EXP box) has hidden its lines first: the menu showed no squad mates; (1.72, 2026-12-11, Squadmates V2 step 5: the world's perks under Recruits) (1.71, 2026-12-11, Squadmates V2: 18 squad slots) the Call order row wraps under its first name when the mates do not fit on one line, and reads the server's order with commas ("3,12,") once a slot is 10-18; a mate's Bag button opens slot 10-18 too (XITrove 0.5.4); (1.70, 2026-12-10, recruits: merits; server cap3 recmerits) a recruit in the Bots tab has a Merits button: its own merit points, limit points and merits by group, with + and - (!recruit merits / merit, squad_recruit_merits.lua; server lines recm, recmi, recmend); (1.69, 2026-12-10, recruits stage 1; server cap3 recruits) the Bots tab lists your recruits (bot players that belong to you, there while they are away too: Call, Dismiss, Release) and a bot player in your party has a Recruit button (!recruit, squad_recruits.lua; server lines rec, recend); (1.68, 2026-12-10, Discord #suggestions) Position "Behind tank" (cap3 behindtank), Food tab: forget a food you gave (cap3 foodforget); (1.67, 2026-12-09) Gear view: an item is listed once, also when an equip asks for the list again while its first answer still comes in (the owner: "the list doubles when I equip something"); the kept list is a copy. (1.66, 2026-12-08) Camp: Fight radius (how far from the camp spot the mates fight, 5-20 yalms; the server's campfight line), Options: "This window only" beside Theme (the Squads menu keeps its own colours); (1.65, 2026-12-07) the Auto-attack row's label is "Attack" (it was cut off) and Range is as wide as the rows below it; (1.64, 2026-12-07, the owner) a mate's Settings has Auto-attack (auto by its job / On / Off: !squad autoattack, cap autoattack, the server's atk line): only the swings, it never moves the mate; Range "auto" says what it means for the mate's job; the WS at row is gone when weapon skills go only by rules (cap wsrules). (1.63, 2026-12-07) 1.62 did not load (X used before it was declared): fixed. (1.62, 2026-12-07, Gambits-only plan phase 2; server cap stock1) a mate with no Rule Set of its own runs the Stock set of its job: the Rules line names it; Role, Mode, the action switches and Actions ON/OFF are gone from the card, Settings and the profile (the Rule Set decides what a mate does, the Gambits Party roles who is Tank or Healer); no role buttons for a bot and no "By role" automaton setup either. On a server without stock1 everything is as in 1.61. (1.61, 2026-12-06, Discord tealeah_) the Camp row has Others MP: the MP the mates that are not healers need before a pull (!squad camp othersmp; cap othersmp, campothersmp line). (1.60, 2026-12-05, VirtualReality's squad gear lab, squadkeep.lua) gear lists are built from the squad's owned set kept on your side (the server sends it once, with a stamp, !squadown) and the game's own item data: instant, and no cut at 150 pieces; the Profile keeps the part of a mate's sheet that does not move and asks for one live line instead of the whole sheet; the server still checks every piece put on, and an older server is used as before. (1.59, 2026-12-05, Discord notsensible) Pull levels has a "from" choice: the lowest level in the party (as before) or You (!squad camp levels from; cap pullfrom: the server's plvlfrom line names whose level it is). (1.58, 2026-12-05, Discord Jaymz) the Camp row has Ready HP (the HP everyone needs before a pull, !squad camp readyhp; cap readyhp: the server's campreadyhp line) and, with Opener Spell, a Spell list of what the puller can open with (!squad camp opener spell; cap pullspell: the server's pullspell and pullspells lines, the list in parts). (1.57, 2026-12-05, the owner: "the gear should have its icon, and sort by part") the Rewards view shows each item's icon, and has Part (Weapons, Head, Feet ... with counts) and Sort (Its job first / By part / Level / Name) lists; the server's r| line carries the slot bits as a fifth number (an older server's four still read). (1.56, squad bags; upstream's 1.55 is the Camp row fix below) the profile window has a Food view (cap food1: the server's squad_meals.lua, !squad food ui; its squadfood: lines stay out of the chat log), opened by the card's Food button: what the mate eats, what it ate last and how long that lasts; in a world without squad bags as it comes, the unlocked foods and the locked ones with their price and Unlock (asked first); at squad bags level the foods in the mate's own bag with counts and the choice This one, else whatever is there / Only this one / Eat nothing. A Bag button on every mate card opens that mate's own bag in the XITrove window, only in a world at squad bags level (cap bags3). At squad bags level the profile window also has a Rewards view (cap reward1: the server's squad_rewards.lua, !squad reward ui; its squadreward: lines stay out of the chat log): copies of one-time quest rewards (artifact gear and other Rare/Ex gear a quest gives) for the quests the player has completed, bought for item level x 500 gil into the mate's bag (asked first). (1.54, 2026-12-03) the Gear view's Look has a Cipher choice (cap cipher: the server's squad_ciphers.lua, !squad cipher): the mate drawn as a story character of its own race and gender whose look the squad has unlocked (a Cipher traded to a mate, or the story), None for its own look, and how many are still to find with how to find each; the server's answer stays out of the chat log. (1.53, 2026-12-03) the Profile window has an Automaton view for a Puppetmaster mate (cap puppet: the server's squad_puppet.lua, from Levi Masterson's squad automatons; its squadpup: lines stay out of the chat log): the setup (the preset of her Role, a preset you choose, or her own), frame and head, the capacity per element, the twelve attachment slots, the maneuvers she keeps up, and a list to add an attachment from (what fits, what needs room, what the squad does not have yet). (1.52, 2026-12-03 Discord batch) the Camp row says what the puller waits for (campwait: "Waiting for pops: ...", a mate's HP/MP, a knocked out mate, you), an Avoid links choice (cap avoidlinks), a Rest button beside Idle (cap idlerest), the Position With you (cap withyou); the server's cap2 line adds to the cap words. (1.51, Discord performance thread) lighter to draw: the Gear table keeps its rows and draws only the ones that can be seen, a cut text is kept and cut by halves, a tooltip's text is made only under the mouse; and the menu does not ask for the squad list or the sheet by itself again while the last answer is still on its way. (1.50, Hasuko) the Spells and abilities window has a "Needs a scroll" section: the spells the mate could cast at its levels now but still needs the scroll for, by job and level, and how many more come later (server lines lockedspell, lockedlater; only with spells from scrolls on). (1.49) the Gear view's Sort Level is highest level first (a given low-level piece came first). (1.48) the Gear view's stat search finds a stat where a word starts ("agi" no longer finds "Magic"), and the game's element symbols show as names (Fire+4, not ?4). (1.47) the Gear view's stats column uses the window's width (it was cut after a few letters) and shows the searched stat first. (1.46) the Gear view's list is a table (Lv, name, stats on one line) in a scrolling box with a Search bar for names and stats and a Sort choice (level, name, the searched stat); the server lists up to 150 pieces per slot (was 40). (1.45) the Camp row has Opener for a mate puller (Auto, Ranged, Spell, Provoke: !squad camp opener, cap pullopener, kept per mate; the server's pullopen line). (1.44) Range has more steps when the server offers them (cap range7): close 6, near 10 and long 18 yalms between melee, mid 15 and far 20 (!squad range). (1.43) a resting squad mate sits down (the /heal pose, set in the client: the game never shows a pose on a squad mate) and stands up when it stops resting or moves; the server says which mates rest and with which pose (cap restpose, !squad restpose, rest|<index>|<pose> lines: 33 /heal, 47 /sit); an "Idle" button in the Setup row (!squad idle, cap idlefun: emotes and /sit while you stand still). (1.42) a mate card names the action switches that are off, and says when its Rule Set makes the server ignore them (at the end of its info line); a "Sheathe: squad fights on / stops" toggle (!squad fighton) in the Fight row. (1.41, UnNamedKiller) Weapon type: a second weapon chosen for Sub that the server will not put on (no Dual Wield, a two-handed Main, Auto-equip off) is marked beside the choice with the reason; the server's answer to a weapon type choice is shown in the Gear view instead of only hidden; (1.40) a Bots tab: the bot players in your party, and for each one while it stays in your party a Gambits Rule Set of its job, a party role (tank, melee, mage, ranged) and a range (melee, mid, far), as a squad mate has them (!bots party panel, !bots gambit, !bots set; server lines botopt, botp, bots, botend); (1.39, UnNamedKiller) the Gear view's Weapon type: Main and Sub combos beside Weapons (!squad weapon, cap weapontype), choosing a kind unlocks that slot; the server's lines about a piece put on, taken off or a look changed from the Gear view are kept out of the chat log, and a line that says something went wrong is shown in the Gear view instead; (1.38) a Randomized world's random squad: a mate's Job and Sub lists hold only the jobs fate gave it, and the Jobs row names them (server line fj); (UnNamedKiller) gear locks: a padlock on each Equipment slot (!squad gearlock, cap gearlock, squadsheet:lock), a locked slot is left alone by Auto-equip, and the server's lock lines are kept out of the chat log after a click; (1.37) a card's Settings has Rest in fights (below an MP %, the mate may sit out a fight and rest: !squad restfight, cap restfight), the Camp row has Pull range (!squad camp range, the server's value: camprange), the compact Camp bar keeps one width at the menu's Size so its buttons stay put, Healer MP's tip names you as a White Mage healer; (1.36) the Squad tab has a Ventures button: it loads the venture add-on (the XIFO app's Ventures screen as a window; the launcher copies it but does not start it with the game), shows its window and shuts it again; (1.35) a card's Settings has Position (Normal, Behind enemy, TA partner: where the mate stands in a fight, !squad position), when the server offers it (cap matepos); it takes effect at once; (1.34) every window's text drawn at its Size (the font pushed at the scaled size, as the Gambits window does: sharper at 120 %), themed scrollbars, the launcher's Gambits half opens AND closes the editor and is lit while it is shown, Options > Show Gambits shortcut, the Camp row's groups wrap whole and the monster kinds wrap under Anything; (1.33) the Camp row shows what the camp is doing (Ready, Pulling, Fighting, Paused), "Next pull at" an enemy HP % and "Healer MP" (squad.lua campst), Move camp here keeps the puller and Start / Pause (cap campmove), and an optional compact Camp bar (state, Start / Pause, Move here, Camp off) that follows the server's changes; (1.32) the menu's opacity reaches the cards and panels too, and no layer is laid over another; a theme picked here or in Gambits is in both windows at their next frame; (1.31) the launcher is as high as the menu's buttons, with one outline around both halves, and has the character's theme from its first frame; Sub stands in the second column, where Mode and WS at stand; (1.30) a card's Settings in two columns under a thin line, "Save size"; the Profile's Stats in groups (Role / Mode / Race, Actions, Attributes, Combat; numbers end in line; "Live stats" only when they are read from the mate that is out); the launcher is one control with a Squads half and a Gambits half, and is there only while the character is in the world; (1.29) Jobs is a button of its own on the card again (Job and Sub; the unlocked-job help is their tooltip), Settings keeps its name with a mark for open / closed, one call status at a time (Away, Calling..., Out) with Call and Dismiss in one place, the Rules line says what is expected while a mate is called, Engage is a plain button, the Gear rows are really drawn as one strip in the game (Ashita's cursor position is two numbers); (1.28) one look with the Gambits window: ImGui's own title bar and close button, the same tabs (a smaller kind for choices inside a view), row states and spacing; the commands in groups (Squad, Fight, Camp, Setup) and a clearer Engage button; compact mate cards with the same first row on every card and the rarely changed settings behind Settings; "rules skipped"; the Profile begins with the mate row, its Gear view has clickable slot rows in three groups; (1.27) themes (Classic, Squad, Crimson; Crimson for a new installation, an existing one keeps its look) shared with Gambits per character, Options row (Theme, Size, Opacity), a top row and cards that fit their content, Apply for one mate, the Profile's Stats and Gear views, tooltips that never read a % as a format; (1.26n) the Rules line: the rules a called mate really runs (Gambits Rule Set or default job rules), the selected set and Apply needed; (1.26m) each job's level in the Job and Sub lists (Dugahst); (1.26l) Spells and abilities window on the profile (Frost); (1.26k) the Auto-equip tip names "Squad gets all gear"; (1.26j) Attack my target / Stop; (1.26i) the menu opens again (opacity helper stood below the menu); (1.26h) a click right after a refresh is no longer dropped by the game; (1.26g) opacity, one gear button
 addon.desc    = 'The XI: Forever Offline menu: squad mates, and the dualbox character with his gambits.';
 addon.link    = '';
 
@@ -7081,6 +7081,165 @@ function X.foodRow(slot, id, right, selected, tipText, label)
     return hit;
 end
 
+-- (1.80) The Skills view (server cap3 skills1). "!squad sheet <slot> skills" is answered on squadskills: lines, which never
+-- reach the chat log (text_in below):
+--   <slot>|<called 1/0>|<main level>|<sub level>|<c, d or m>|<skill id>.<value>.<cap>,...    one line per group
+--   <slot>|end
+-- c = weapons and ranged, d = Guard, Evasion, Shield, Parrying, m = magic and instruments. The cap is the job's at its
+-- level (the main job's, else the support job's); the value is the mate's own while it is out (gear included). While it
+-- is away only the caps are shown: a Classic mate gets them when called, a New mate (a character) has skills of its own
+-- that rise as it fights, read once it is out. Asked when the view is shown, and again now and then while it is out.
+X.SKILL_NAMES = { [1] = 'Hand-to-Hand', [2] = 'Dagger', [3] = 'Sword', [4] = 'Great Sword', [5] = 'Axe', [6] = 'Great Axe',
+    [7] = 'Scythe', [8] = 'Polearm', [9] = 'Katana', [10] = 'Great Katana', [11] = 'Club', [12] = 'Staff', [25] = 'Archery',
+    [26] = 'Marksmanship', [27] = 'Throwing', [28] = 'Guard', [29] = 'Evasion', [30] = 'Shield', [31] = 'Parrying',
+    [32] = 'Divine Magic', [33] = 'Healing Magic', [34] = 'Enhancing Magic', [35] = 'Enfeebling Magic', [36] = 'Elemental Magic',
+    [37] = 'Dark Magic', [38] = 'Summoning Magic', [39] = 'Ninjutsu', [40] = 'Singing', [41] = 'String Instrument',
+    [42] = 'Wind Instrument', [43] = 'Blue Magic', [44] = 'Geomancy', [45] = 'Handbell' };
+X.SKILL_GROUPS = { { 'c', 'Combat skills' }, { 'd', 'Defense' }, { 'm', 'Magic skills' } };
+X.SKILLS_RETRY, X.SKILLS_REFRESH = 10, 20;   -- seconds: asked again without an answer; read again while the mate is out
+
+-- (2026-12-14, wildthing's review) what the panel says about a mate: out or away, and its jobs and levels. The view asks
+-- again when this changes (a call, a dismiss, a job change, a level up), not over and over while the server and the
+-- panel disagree (a mate the panel calls out that the server can't find in your zone)
+function X.skillsMateKey(slot)
+    for _, m in ipairs(S.mates or {}) do
+        if m.slot == slot then
+            return string.format('%s|%s%s|%s%s', m.out and 1 or 0, tostring(m.main), tostring(m.mainLevel), tostring(m.sub), tostring(m.subLevel)), m.out == true;
+        end
+    end
+    return '?', false;
+end
+
+function X.skillsAsk(slot)
+    X.skills = X.skills or {};
+    local k = X.skills;
+    enqueue(string.format('/say !squad sheet %d skills', slot), 0);
+    k.askedSlot, k.lastAsk = slot, now();
+    k.askedKey = k.askedKey or {};
+    k.askedKey[slot] = X.skillsMateKey(slot);
+end
+
+-- one squadskills: line (without the prefix)
+function X.skillsLine(text)
+    X.skills = X.skills or {};
+    local k = X.skills;
+    local f = {};
+    for part in (text .. '|'):gmatch('([^|]*)|') do f[#f + 1] = part; end
+    local slot = tonumber(f[1]);
+    if slot == nil then return; end
+    -- kept per slot: the answers for another mate (asked by another window, or another copy of this menu) must not
+    -- replace the one shown
+    k.incoming, k.bySlot = k.incoming or {}, k.bySlot or {};
+    if f[2] == 'end' then
+        local data = k.incoming[slot];
+        k.incoming[slot] = nil;
+        if data ~= nil then
+            data.at = now();
+            k.bySlot[slot] = data;
+        end
+        return;
+    end
+    local inc = k.incoming[slot];
+    if inc == nil then
+        inc = { slot = slot, groups = {} };
+        k.incoming[slot] = inc;
+    end
+    inc.called = f[2] == '1';
+    inc.main, inc.sub = tonumber(f[3]) or 0, tonumber(f[4]) or 0;
+    -- (2026-12-14, wildthing's review) a long group comes over several lines (the game cuts a chat line at 150
+    -- bytes): each line adds its skills to the group
+    local g = f[5] or '?';
+    local rows = inc.groups[g] or {};
+    for id, value, cap in (f[6] or ''):gmatch('(%d+)%.(%d+)%.(%d+)') do
+        rows[#rows + 1] = { tonumber(id), tonumber(value), tonumber(cap) };
+    end
+    inc.groups[g] = rows;
+end
+
+function X.skillsView(slot, d)
+    X.skills = X.skills or {};
+    local k = X.skills;
+    local data = k.bySlot and k.bySlot[slot] or nil;
+    local key, out = X.skillsMateKey(slot);
+    if data == nil then
+        if k.askedSlot ~= slot or now() - (k.lastAsk or -1000) > X.SKILLS_RETRY then X.skillsAsk(slot); end
+        dimText(now() - (k.lastAsk or -1000) < 6 and 'Asking the server...' or 'No answer from the server yet.');
+        X.fit(64, 10);
+        if button('Reload', 'skreload0' .. tostring(slot), 64, 0) then X.skillsAsk(slot); end
+        return;
+    end
+
+    -- read again: the mate was called or dismissed, changed jobs or levelled since it was asked about (away too: its
+    -- caps follow its jobs and levels), or now and then while it is out (gear changes the values). (wildthing's review:
+    -- a mate the panel says is out but the server can't find was asked about every few seconds; it now waits the 20.)
+    local changed = (k.askedKey or {})[slot] ~= key;
+    if #S.queue == 0 and now() - (k.lastAsk or -1000) > 3
+        and (changed or (out and now() - (k.lastAsk or -1000) > X.SKILLS_REFRESH)) then
+        X.skillsAsk(slot);
+    end
+
+    local who = (d and d.hdr and d.hdr.name) or 'This mate';
+    if data.called then
+        wrapped('Read from ' .. who .. ' while out: gear and bonuses included. The cap is the one of its job at its level.', C.faint);
+    else
+        wrapped(who .. ' is not out: only the caps of its jobs at their levels are known. A Classic mate has these skills '
+            .. 'when called; a New mate has its own, which rise as it fights. Call it to read them, gear included.', C.faint);
+    end
+    if button('Reload', 'skreload' .. tostring(slot), 64, 0) then X.skillsAsk(slot); end   -- (wildthing's review)
+    gap(2);
+
+    local width = contentWidth();
+    local full = width > 0 and width or px(440);
+    local valueEnd = px(250);
+    local barX = valueEnd + px(14);
+    local barW = math.max(px(60), full - barX - px(70));
+    local any = false;
+    for _, g in ipairs(X.SKILL_GROUPS) do
+        local rows = data.groups[g[1]];
+        if rows and #rows > 0 then
+            any = true;
+            if has('Separator') then imgui.Separator(); end
+            colorText(C.gold, g[2]);
+            for _, r in ipairs(rows) do
+                local id, value, cap = r[1], r[2], r[3];
+                local name = X.SKILL_NAMES[id] or ('Skill ' .. tostring(id));
+                tint(C.text, name);
+                if not data.called then value = -1; end   -- (away: its own skill is not known)
+                local v = value < 0 and ('cap ' .. tostring(cap)) or (cap > 0 and string.format('%d / %d', value, cap) or tostring(value));
+                imgui.SameLine(math.max(px(150), valueEnd - X.textW(v)), 0);
+                local capped = cap > 0 and value >= cap;
+                tint(capped and C.good or C.text, v);
+                if X.hovered() then
+                    local why;
+                    if value < 0 then
+                        why = string.format('%s: the cap of its job at this level is %d. Call it to read its own skill.', name, cap);
+                    elseif cap == 0 then
+                        why = name .. ': its jobs have no cap for this skill at their levels; gear or a bonus gives it ' .. value .. '.';
+                    elseif value > cap then
+                        why = string.format('%s %d: %d above the cap of %d (gear or a bonus).', name, value, value - cap, cap);
+                    elseif value == cap then
+                        why = string.format('%s %d: at the cap of its job at this level.', name, value);
+                    else
+                        why = string.format('%s %d: %d below the cap of %d.', name, value, cap - value, cap);
+                    end
+                    tooltip(why);
+                end
+                if cap > 0 and value >= 0 and has('ProgressBar') then
+                    imgui.SameLine(barX, 0);
+                    local token = U.push(imgui, { { 'ImGuiCol_PlotHistogram', capped and C.good or C.gold } });
+                    local ok, err = pcall(imgui.ProgressBar, math.min(1, value / cap), { barW, px(6) }, '');
+                    U.pop(imgui, token);
+                    if not ok then error(err, 0); end
+                end
+            end
+            gap(2);
+        end
+    end
+    if not any then
+        dimText('No skills at this job and level.');
+    end
+end
+
 function X.foodView(slot, d)
     X.food = X.food or {};
     local f = X.food;
@@ -7648,15 +7807,22 @@ local function renderSheet()
         local pupTab = X.pupOffered(d);
         local foodTab = X.caps ~= nil and X.caps.food1 == true;   -- (1.55) the Food view, on a server that says food1
         local rewardTab = X.caps ~= nil and X.caps.reward1 == true;   -- (1.55) the Rewards view: level 3 (squad bags) only
+        local skillsTab = X.caps ~= nil and X.caps.skills1 == true;   -- (1.80) the Skills view, on a server that says skills1
         local view = S.sheetTab;
         if view == 'pup' and not pupTab then view = 'stats'; end
         if view == 'food' and not foodTab then view = 'stats'; end
         if view == 'reward' and not rewardTab then view = 'stats'; end
-        if X.tab('Stats', 'sheettabstats', view ~= 'gear' and view ~= 'pup' and view ~= 'food' and view ~= 'reward') then S.sheetTab = 'stats'; view = 'stats'; end
+        if view == 'skills' and not skillsTab then view = 'stats'; end
+        if X.tab('Stats', 'sheettabstats', view ~= 'gear' and view ~= 'pup' and view ~= 'food' and view ~= 'reward' and view ~= 'skills') then S.sheetTab = 'stats'; view = 'stats'; end
         tooltip('Stats, HP/MP/TP, haste, jobs, spells and abilities');
         imgui.SameLine(0, X.sv(4));
         if X.tab('Gear', 'sheettabgear', view == 'gear') then S.sheetTab = 'gear'; view = 'gear'; end
         tooltip('What the mate wears, changing a piece, and its look (lockstyle)');
+        if skillsTab then
+            imgui.SameLine(0, X.sv(4));
+            if X.tab('Skills', 'sheettabskills', view == 'skills') then S.sheetTab = 'skills'; view = 'skills'; end
+            tooltip('Its combat, defense and magic skills, and the caps of its jobs at their levels');
+        end
         if foodTab then
             imgui.SameLine(0, X.sv(4));
             if X.tab('Food', 'sheettabfood', view == 'food') then S.sheetTab = 'food'; view = 'food'; end
@@ -7686,6 +7852,8 @@ local function renderSheet()
             X.foodView(S.sheetSlot, d);
         elseif view == 'reward' then
             X.rewardView(S.sheetSlot, d);
+        elseif view == 'skills' then
+            X.skillsView(S.sheetSlot, d);
         else
             X.statsView(d);
         end
@@ -7902,6 +8070,12 @@ ashita.events.register('text_in', 'servermenu_text_in', function (e)
     if foodAt then
         e.blocked = true;
         X.foodLine(text:sub(foodAt + 10));
+        return;
+    end
+    local skillsAt = text:find('squadskills:', 1, true);   -- (1.80) the Skills view's answer
+    if skillsAt then
+        e.blocked = true;
+        X.skillsLine(text:sub(skillsAt + 12));
         return;
     end
     local rewardAt = text:find('squadreward:', 1, true);   -- (1.55) the Rewards view's answer

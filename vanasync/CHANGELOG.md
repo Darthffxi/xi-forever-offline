@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.13.0 · Six Melodies of Forever battle sets, Chains of Creation complete, A Starlight to Remember (2026-12-14)
+
+J's Melodies of Forever Six Battle Profiles, Chains of Creation 01-08 Complete and Starlight Launcher handoffs.
+
+- **Six battle sets.** The Battle music menu offers Melodies of Forever Battle Themes Vol. 1, 2, 3, 4, 5 and Vol. XX,
+  each with its own Solo, Party and Alliance theme. Vol. 1 is the set everyone had, Vol. 2 is the former "Alt" set (a
+  player who had picked Alt keeps exactly that music); Vol. 3, 4, 5 and XX are new (12 tracks). Titles read
+  "Name (Role)" with J-NULL × NOX as the artist; the older titles still find the songs in a search. Combat detection,
+  party sizes, the post-fight wait, crossfades and Resume battle music are unchanged.
+- **Chains of Creation is complete: 8 of 8** by DISSØNANCE. 02 The Lost City, 03 Empty Salvation, 04 Divine Error,
+  05 Three Paths, 06 The Last Verse (V3), 07 Chains of Creation and 08 Silence join 01 Faded Memories (reused, same
+  recording). Artist and album artist DISSØNANCE; searching "jnull" still finds them. The album joins Radio by itself
+  (unless you unticked it).
+- **A Starlight to Remember** (J-NULL × NOX, 3:40) is the song of the launcher's Starlight Celebration theme, and in
+  VanaSync all year as a new album, **Launcher Themes**: once, never twice (the launcher's own copy is replaced by it in
+  the player, as Roots was). It joins Radio by itself.
+- Every new file is bundled and checked against J's SHA-256 list.
+
 ## 0.12.0 · Resume battle music, Podcasts, and the complete Straight Outta Vana'diel (2026-12-12)
 
 J's Resume Battle Music, Podcasts / Out of Sync Launch and Straight Outta Vana'diel Complete Album handoffs.

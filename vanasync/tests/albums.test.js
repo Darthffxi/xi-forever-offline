@@ -146,7 +146,9 @@ test("catalog: the 29 locked titles in their albums and order", () => {
     "Ballista Bounce", "Don’t Touch That Dial"]);
   assert.deepEqual(titles(albums.A003), ["Faded Memories", "The Lost City", "Empty Salvation", "Divine Error",
     "Three Paths", "The Last Verse", "Chains of Creation", "Silence"]);
-  for (const set of [albums.A001, albums.A002, albums.A003]) {
+  // (0.13.0, J's Chains of Creation Complete handoff) the album artist of Chains of Creation is DISSØNANCE
+  assert.equal(albums.A003.artist, "DISSØNANCE");
+  for (const set of [albums.A001, albums.A002]) {
     assert.equal(set.artist, "J-NULL × NOX");
     assert.equal(titles(set).length, set.size);
   }

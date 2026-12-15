@@ -151,6 +151,29 @@ return function(gfx, ART, ASSETS)
     -----------------------------------------------------------------------
     local function file(kind, name) return ASSETS .. kind .. '\\' .. name .. '.png'; end
 
+    -- The picker uses the very same idle frame and landscape as the full preview.
+    function S.portrait(x, y, size, m)
+        if gfx.dry then return; end
+        local race = math.max(1, math.min(8, math.floor(m.race or 1)));
+        local job = JOBS[m.job] or 'WAR';
+        local tex = gfx.tex(file('gm', job .. '_' .. race));
+        if not tex then return; end
+        local scale = size / 40 * GEN_SCALE * RACE_SIZE[race];
+        local left = x + size * 0.45 - GEN.CX * scale;
+        local top = y + size * 0.92 - GEN.FOOT * scale;
+        gfx.clip(x + 1, y + 1, x + size - 1, y + size - 1);
+        gfx.sprite(tex, GEN, 0, left, top, left + GEN.FW * scale, top + GEN.FH * scale);
+        gfx.clip(nil);
+        return true;
+    end
+
+    function S.landscape(x, y, w, h, scene)
+        if gfx.dry or not ART.scenes[scene] then return; end
+        local sc = ART.scene;
+        local u = math.max(0, (sc.pw - sc.ph * w / h) / 2);
+        gfx.image(gfx.tex(file('bg', scene)), x, y, x + w, y + h, u / sc.w, 0, (sc.pw - u) / sc.w, sc.ph / sc.h);
+    end
+
     -- Kaza's pixelled monster for this camp monster by name, else the drawn look
     local function mobArt(mob)
         local own = tostring(mob.name or ''):gsub('[^A-Za-z0-9]', '_');
@@ -361,10 +384,10 @@ return function(gfx, ART, ASSETS)
             local tw = gfx.width(text, size, true);
             local w = math.max(tw + 2 * pad + 2, W * (minShare or 0));
             local h = pad * 2 + 2 + math.floor(size * 1.15 + 0.5) + (hp and (4 * P) or 0);
-            local x0 = right and (ox + W - 4 * P - w) or (ox + 4 * P);
-            local y0 = oy + 4 * P;
-            gfx.rect(x0, y0, x0 + w, y0 + h, gfx.col('rgba(10,16,48,0.82)'), 2 * P);
-            gfx.frame(x0, y0, x0 + w, y0 + h, gfx.col('#A3ACD6'), 1);
+            local x0 = right and (ox + W - 5 * P - w) or (ox + 5 * P);
+            local y0 = oy + 5 * P;
+            gfx.rect(x0, y0, x0 + w, y0 + h, gfx.col('rgba(9,19,49,0.92)'), 2 * P);
+            gfx.frame(x0, y0, x0 + w, y0 + h, gfx.col('#A8B4CF'), 1);
             gfx.text(x0 + 1 + pad, y0 + 1 + pad, gfx.col('#F4E6B8'), text, size, true);
             if hp then
                 local by = y0 + 1 + pad + math.floor(size * 1.15 + 0.5) + 1.5 * P;
@@ -374,11 +397,23 @@ return function(gfx, ART, ASSETS)
                     gfx.col(hp < 0.25 and '#E05040' or (hp < 0.5 and '#E0B040' or '#58C050')), 1);
             end
         end
-        if phase == 'fight' and mob then
+        if not o.still and phase == 'fight' and mob then
             local lv = st.fighting and st.fighting.lv;
             plate(tostring(mob.name) .. (lv and ('  Lv.' .. tostring(lv)) or ''), true, 0.5, 0.34, st.hp);
         end
-        if o.label and o.label ~= '' then plate(o.label, false, 0.58, 0, nil); end
+        if o.label and o.label ~= '' then plate(o.label, false, (phase == 'fight' and mob) and 0.43 or 0.9, 0, nil); end
+
+        -- The silver edge stays in place when a hit shakes the scene.
+        gfx.frame(X, Y, X + W, Y + H, gfx.col('#A8B4CF'), 1);
+        local gold = gfx.col('#E6C477');
+        for _, x0 in ipairs({ X + 1, X + W - 10 }) do
+            gfx.rect(x0, Y + 1, x0 + 9, Y + 3, gold);
+            gfx.rect(x0, Y + H - 3, x0 + 9, Y + H - 1, gold);
+        end
+        for _, y0 in ipairs({ Y + 1, Y + H - 10 }) do
+            gfx.rect(X + 1, y0, X + 3, y0 + 9, gold);
+            gfx.rect(X + W - 3, y0, X + W - 1, y0 + 9, gold);
+        end
 
         gfx.clip(nil);
         return W, H;

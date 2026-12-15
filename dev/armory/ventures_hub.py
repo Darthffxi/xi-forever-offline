@@ -151,8 +151,10 @@ class Ventures:
                 res = V.results(plan, v["end"] - v["start"])
                 done.append({"id": v["id"], "char": v["char"], "camp": v["campTitle"],
                              "secs": max(0, int(v["end"] - v["start"])),      # (2026-12-03) how long they were out
+                             # (2026-12-14, blitz: "the experience of the first doesn't always apply" after a job
+                             # change between two ventures) the job each mate went out on, so its exp goes there
                              "mates": [{"slot": m["slot"], "name": m["name"], "exp": res["exp"][i],
-                                        "level": res["levels"][i]} for i, m in enumerate(plan["mates"])],
+                                        "level": res["levels"][i], "job": m.get("job")} for i, m in enumerate(plan["mates"])],
                              "gil": res["gil"], "items": [[iid, c] for iid, c, _ in res["items"]]})
             jobs = [dict(j, key=k) for k, j in (self.state["jobs"].get(owner) or {}).items()]
             return {"away": away, "done": done, "now": int(now), "jobs": jobs}

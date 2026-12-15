@@ -265,6 +265,9 @@ S("main.SNEAK_INVIS_DURATION_MULTIPLIER", "rules", "Travel", RATE, "Sneak and In
       "2x = twice as long. (Yache)")
 S("map.SKILLUP_CHANCE_MULTIPLIER", "rules", "Skills and crafting", RATE, "Combat and magic skills",
   tip="How often combat and magic skills go up. At 10x and more each skill-up is also bigger (10x = three times, 20x = five times).")
+S("defense_skillups_always", "rules", "Skills and crafting", SWITCH, "Defensive skill-ups on every hit",
+  tip="Parrying, Shield and Guard skill up whenever you are attacked, whether you parried, blocked or guarded or not "
+      "(the later game). Off = the era: they only go up when you actually parry, block or guard. (Darkroot)")
 S("map.BLUE_LEARN_MULTIPLIER", "rules", "Skills and crafting", RATE, "Learning blue magic",
   tip="How often a Blue Mage learns a spell from a monster it defeats. 1x = retail (about 1 in 3 when your skill is close enough), "
       "2x = about 2 in 3, 3x = nearly every time. Your blue magic skill still has to be close enough to the spell's level.")

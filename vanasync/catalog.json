@@ -11,32 +11,44 @@
     {
      "no": 1,
      "id": "78d5829eb5edc85aaea418f897e9e4bc",
-     "title": "Against the Odds (Solo Battle Theme)",
-     "artist": "J-NULL & NOX",
+     "title": "Against the Odds (Solo)",
+     "artist": "J-NULL × NOX",
      "role": "battle-solo",
      "mode": "Solo",
      "song": "Against the Odds",
-     "variant": 0
+     "variant": 0,
+     "aliases": [
+      "Against the Odds (Solo Battle Theme)"
+     ],
+     "profile": "Melodies of Forever Battle Themes Vol. 1"
     },
     {
      "no": 2,
      "id": "371d6059e3fd4ac4601d02feede4d9c2",
-     "title": "Beyond the Veil (Party Battle Theme)",
-     "artist": "J-NULL & NOX",
+     "title": "Beyond the Veil (Party)",
+     "artist": "J-NULL × NOX",
      "role": "battle-party",
      "mode": "Party",
      "song": "Beyond the Veil",
-     "variant": 0
+     "variant": 0,
+     "aliases": [
+      "Beyond the Veil (Party Battle Theme)"
+     ],
+     "profile": "Melodies of Forever Battle Themes Vol. 1"
     },
     {
      "no": 3,
      "id": "2b914a51e1d9fdf0cc804fe65ac950c7",
-     "title": "The March of Many (Alliance Battle Theme)",
-     "artist": "J-NULL & NOX",
+     "title": "The March of Many (Alliance)",
+     "artist": "J-NULL × NOX",
      "role": "battle-alliance",
      "mode": "Alliance",
      "song": "The March of Many",
-     "variant": 0
+     "variant": 0,
+     "aliases": [
+      "The March of Many (Alliance Battle Theme)"
+     ],
+     "profile": "Melodies of Forever Battle Themes Vol. 1"
     },
     {
      "no": 4,
@@ -48,39 +60,180 @@
     {
      "no": 5,
      "id": "27adee817a1e00eba5b248e5a1c6242b",
-     "title": "One Blade Drawn",
+     "title": "One Blade Drawn (Solo)",
      "artist": "J-NULL × NOX",
      "role": "battle-solo-alt",
      "mode": "Solo",
      "song": "One Blade Drawn",
      "variant": 1,
-     "alternativeSet": "Battle Themes 2"
+     "aliases": [
+      "One Blade Drawn"
+     ],
+     "profile": "Melodies of Forever Battle Themes Vol. 2"
     },
     {
      "no": 6,
      "id": "b6e9cf99832a513f32ff353a5d7e14a7",
-     "title": "Crossing Blades",
+     "title": "Crossing Blades (Party)",
      "artist": "J-NULL × NOX",
      "role": "battle-party-alt",
      "mode": "Party",
      "song": "Crossing Blades",
      "variant": 1,
-     "alternativeSet": "Battle Themes 2"
+     "aliases": [
+      "Crossing Blades"
+     ],
+     "profile": "Melodies of Forever Battle Themes Vol. 2"
     },
     {
      "no": 7,
      "id": "06f2995e3808ac30cbbc46757c9d9bec",
-     "title": "All Banners Rise",
+     "title": "All Banners Rise (Alliance)",
      "artist": "J-NULL × NOX",
      "role": "battle-alliance-alt",
      "mode": "Alliance",
      "song": "All Banners Rise",
      "variant": 1,
-     "alternativeSet": "Battle Themes 2"
+     "aliases": [
+      "All Banners Rise"
+     ],
+     "profile": "Melodies of Forever Battle Themes Vol. 2"
+    },
+    {
+     "no": 8,
+     "id": "a3697f7726a0919474469e73a9426d5e",
+     "title": "Unbroken Resolve (Solo)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-solo-vol3",
+     "mode": "Solo",
+     "song": "Unbroken Resolve",
+     "variant": 2,
+     "profile": "Melodies of Forever Battle Themes Vol. 3"
+    },
+    {
+     "no": 9,
+     "id": "a79ec70674c12e87d24499518b48975d",
+     "title": "Bound by Valor (Party)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-party-vol3",
+     "mode": "Party",
+     "song": "Bound by Valor",
+     "variant": 2,
+     "profile": "Melodies of Forever Battle Themes Vol. 3"
+    },
+    {
+     "no": 10,
+     "id": "6aa26e5855351065c078e6670451d907",
+     "title": "When Legends Collide (Alliance)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-alliance-vol3",
+     "mode": "Alliance",
+     "song": "When Legends Collide",
+     "variant": 2,
+     "profile": "Melodies of Forever Battle Themes Vol. 3"
+    },
+    {
+     "no": 11,
+     "id": "c94e4b1bd4dd711d8e9f0dba5a767e92",
+     "title": "Paradigm of Heroes (Solo)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-solo-vol4",
+     "mode": "Solo",
+     "song": "Paradigm of Heroes",
+     "variant": 3,
+     "profile": "Melodies of Forever Battle Themes Vol. 4"
+    },
+    {
+     "no": 12,
+     "id": "b0116d1e6e030ea54c16dd37ebe1312c",
+     "title": "Silver Horizon (Party)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-party-vol4",
+     "mode": "Party",
+     "song": "Silver Horizon",
+     "variant": 3,
+     "profile": "Melodies of Forever Battle Themes Vol. 4"
+    },
+    {
+     "no": 13,
+     "id": "945a76782a8cef38a3a4c6ddb9073d16",
+     "title": "Beyond the Firmament (Alliance)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-alliance-vol4",
+     "mode": "Alliance",
+     "song": "Beyond the Firmament",
+     "variant": 3,
+     "profile": "Melodies of Forever Battle Themes Vol. 4"
+    },
+    {
+     "no": 14,
+     "id": "8814366efabd74286d13a6acd454d5aa",
+     "title": "Right on Cue (Solo)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-solo-vol5",
+     "mode": "Solo",
+     "song": "Right on Cue",
+     "variant": 4,
+     "profile": "Melodies of Forever Battle Themes Vol. 5"
+    },
+    {
+     "no": 15,
+     "id": "fd8bf63f04afcf0de1d227414d39930c",
+     "title": "In Perfect Sync (Party)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-party-vol5",
+     "mode": "Party",
+     "song": "In Perfect Sync",
+     "variant": 4,
+     "profile": "Melodies of Forever Battle Themes Vol. 5"
+    },
+    {
+     "no": 16,
+     "id": "70398fae1f1d0d8f1b8b028140676a57",
+     "title": "The Final Gambit (Alliance)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-alliance-vol5",
+     "mode": "Alliance",
+     "song": "The Final Gambit",
+     "variant": 4,
+     "profile": "Melodies of Forever Battle Themes Vol. 5"
+    },
+    {
+     "no": 17,
+     "id": "274a2e6c19d187180d1f90d1bcac8906",
+     "title": "The Second Experiment (Solo)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-solo-vol6",
+     "mode": "Solo",
+     "song": "The Second Experiment",
+     "variant": 5,
+     "profile": "Melodies of Forever Battle Themes Vol. XX"
+    },
+    {
+     "no": 18,
+     "id": "10646fb0b84a20ff58bb82a69c3f74b2",
+     "title": "The Third Experiment (Party)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-party-vol6",
+     "mode": "Party",
+     "song": "The Third Experiment",
+     "variant": 5,
+     "profile": "Melodies of Forever Battle Themes Vol. XX"
+    },
+    {
+     "no": 19,
+     "id": "725d73fa95b2a5cd9445c26376556032",
+     "title": "The Fourth Experiment (Alliance)",
+     "artist": "J-NULL × NOX",
+     "role": "battle-alliance-vol6",
+     "mode": "Alliance",
+     "song": "The Fourth Experiment",
+     "variant": 5,
+     "profile": "Melodies of Forever Battle Themes Vol. XX"
     }
    ],
    "album": "Melodies of Forever",
-   "about": "(0.9.0, J's Battle Theme Organization handoff) Battle themes by mode: Solo, Party, Alliance. variant 0 is VanaSync's designated default for that mode, variant N is 'Alternative NN' (Battle Themes 2 = 01). The assignment menus show 'Mode — Default/Alternative NN — Song — Artist'; which one plays is the player's own choice per slot, never changed by an update."
+   "about": "(0.9.0, J's Battle Theme Organization handoff) Battle themes by mode: Solo, Party, Alliance. variant 0 is VanaSync's designated default for that mode, variant N is 'Alternative NN' (Battle Themes 2 = 01). The assignment menus show 'Mode — Default/Alternative NN — Song — Artist'; which one plays is the player's own choice per slot, never changed by an update. (0.13.0, J's Melodies of Forever Six Battle Profiles handoff) six profiles: variant 0 = Vol. 1, 1 = Vol. 2 ... 5 = Vol. XX; titles 'Name (Role)', artist J-NULL × NOX; the older titles stay as search aliases."
   },
   {
    "id": "G002",
@@ -399,46 +552,102 @@
    "id": "A003",
    "group": "album",
    "name": "Chains of Creation",
-   "artist": "J-NULL × NOX",
+   "artist": "DISSØNANCE",
    "project": "DISSØNANCE",
    "size": 8,
-   "about": "(0.8.0, J's Growing Album Library handoff) Chains of Creation by DISSØNANCE, the project identity of J-NULL × NOX: 8 locked titles. Track 01 Faded Memories was supplied with the handoff and approved for album playback and Radio.",
+   "about": "(0.8.0, J's Growing Album Library handoff) Chains of Creation by DISSØNANCE, the project identity of J-NULL × NOX: 8 locked titles. Track 01 Faded Memories was supplied with the handoff and approved for album playback and Radio. (0.13.0, J's Chains of Creation Complete handoff) complete: 8 of 8; artist and album artist DISSØNANCE (jnull kept as a search alias); track 06 is V3.",
    "tracks": [
     {
      "no": 1,
      "id": "ce91505732fbf4e4c694b5f4c819bf4a",
      "title": "Faded Memories",
-     "artist": "J-NULL × NOX"
-    }
-   ],
-   "planned": [
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
+    },
     {
      "no": 2,
-     "title": "The Lost City"
+     "id": "4f0939643d9fb0c260b532e9368d8a11",
+     "title": "The Lost City",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
     },
     {
      "no": 3,
-     "title": "Empty Salvation"
+     "id": "13ad01fb1d0e715b38087a0e9c0082d2",
+     "title": "Empty Salvation",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
     },
     {
      "no": 4,
-     "title": "Divine Error"
+     "id": "ea48d61fb8a15629c695c37bc0a01b97",
+     "title": "Divine Error",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
     },
     {
      "no": 5,
-     "title": "Three Paths"
+     "id": "06d015e5f0e58235469b6de7bae246a1",
+     "title": "Three Paths",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
     },
     {
      "no": 6,
-     "title": "The Last Verse"
+     "id": "a31904785b4cc15c482a952a531f5cb9",
+     "title": "The Last Verse",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ],
+     "version": "V3"
     },
     {
      "no": 7,
-     "title": "Chains of Creation"
+     "id": "b353edb0e1785ea3fa37d93a0d9087dd",
+     "title": "Chains of Creation",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
     },
     {
      "no": 8,
-     "title": "Silence"
+     "id": "ff4de6d86ed973212cdcde11951107a2",
+     "title": "Silence",
+     "artist": "DISSØNANCE",
+     "aliases": [
+      "jnull"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A004",
+   "group": "album",
+   "name": "Launcher Themes",
+   "artist": "J-NULL × NOX",
+   "about": "(0.13.0, J's Starlight Launcher handoff) songs written for the launcher's themes, kept playable all year in VanaSync. A Starlight to Remember is the Starlight Celebration theme's song (assets\\press\\starlight_a_starlight_to_remember.mp3): the launcher's own copy is replaced by this record in the player (see replacements), so it is listed once.",
+   "tracks": [
+    {
+     "no": 1,
+     "id": "e50fabfc73c43daa5fd49030cb49f165",
+     "title": "A Starlight to Remember",
+     "artist": "J-NULL × NOX",
+     "aliases": [
+      "jnull",
+      "Starlight"
+     ]
     }
    ]
   },
@@ -467,6 +676,12 @@
    "by": "a886a5ff25343d26d5e4e796f178e4bd",
    "title": "Roots",
    "about": "(0.9.0, J's Resonance Album Release handoff) the album recording of Roots (Resonance 03) replaces 'Roots (Launcher Version)' in the player: hidden from browsing, never queued, playlists moved to the album track. The launcher's own file (assets\\press\\chronicle_roots.mp3) and its theme stay as they are."
+  },
+  {
+   "launcher": "starlight_a_starlight_to_remember",
+   "by": "e50fabfc73c43daa5fd49030cb49f165",
+   "title": "A Starlight to Remember",
+   "about": "(0.13.0, J's Starlight Launcher handoff) the album record (A004 Launcher Themes) replaces the launcher's copy in the player; the launcher's file and the Starlight theme stay as they are."
   }
  ]
 }

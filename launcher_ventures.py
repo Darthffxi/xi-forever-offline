@@ -394,7 +394,12 @@ def write_away(path, away):
 
 
 def in_line(v):
-    mates = ",".join(f"{int(m['slot'])}:{int(m['exp'])}" for m in v["mates"])
+    # (2026-12-14, blitz) slot:exp:job: the job the mate went out on, so the exp goes to it even when the mate has
+    # changed jobs since (a second venture); slot:exp when the planner does not say (an older hub)
+    def mate(m):
+        job = m.get("job")
+        return f"{int(m['slot'])}:{int(m['exp'])}" + (f":{int(job)}" if isinstance(job, int) and job > 0 else "")
+    mates = ",".join(mate(m) for m in v["mates"])
     line = f"{v['id']}|{v['char']}|{int(v.get('gil', 0))}|{str(v.get('camp', '')).replace('|', ' ')}|{mates}"
     if isinstance(v.get("secs"), (int, float)):          # (2026-12-03) how long they were out, when the planner says
         line += f"|{int(v['secs'])}"                      # (an older hub does not; the game then goes by the exp)

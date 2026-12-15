@@ -89,7 +89,10 @@ SNAP_DIR = "XIFO-DLSS5-snapshot"   # in the bootloader folder
 # Files the feeder or OptiScaler rewrite at run time (our switch, Save INI, overlay changes). The
 # rest of Clarity's receipt is binaries and shaders nobody edits.
 SNAP_FILES = ["dlss5-feed.cfg", "host64/OptiScaler.ini", "ReShade.ini", "host64/ReShade.ini",
-              "ReshadeEffectShaderToggler.ini"]
+              "ReshadeEffectShaderToggler.ini", "FFXI-Clarity.ini"]
+# (2026-12-14, Wizardmanguy: Remove stopped on FFXI-Clarity.ini) settings files: when no copy matches what was installed,
+# Remove accepts them as they are (Clarity's Restore puts the originals back or deletes them anyway)
+SETTINGS_EXT = (".ini", ".cfg")
 
 
 # ---------------------------------------------------------------- helpers
@@ -880,6 +883,38 @@ def _proton_as_it_came(kit, log):
         log("DLSS 5: Proton's own files could not be put back now (%s); the next PLAY does it." % problem)
 
 
+def accept_settings(state, rels, log=print):
+    """Settings files nobody can put back byte for byte (rewritten by ReShade's overlay or by hand, and no matching copy
+    kept): their hash in Clarity's receipt is set to what is there now, so Restore goes ahead. Restore then puts the
+    player's own originals back from its backup (or deletes the file it added), so nothing of theirs is lost. The receipt
+    is kept first as receipt.json.before-xifo. Returns the files accepted."""
+    path = os.path.join(state["backup"], "receipt.json")
+    receipt = read_receipt(state["backup"])
+    boot = state["bootloader"]
+    wanted = {r for r in rels if r.lower().endswith(SETTINGS_EXT)}
+    done = []
+    for full, rel, _after in receipt_files(receipt, boot):
+        if rel not in wanted or not os.path.isfile(full):
+            continue
+        now = sha256(full)
+        if rel.startswith("game/"):
+            entries, name = (receipt.get("Game") or {}).get("Files") or [], rel[len("game/"):]
+        else:
+            entries, name = receipt.get("Files") or [], rel
+        for e in entries:
+            if str(e.get("Path", "")).replace("\\", "/") == name:
+                e["After"] = now
+                done.append(rel)
+    if done:
+        keep = path + ".before-xifo"
+        if not os.path.isfile(keep):
+            shutil.copy2(path, keep)
+        with open(path, "w", encoding="utf-8-sig") as f:
+            json.dump(receipt, f, indent=2)
+        log("DLSS 5: %s changed since installation; removing it as it is now." % ", ".join(done))
+    return done
+
+
 def remove(kit, log=print):
     """Put the changed files back as installed, then run Clarity's Restore with its backup."""
     state = load_state(kit)
@@ -908,6 +943,13 @@ def remove(kit, log=print):
             "original files are in %s if you need any of them back." % state["backup"])
         _proton_as_it_came(kit, log)
         return True
+    if bad:
+        try:
+            ok = set(accept_settings(state, bad, log))
+        except (OSError, ValueError) as problem:
+            ok = set()
+            log("DLSS 5: Clarity's receipt could not be updated (%s)." % problem)
+        bad = [r for r in bad if r not in ok]
     if bad:
         raise RuntimeError("These DLSS 5 files were changed and can't be put back as installed, so Clarity won't remove "
                            "it: " + ", ".join(bad[:8]))

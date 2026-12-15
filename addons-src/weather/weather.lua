@@ -349,8 +349,34 @@ local ICON_TEX = ASSETS .. 'icons.png';
 local DOG_TEX = ASSETS .. 'newsdog.png';
 local DOG = { w = 2048, h = 512, fw = 256, fh = 320, cols = 7, cw = 256, ch = 320, ox = 0, oy = 0 };   -- 7 frames, 64x80 at 4x
 local DOG_FRAMES = { idle0 = 0, idle1 = 1, talk0 = 2, talk1 = 3, point0 = 4, point1 = 5, cheer = 6 };
-local DOG_AT, DOG_SCALE = { x = 266, y = 162 }, 0.78;   -- his feet on the map grid; drawn a little smaller than 1:1
+local DOG_AT, DOG_SCALE = { x = 261, y = 162 }, 0.78;   -- his feet on the map grid; drawn a little smaller than 1:1
 local MAP_TEX = ASSETS .. 'map.png';
+
+-- Fit the measured caption close to its marker without covering another station,
+-- the inset or the presenter. Coordinates are grid pixels, independent of zoom.
+local function captionAt(s, w, h)
+    local function clear(x, y)
+        if x < 1 or y < 1 or x + w > D.map.w - 1 or y + h > D.map.h - 1 then return false; end
+        if x + w > D.inset.x0 - 1 and y < D.inset.y1 + 8 then return false; end
+        if x + w > DOG_AT.x - 32 * DOG_SCALE and y + h > DOG_AT.y - 80 * DOG_SCALE then return false; end
+        for _, p in ipairs(D.stations) do
+            if p.x + 9 > x and p.x - 9 < x + w and p.y + 9 > y and p.y - 9 < y + h then return false; end
+        end
+        return true;
+    end
+    if s.key == 'ahturhgan' then
+        return D.inset.x0 - 4 - w, (D.inset.y0 + D.inset.y1 - h) / 2;
+    end
+    local left = s.x - w / 2;
+    local above, below = s.y - h - 13, s.y + 13;
+    local side = s.y - h / 2;
+    if clear(left, above) then return left, above; end
+    if clear(left, below) then return left, below; end
+    if clear(s.x - w - 13, side) then return s.x - w - 13, side; end
+    if clear(s.x + 13, side) then return s.x + 13, side; end
+    -- The central stations are tightly packed. Use the clear water south of them.
+    return 142 - w / 2, 149 - h / 2;
+end
 
 local function icon(wx, x, y, size, beat)
     local tex = gfx.tex(ICON_TEX);
@@ -450,7 +476,8 @@ local function broadcast(x, y, w, vc, beat)
     if tint then gfx.rect(x, y, x + w, y + mh, gfx.col(tint)); end
     local ins = D.inset;
     local il = 'AHT URHGAN';
-    gfx.shadowed(x + (ins.x0 + ins.x1) / 2 * S - gfx.width(il, 4.6 * S) / 2, y + (ins.y1 + 1) * S, gfx.col('#F2E3A6'), gfx.col('#0E2A5C'), il, 4.6 * S, true);
+    local insetSize = math.max(10, 5.5 * S);
+    gfx.shadowed(x + (ins.x0 + ins.x1) / 2 * S - gfx.width(il, insetSize, true) / 2, y + (ins.y1 + 1) * S, gfx.col('#F2E3A6'), gfx.col('#0E2A5C'), il, insetSize, true);
 
     -- the running report: hello, eight places, goodbye; a new order each loop
     local seg = W.segments;
@@ -483,12 +510,13 @@ local function broadcast(x, y, w, vc, beat)
     if hi and D.stations[hi] then
         local s = D.stations[hi];
         local name = (ZONE_BY_ID[s.zone] and ZONE_BY_ID[s.zone].name or ''):upper();
-        local tw = gfx.width(name, 5.6 * S, true) + 5 * S;
-        local lx = x + math.min(math.max(2, s.x - 34), D.map.w - 100) * S;
-        local ly = y + (s.y > 40 and s.y - 24 or s.y + 12) * S;
-        gfx.rect(lx, ly, lx + tw, ly + 8.5 * S, gfx.col(C.bg));
-        gfx.frame(lx, ly, lx + tw, ly + 8.5 * S, gfx.col(C.yellow), 1);
-        gfx.text(lx + 2.5 * S, ly + 1.2 * S, gfx.col(C.white), name, 5.6 * S, true);
+        local size = math.max(12, 6.5 * S);
+        local tw, th = gfx.width(name, size, true) + 5 * S, size + 3 * S;
+        local gx, gy = captionAt(s, tw / S, th / S);
+        local lx, ly = x + gx * S, y + gy * S;
+        gfx.rect(lx, ly, lx + tw, ly + th, gfx.col(C.bg));
+        gfx.frame(lx, ly, lx + tw, ly + th, gfx.col(C.yellow), 1);
+        gfx.text(lx + 2.5 * S, ly + 1.2 * S, gfx.col(C.white), name, size, true);
     end
     -- Biscuit: talks while his line is typed, points at the place he reads, cheers when he signs off
     local dogTex = gfx.tex(DOG_TEX);

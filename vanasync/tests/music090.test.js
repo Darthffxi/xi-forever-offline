@@ -48,8 +48,9 @@ test("battle themes: one default and Alternative 01 per mode, labels in J's patt
   }
   const solo = g.find(t => t.mode === "Solo" && t.variant === 0), alt = g.find(t => t.mode === "Solo" && t.variant === 1);
   assert.equal(solo.id, "78d5829eb5edc85aaea418f897e9e4bc", "the installed default is unchanged");
-  assert.equal(battleLabel(solo), "Solo — Default — Against the Odds — J-NULL & NOX");
-  assert.equal(battleLabel(alt), "Solo — Alternative 01 — One Blade Drawn — J-NULL × NOX");
+  // (0.13.0) labels name the Melodies of Forever volume
+  assert.equal(battleLabel(solo), "Solo — Vol. 1 — Against the Odds — J-NULL × NOX");
+  assert.equal(battleLabel(alt), "Solo — Vol. 2 — One Blade Drawn — J-NULL × NOX");
   assert.equal(battleLabel({ title: "Choose to Fight" }), "");
   assert.ok(g.every(t => !t.role || !t.role.startsWith("listening")), "battle themes never join Radio");
 });

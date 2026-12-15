@@ -723,7 +723,14 @@ def sync(cfg, kit=HERE, log=print, names=None, for_phone=False):
         out["yours"] = yours
     if market:                                    # (its own request: it can be big. An older armory server lets it go by.)
         try:
-            call(data, "/armory/api/sync", {"cards": [], "market": market})
+            # (2026-12-14, Dragus) trimmed to what the armory takes (512 KB): a bigger request was dropped without a word
+            import launcher_market as mk
+            sent = mk.fit(market)
+            if len(sent.get("on") or []) < len(market.get("on") or []):
+                log(f"Auction house for your phone: {len(sent['on'])} of {len(market['on'])} lines sent (the most offered ones).")
+            got = call(data, "/armory/api/sync", {"cards": [], "market": sent})
+            if got.get("error"):
+                log(f"The auction house was not sent to your phone ({got['error']}).")
         except Exception as e:
             log(f"The auction house was not sent to your phone ({e}).")
     data = load(kit)
