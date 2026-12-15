@@ -1842,6 +1842,16 @@ do
     before = #sent
     M.items_load()
     check(#sent == before and S.items == nil, 'without items2: nothing is asked')
+    -- (0.4.45, 2026-12-15, Discord Jaymz) the list away (a refresh of the mates) or still on its way: the server decides
+    S.server.caps, S.items = { items2 = true }, nil
+    check(M.item_target_ok('BOTTLE_OF_PSYCHOANIMA', 'TARGET'), 'items2, the list not here: an Anima on the enemy is not refused')
+    S.items = { loading = true }
+    check(M.item_target_ok('BOTTLE_OF_PSYCHOANIMA', 'TARGET'), 'items2, the list on its way: not refused either')
+    S.items = { list = list, by = { DAEDALUS_WING = list[2] } }
+    check(not M.item_target_ok('ECHO_DROPS', 'TARGET'), 'items2, the list here: an item not on it is still itself only')
+    S.server.caps = {}
+    S.items = nil
+    check(not M.item_target_ok('BOTTLE_OF_PSYCHOANIMA', 'TARGET'), 'an older server (no items2): itself only, as before')
     S.server.caps, S.items = caps, nil
 end
 -- (0.4.35, Squadmates V2, server cap shot1) "Ranged attack with ...": the ammunition chosen in the rule (request aml)
