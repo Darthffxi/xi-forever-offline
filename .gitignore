@@ -50,6 +50,7 @@
 !/launcher_dlss5.py
 !/launcher_dlss5_linux.py
 !/launcher_mods.py
+!/launcher_crystalboy_sync.py
 !/mod_runner.py
 # (2026-12-12) the crystal WORLD, RULES and OPTIONS pages
 !/launcher_crystal.py

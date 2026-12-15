@@ -160,6 +160,10 @@ local function m4_save_active_state()
     end
 
 
+    if type(sram_bytes) == 'string' and #sram_bytes > 0 then   -- (2026-12-14) for the XIFO app's Crystal Boy
+        pcall(XIFO.export_save, sram_bytes);
+    end
+
     if failed then
         diag('m4.close.save', tostring(failed));
         print('[crystalboy] save state failed');
@@ -254,6 +258,24 @@ local function xifo_before_load()
         pcall(function() m4_flush_playtime(); end);
         pcall(XIFO.stopped);
     end
+end
+
+-- (2026-12-14) a newer save from the XIFO app (the launcher left it in sync\<Character>\incoming): it replaces this
+-- game's battery save, and the PC's own save state goes, so the game starts from the app's save.
+local function xifo_import_phone_save(alias, raw_title, rom_file)
+    local identity = tostring(alias or ''):lower();
+    local ok, bytes = pcall(XIFO.take_phone_save, raw_title, rom_file, 128 * 1024);
+    if not ok or type(bytes) ~= 'string' then return; end
+    local sr = m4_load_sram_store(identity);
+    if not sr then return; end
+    sr.bytes = bytes;
+    pcall(function() settings.save(m4_sram_alias(identity)); end);
+    local st = m4_load_state_store(identity);
+    if st then
+        st.chunk = '';
+        pcall(function() settings.save(m4_state_alias(identity)); end);
+    end
+    print('[crystalboy] Your save from the XIFO app was loaded.');
 end
 
 local function xifo_import_old_save(alias, rom_file)
@@ -904,6 +926,7 @@ local function boot_selected_rom()
         return false;
     end
 
+    pcall(xifo_import_phone_save, rom.alias, rom.header and rom.header.title, rom.file_name);
     m4_restore_after_load(rom.alias);
     xifo_import_old_save(rom.alias, rom.file_name);
     m4_set_active_playtime(rom.alias);
@@ -1016,6 +1039,7 @@ ashita.events.register('packet_out', 'cb_packet_out', function(e)
                 return;
             end
 
+            pcall(xifo_import_phone_save, rom.alias, rom.header and rom.header.title, rom.file_name);
             m4_restore_after_load(rom.alias);
             xifo_import_old_save(rom.alias, rom.file_name);
             m4_set_active_playtime(rom.alias);

@@ -23,7 +23,7 @@ local M = {};
 local IDLE = 120;            -- seconds without a key or button: not playing
 local FLUSH_EVERY = 60;      -- seconds between play time writes while a game runs
 
-local S = { title = nil, rom = nil, last_input = 0, last_tick = nil, last_flush = 0, rules = nil };
+local S = { title = nil, rom = nil, last_input = 0, last_tick = nil, last_flush = 0, rules = nil, ram_size = nil };
 
 local function cfg_dir()
     local install = AshitaCore:GetInstallPath();
@@ -205,6 +205,7 @@ function M.started(raw_title, rom_file)
     S.title = M.title(raw_title);
     if S.title == '' then S.title = nil; end
     S.rom = rom_file;
+    S.ram_size = M.cart_ram_size(rom_file);
     S.last_tick, S.last_flush = now, now;
     local ok, line = pcall(played_line);
     if ok and line then print('[crystalboy] ' .. line); end
@@ -243,6 +244,55 @@ function M.old_battery_save(rom_file, size)
     local data = read(cfg_dir() .. 'saves\\' .. clean(name) .. '\\' .. clean(stem) .. '.sav');
     if not data or #data == 0 or #data > size then return nil; end
     return data .. string.rep('\0', size - #data);
+end
+
+---------------------------------------------------------------------
+-- (2026-12-14, Hurami: Crystal Boy games in the XIFO app, with cross-save) the battery save travels as a plain .sav:
+--   sync\<Character>\<TITLE>.sav             the PC's own save, written each time the Crystal Boy saves (only the
+--                                             cartridge's real RAM size, as the app's emulator has it)
+--   sync\<Character>\incoming\<TITLE>.sav    a newer save from the app (the launcher puts it there at PLAY): taken the
+--                                             next time that cartridge starts, in place of the PC's own state
+---------------------------------------------------------------------
+local RAM_SIZES = { [1] = 2048, [2] = 8192, [3] = 32768, [4] = 131072, [5] = 65536 };
+
+--- The cartridge's own battery RAM size, from its ROM header (byte 0x149), or nil.
+function M.cart_ram_size(rom_file)
+    if not rom_file then return nil; end
+    local f = io.open(addon_dir() .. 'roms\\' .. tostring(rom_file), 'rb');
+    if not f then return nil; end
+    local ok = f:seek('set', 0x149);
+    local b = ok and f:read(1) or nil;
+    f:close();
+    return b and RAM_SIZES[b:byte()] or nil;
+end
+
+--- A save from the app for this game and character, padded to `size` bytes, or nil. Taken: from now on it is the
+--- PC's own copy (renamed, so it keeps the app's time).
+function M.take_phone_save(raw_title, rom_file, size)
+    local name = char_name();
+    local title = M.title(raw_title);
+    if not name or title == '' then return nil; end
+    local dir = cfg_dir() .. 'sync\\' .. clean(name) .. '\\';
+    local incoming = dir .. 'incoming\\' .. clean(title) .. '.sav';
+    local data = read(incoming);
+    if not data or #data == 0 or #data > size then return nil; end
+    local own = dir .. clean(title) .. '.sav';
+    os.remove(own);
+    if not os.rename(incoming, own) then os.remove(incoming); end
+    return data .. string.rep('\0', size - #data);
+end
+
+--- After the Crystal Boy saved: the battery save as the app's emulator has it (the cartridge's RAM size).
+function M.export_save(sram)
+    if not S.title or not S.ram_size or type(sram) ~= 'string' or #sram < S.ram_size then return; end
+    local name = char_name();
+    if not name then return; end
+    local dir = cfg_dir() .. 'sync\\' .. clean(name) .. '\\';
+    mkdir(dir);
+    local data = sram:sub(1, S.ram_size);
+    local path = dir .. clean(S.title) .. '.sav';
+    if read(path) == data then return; end           -- unchanged: its time stays (it says how new the save is)
+    write(path, data);
 end
 
 return M;

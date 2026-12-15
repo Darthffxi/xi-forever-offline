@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Crystal Boy</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0c1626; color: #e9f1f5; font: 15px/1.35 system-ui, sans-serif;
+               overscroll-behavior: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  #app { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding: 10px 8px 16px; }
+  .panel { width: 100%; max-width: 440px; background: #13233a; border: 1px solid #3c5a7c; border-radius: 6px; padding: 10px 12px;
+           margin-bottom: 10px; }
+  .panel h2 { margin: 0 0 6px; font-size: 16px; color: #e6be64; letter-spacing: .5px; }
+  .dim { color: #9fb2c4; font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; }
+  .row:hover, .row:active { background: #1c3352; border-color: #4f78a6; }
+  .row img { width: 32px; height: 32px; image-rendering: pixelated; }
+  .row .t { font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 5px 10px; border: 1px solid #4f78a6; border-radius: 14px; cursor: pointer; }
+  .chip.on { background: #e6be64; color: #13233a; border-color: #e6be64; }
+  button.small { background: #24466e; color: #e9f1f5; border: 1px solid #4f78a6; border-radius: 4px; padding: 5px 10px; font: inherit; }
+
+  /* the handheld */
+  #boy { display: none; width: 100%; max-width: 380px; background: linear-gradient(160deg, #8fd3ff 0%, #4aa3e0 45%, #2a6fb3 100%);
+         border-radius: 18px 18px 60px 18px; padding: 16px 16px 26px; box-shadow: inset 0 2px 0 rgba(255,255,255,.6),
+         inset 0 -4px 10px rgba(0,0,60,.35), 0 6px 18px rgba(0,0,0,.5); position: relative; }
+  #boy::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+                 background: radial-gradient(circle at 80% 15%, rgba(255,255,255,.35), transparent 40%); }
+  .bezel { background: #22303f; border-radius: 10px 10px 34px 10px; padding: 12px 16px 10px; }
+  .bezel .lbl { color: #9fb2c4; font-size: 9px; letter-spacing: 2px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .bezel .led { width: 8px; height: 8px; border-radius: 4px; background: #5b1010; display: inline-block; margin-right: 4px; }
+  .bezel .led.on { background: #ff4a4a; box-shadow: 0 0 6px #ff4a4a; }
+  canvas { width: 100%; aspect-ratio: 160 / 144; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; display: block; }
+  .brand { text-align: center; font: italic 700 18px/1 Georgia, serif; color: #f2fbff; margin: 10px 0 12px;
+           text-shadow: 0 1px 0 #1d4f80; letter-spacing: 1px; }
+  .brand small { font: 700 9px system-ui; letter-spacing: 3px; color: #d7f0ff; display: block; margin-top: 3px; }
+  .ctrl { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; }
+  .dpad { position: relative; width: 132px; height: 132px; touch-action: none; }
+  .dpad div { position: absolute; background: #1b2633; box-shadow: inset 0 -3px 0 #0b1118; }
+  .dpad .h { left: 0; top: 44px; width: 132px; height: 44px; border-radius: 6px; }
+  .dpad .v { left: 44px; top: 0; width: 44px; height: 132px; border-radius: 6px; }
+  .dpad .c { left: 56px; top: 56px; width: 20px; height: 20px; border-radius: 10px; background: #111a24; box-shadow: none; }
+  .ab { position: relative; width: 140px; height: 110px; transform: rotate(-22deg); }
+  .btn { position: absolute; width: 58px; height: 58px; border-radius: 29px; background: radial-gradient(circle at 35% 30%, #ff7aa8, #b0144f);
+         box-shadow: 0 4px 0 #6d0a30, inset 0 2px 0 rgba(255,255,255,.4); color: #3a0a1c; font: 700 18px system-ui;
+         display: flex; align-items: center; justify-content: center; touch-action: none; }
+  .btn.b { left: 0; top: 34px; } .btn.a { right: 0; top: 4px; }
+  .btn.down, .pill.down { transform: translateY(3px); box-shadow: none; }
+  .ss { display: flex; justify-content: center; gap: 26px; margin-top: 14px; }
+  .pill { width: 60px; height: 16px; border-radius: 8px; background: #1b2633; box-shadow: 0 3px 0 #0b1118; transform: rotate(-22deg);
+          touch-action: none; }
+  .pilltxt { display: flex; justify-content: center; gap: 30px; color: #12324f; font: 700 10px system-ui; letter-spacing: 1px; margin-top: 6px; }
+  .speaker { position: absolute; right: 22px; bottom: 22px; display: grid; grid-template-columns: repeat(6, 6px); gap: 5px; transform: rotate(-22deg); }
+  .speaker i { width: 6px; height: 22px; border-radius: 3px; background: rgba(10,40,70,.45); }
+  #bar { width: 100%; max-width: 380px; display: none; justify-content: space-between; align-items: center; margin: 8px 0; gap: 8px; }
+  #msg { min-height: 18px; text-align: center; max-width: 380px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="pick"></div>
+  <div id="bar"><button class="small" id="back">&#9664; Cartridges</button><span class="dim" id="status"></span>
+    <button class="small" id="mute">Sound on</button></div>
+  <div id="boy">
+    <div class="bezel">
+      <div class="lbl"><span><span class="led" id="led"></span>BATTERY</span><span id="gname"></span></div>
+      <canvas id="screen" width="160" height="144"></canvas>
+    </div>
+    <div class="brand">Crystal Boy<small>GOBLIN WORKS · JEUNO</small></div>
+    <div class="ctrl">
+      <div class="dpad" id="dpad"><div class="h"></div><div class="v"></div><div class="c"></div></div>
+      <div class="ab"><div class="btn b" data-k="B">B</div><div class="btn a" data-k="A">A</div></div>
+    </div>
+    <div class="ss"><div class="pill" data-k="Select"></div><div class="pill" data-k="Start"></div></div>
+    <div class="pilltxt"><span>SELECT</span><span>START</span></div>
+    <div class="speaker"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div id="msg" class="dim"></div>
+</div>
+<script src="/armory/cb/binjgb.js"></script>
+<script src="/armory/cb/cb.js"></script>
+</body>
+</html>
