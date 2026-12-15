@@ -396,6 +396,9 @@ class CrystalPage(tk.Frame):
         title = cv.create_text(26, y0 + 8, text=self.TITLE, angle=90, anchor="e", fill=mix(pal.FG, pal.BG, 0.12),
                                font=(pal.font, 24), tags="chrome")
         box = cv.bbox(title)
+        if box and box[2] - box[0] > 50:   # (2026-12-15) large text: the side title kept inside the window's edge
+            cv.itemconfigure(title, font=(pal.font, max(12, int(24 * 48 / (box[2] - box[0])))))
+            box = cv.bbox(title)
         if box:
             cv.move(title, 26 - (box[0] + box[2]) / 2, (y0 + 16) - box[1])
         # the categories
@@ -702,8 +705,12 @@ class CrystalPage(tk.Frame):
         name, blurb, sections = self.categories[self.cat]
         s.create_text(0, 4, text=name, anchor="nw", fill=pal.FG, font=(pal.font, 19), tags="content")
         title_w = self.f_title.measure(name)
-        s.create_text(title_w + 16, 18, text=blurb, anchor="w", fill=pal.DIM, font=(pal.font, 9), tags="content")
         self.y = 46
+        if title_w + 16 + self.f[9].measure(blurb) <= self.L["sheet_w"]:
+            s.create_text(title_w + 16, 18, text=blurb, anchor="w", fill=pal.DIM, font=(pal.font, 9), tags="content")
+        else:   # (2026-12-15) a narrow window or large text: the words go under the title, on as many lines as they need
+            item = s.create_text(0, 40, text=blurb, anchor="nw", fill=pal.DIM, font=(pal.font, 9), width=width, tags="content")
+            self.y = max(46, s.bbox(item)[3] + 8)
         self.prepare_sheet()
         for part in sections:
             if part == "@world":
@@ -953,7 +960,12 @@ class CrystalPage(tk.Frame):
         s, pal = self.sheet, self.pal
         y, tag = self.row_base(width, "@button:" + text, words, enabled)
         mid = y + self.ROW_H // 2
-        self.label(14, mid, words, enabled, tag)
+        bw = self.f_bold.measure(text) + 30
+        if 14 + self.f[10].measure(words) + 6 <= width - 12 - bw:
+            self.label(14, mid, words, enabled, tag)
+        else:   # (2026-12-15) a narrow window or large text: the words under the row, the button alone on it
+            item = s.create_text(14, self.y + 2, text=words, anchor="nw", fill=pal.DIM, font=self.f[9], width=width - 28, tags="content")
+            self.y = s.bbox(item)[3] + 2
         self.button(width - 12, mid, text, command, enabled, tag)
 
     def perks_row(self, width, enabled):
@@ -1039,9 +1051,13 @@ class CrystalPage(tk.Frame):
         widths = [self.f_bold.measure(text) + 24 for _v, text in options]
         right = 100 + sum(widths) + 6
         self.choice(right, mid, holder, options, True, "content")
-        s.create_text(right + 14, mid, text=f"{rates['crowds_per_zone']} adventurers per town  ·  {rates['bots_online']} bot players online",
-                      anchor="w", fill=pal.DIM, font=self.f[9], tags="content")
-        self.y = mid + 22
+        words = f"{rates['crowds_per_zone']} adventurers per town  ·  {rates['bots_online']} bot players online"
+        if right + 14 + self.f[9].measure(words) <= self.L["sheet_w"]:
+            s.create_text(right + 14, mid, text=words, anchor="w", fill=pal.DIM, font=self.f[9], tags="content")
+            self.y = mid + 22
+        else:   # (2026-12-15) a narrow window or large text: on the line under the choice
+            item = s.create_text(100, mid + 20, text=words, anchor="nw", fill=pal.DIM, font=self.f[9], width=width - 100, tags="content")
+            self.y = s.bbox(item)[3] + 8
 
     # ----- scrolling -----
     def wheel(self, event):
@@ -1547,7 +1563,7 @@ _INSTALLED = False
 
 
 def install():
-    """Puts the crystal WORLD, RULES and OPTIONS pages and the top bar's light in place."""
+    """Puts the crystal WORLD, RULES, OPTIONS, SQUADS and SYSTEM pages and the top bar's light in place."""
     global _INSTALLED
     if Image is None or _INSTALLED:
         return
@@ -1557,6 +1573,18 @@ def install():
     try:                                               # OPTIONS in the crystal look
         import launcher_crystal_options
         launcher_crystal_options.install()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    try:                                               # (2026-12-15) SQUADS in the crystal look
+        import launcher_crystal_squad
+        launcher_crystal_squad.install()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    try:                                               # (2026-12-15) SYSTEM in the crystal look
+        import launcher_crystal_system
+        launcher_crystal_system.install()
     except Exception:
         import traceback
         traceback.print_exc()

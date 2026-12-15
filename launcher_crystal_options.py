@@ -265,6 +265,15 @@ class CrystalOptionsPage(cr.CrystalPage):
         try:
             if part == "@shaders" and getattr(self.app, "gfx_tab", None) is not None:
                 words.append(text_box_words(self.app.gfx_tab.log))
+            if part == "@mods":                        # (2026-12-15) a mod added, switched or updated in the background
+                page = self.real_pages().get("Mods")
+                for widget in descendants(page) if page is not None else []:
+                    if is_label(widget) or isinstance(widget, BUTTONS):
+                        words.append(label_words(widget) + str(widget.cget("fg")))
+                    elif isinstance(widget, tk.Text):
+                        words.append(text_box_words(widget))
+                    elif isinstance(widget, CHECKS):
+                        words.append(str(checked(widget)))
             if part in ("@dlss", "@addons", "@plugins", "@downloads"):
                 for block in self.read_blocks(part[1:]):
                     words.append(repr((block.get("name"), block.get("state"), block.get("desc"),
@@ -441,9 +450,96 @@ class CrystalOptionsPage(cr.CrystalPage):
         self.real_widgets(page, width)
 
     def part_mods(self, width):
-        """(2026-12-14) the MODS page (launcher_mods.py), its own widgets as they are"""
+        """(2026-12-15) the MODS page (launcher_mods.py) laid out by hand: its explanations, the "Hold updates" switch,
+        a glass card for each mod (its coloured light, name, status, what it does, an ON/OFF switch for Turn on / Turn
+        off, its other buttons), the messages, then the page's own buttons. Everything is read from the real page and
+        every click is that page's own button, so the mods work exactly as they do there."""
         page = self.real_pages().get("Mods")
-        self.real_widgets(page, width)
+        if page is None:
+            return
+        kids = [k for k in page.winfo_children() if shown(k)]
+        rows = next((k for k in kids if isinstance(k, tk.Frame) and not any(isinstance(b, BUTTONS) for b in k.winfo_children())), None)
+        bottom = next((k for k in reversed(kids) if isinstance(k, tk.Frame) and any(isinstance(b, BUTTONS) for b in k.winfo_children())), None)
+        for kid in kids:
+            if is_label(kid) and label_words(kid):
+                self.note(label_words(kid), width)
+            elif isinstance(kid, CHECKS) and text_of(kid):
+                self.r_real(text_of(kid), [kid], "")
+        self.heading("Your mods", width)
+        cards = [b for b in (rows.winfo_children() if rows is not None else []) if shown(b) and isinstance(b, tk.Frame)]
+        for box in cards:
+            self.r_mod(box, width)
+        if rows is not None and not cards:
+            for label in rows.winfo_children():
+                if is_label(label) and label_words(label):
+                    self.note(label_words(label), width, colour=self.pal.FG)
+        for kid in kids:
+            if isinstance(kid, tk.Text):
+                words = text_box_words(kid)
+                if words:
+                    self.heading("Messages", width)
+                    self.note(words, width, colour=self.pal.FG, mono=True)
+        if bottom is not None:
+            self.heading("Add and update", width)
+            buttons = [b for b in bottom.winfo_children() if isinstance(b, BUTTONS) and shown(b)]
+            adding = [b for b in buttons if text_of(b).startswith("Add")]
+            rest = [b for b in buttons if b not in adding]
+            if adding:
+                self.r_buttons("Add a mod", [(text_of(b), b.invoke, enabled(b)) for b in adding], "A mod.json or a .zip with one in it, or a mod's GitHub repo.")
+            if rest:
+                self.r_buttons("Updates", [(text_of(b), b.invoke, enabled(b)) for b in rest], "")
+
+    def r_mod(self, box, width):
+        """One mod as a glass card, from its box on the real page (head: light + title; status; description; buttons)."""
+        s, pal = self.sheet, self.pal
+        parts = [k for k in box.winfo_children() if shown(k)]
+        head = next((k for k in parts if isinstance(k, tk.Frame) and any(is_label(x) for x in k.winfo_children())), None)
+        bar = next((k for k in parts if isinstance(k, tk.Frame) and any(isinstance(x, BUTTONS) for x in k.winfo_children())), None)
+        head_labels = [x for x in (head.winfo_children() if head is not None else []) if is_label(x)]
+        light = head_labels[0] if head_labels and label_words(head_labels[0]) in ("\u25cf", "●") else None
+        title = " ".join(label_words(x) for x in head_labels if x is not light)
+        lines = [k for k in parts if is_label(k) and label_words(k)]
+        status, desc = (lines[0], lines[1:]) if lines else (None, [])
+        buttons = [b for b in (bar.winfo_children() if bar is not None else []) if isinstance(b, BUTTONS) and shown(b)]
+        switch = next((b for b in buttons if text_of(b) in ("Turn on", "Turn off")), None)
+        others = [b for b in buttons if b is not switch]
+        text_w = width - 28 - (80 if switch is not None else 0)
+        words = "\n".join(label_words(k) for k in desc)
+        probe = s.create_text(0, 0, text=words, font=self.f[9], width=text_w, anchor="nw")
+        desc_h = s.bbox(probe)[3] + 4 if words else 0
+        s.delete(probe)
+        height = 34 + 20 + desc_h + (40 if others else 8)
+        key = f"o{len(self.rows_art)}"
+        y = self.y + 4
+        normal = self.photo(("orow", width, height), lambda: cr.glass((width, height), pal.PANEL, 205, 128, edge=pal.FG, edge_alpha=16), master=s)
+        lit = self.photo(("orowlit", width, height), lambda: cr.glass((width, height), cr.mix(pal.PANEL, pal.GLOW, 0.22), 225, 150,
+                                                                       edge=pal.GLOW, edge_alpha=140), master=s)
+        tag = f"row:{key}"
+        art = s.create_image(0, y, image=lit if self.hover == key else normal, anchor="nw", tags=("content", tag))
+        s.tag_bind(tag, "<Enter>", lambda e: (self.set_hover(key), self.say(words or title)))
+        self.rows_art[key] = (art, normal, lit)
+        colour = str(light.cget("fg")) if light is not None else pal.DIM
+        s.create_oval(14, y + 12, 26, y + 24, fill=colour, outline=cr.mix(colour, pal.FG, 0.35), tags=("content", tag))
+        s.create_oval(11, y + 9, 29, y + 27, fill="", outline=cr.mix(pal.PANEL, colour, 0.45), tags=("content", tag))
+        s.create_text(36, y + 18, text=title, anchor="w", fill=pal.FG, font=(pal.font, 11, "bold"), width=text_w - 24, tags=("content", tag))
+        if switch is not None:
+            self.drawn.add(str(switch))
+            self.toggle(width - 12, y + 18, text_of(switch) == "Turn off", lambda b=switch: self.act(b.invoke), enabled=enabled(switch), tag=tag)
+        if status is not None:
+            fg = str(status.cget("fg"))
+            s.create_text(36, y + 36, text=label_words(status), anchor="nw", width=text_w - 24, font=self.f[9],
+                          fill=fg if fg.lower() != str(w.DIM).lower() else pal.DIM, tags=("content", tag))
+        if words:
+            s.create_text(36, y + 56, text=words, anchor="nw", width=text_w - 24, fill=pal.DIM, font=self.f[9], tags=("content", tag))
+        x = 36
+        for b in others:
+            self.drawn.add(str(b))
+            bw = self.f_bold.measure(text_of(b)) + 30
+            if x + bw > width - 12:
+                break
+            self.button(x + bw, y + height - 22, text_of(b), lambda b=b: self.act(b.invoke), enabled(b), tag)
+            x += bw + 8
+        self.y = y + height
 
     def part_addons(self, width):
         self.list_part("Addons", width)
@@ -570,7 +666,7 @@ class CrystalOptionsPage(cr.CrystalPage):
         self.real_widgets(page, width)
 
     # ----- a real page, read in order: labels, controls, rows (DLSS 5, lists, downloads) -----
-    def real_widgets(self, page, width):
+    def real_widgets(self, page, width, skip=()):
         if page is None:
             return
         _TOOL.clear()
@@ -584,6 +680,17 @@ class CrystalOptionsPage(cr.CrystalPage):
                 self.note(pending["label"], width)
             pending.update(label="", inputs=[], hints=[])
 
+        consumed = set(skip)
+
+        def light_cell(frame):
+            labels = [k for k in frame.winfo_children() if shown(k)] if isinstance(frame, (tk.Frame, ttk.Frame)) else []
+            return len(labels) == 2 and all(is_label(k) for k in labels) and label_words(labels[0]) in ("\u25cf", "●")
+
+        def pair_cell(frame):
+            labels = [k for k in frame.winfo_children() if shown(k)] if isinstance(frame, (tk.Frame, ttk.Frame)) else []
+            return (len(labels) == 2 and all(is_label(k) and not is_link(k) and k not in consumed for k in labels) and not light_cell(frame)
+                    and 0 < len(label_words(labels[1])) <= 25 and label_words(labels[0]))
+
         def walk(widget):
             try:
                 kids = [k for k in widget.winfo_children() if shown(k)]
@@ -595,7 +702,34 @@ class CrystalOptionsPage(cr.CrystalPage):
                               if k.winfo_manager() == "grid" else (0, 0))
             except tk.TclError:
                 pass
+            # (2026-12-15) a row of status lights ("●" + a name, e.g. the Logs page's game servers): one row of dots
+            if sum(1 for k in kids if is_label(k) and label_words(k) in ("\u25cf", "●")) >= 2:
+                flush()
+                self.r_lights(kids)
+                return
             for index, kid in enumerate(kids):
+                if kid in consumed:
+                    continue
+                if light_cell(kid):                    # (2026-12-15) "●" + a name, side by side: one row of lights
+                    flush()
+                    cells = [k for k in kids if light_cell(k)]
+                    consumed.update(cells)
+                    self.r_lights([x for c in cells for x in c.winfo_children() if shown(x)])
+                    continue
+                if pair_cell(kid):                     # (2026-12-15) a value and its caption (About): one row
+                    flush()
+                    value, caption = [k for k in kid.winfo_children() if shown(k)]
+                    self.r_value(label_words(caption), label_words(value))
+                    continue
+                # (2026-12-15) the launcher's own ON/OFF switch (launcher_widgets.Switch): a toggle, its label beside it
+                if isinstance(kid, w.Switch):
+                    flush()
+                    near = [k for k in kids[index + 1:] + kids[:index] if is_label(k) and label_words(k) and k not in consumed]
+                    if near:
+                        consumed.add(near[0])
+                    self.drawn.add(str(kid))
+                    self.r_toggle(label_words(near[0]) if near else " ", kid.variable, "", command=kid.command, on=kid.enabled)
+                    continue
                 if isinstance(kid, (tk.Frame, ttk.Frame)) and is_item(kid):
                     flush()
                     self.r_item(item_block(kid), width)
@@ -610,7 +744,8 @@ class CrystalOptionsPage(cr.CrystalPage):
                     flush()
                     words = text_box_words(kid)
                     if words:
-                        self.heading("Results", width)
+                        if getattr(self, "_heading_at", -999) < self.y - 4:
+                            self.heading("Results", width)
                         self.note(words, width, colour=self.pal.FG, mono=True)
                     continue
                 if isinstance(kid, CHECKS) and text_of(kid):
@@ -646,6 +781,30 @@ class CrystalOptionsPage(cr.CrystalPage):
 
         walk(page)
 
+    def r_value(self, label, value):
+        """(2026-12-15) a caption on the left, its value on the right (About: Launcher and kit ... v0.4.28)."""
+        y, mid, tag, right = self.row(label, "", min(420, self.f_bold.measure(value) + 10))
+        self.sheet.create_text(right, mid, text=value, anchor="e", fill=self.pal.FG, font=(self.pal.font, 10, "bold"),
+                               tags=("content", tag))
+
+    def r_lights(self, kids):
+        """(2026-12-15) status lights in one row: a coloured dot and its name, as the real page colours them."""
+        s, pal = self.sheet, self.pal
+        lights, pending = [], None
+        for kid in kids:
+            words = label_words(kid) if is_label(kid) else ""
+            if words in ("\u25cf", "●"):
+                pending = str(kid.cget("fg"))
+            elif words and pending is not None:
+                lights.append((pending, words))
+                pending = None
+        y, mid, tag, right = self.row(" ", "", 10)
+        x = 16
+        for colour, name in lights:
+            s.create_oval(x, mid - 6, x + 12, mid + 6, fill=colour, outline=cr.mix(colour, pal.FG, 0.3), tags=("content", tag))
+            item = s.create_text(x + 18, mid, text=name, anchor="w", fill=pal.FG, font=self.f[9], tags=("content", tag))
+            x = s.bbox(item)[2] + 22
+
     # ----- rows -----
     def note(self, text, width=None, colour=None, mono=False):
         width = width or (self.L["sheet_w"] - 12)
@@ -661,6 +820,7 @@ class CrystalOptionsPage(cr.CrystalPage):
         s.create_image(0, self.y, image=bar, anchor="nw", tags="content")
         s.create_text(12, self.y + 15, text=text.upper(), anchor="w", fill=cr.mix(pal.FG, pal.BG, 0.2), font=self.f_bold, tags="content")
         self.y += 32
+        self._heading_at = self.y
 
     def row(self, label, tip, controls_w, on=True, lines=1, extra_h=0):
         """A row panel: the label on the left (wrapped beside the controls), its hint under it; returns (y, mid, tag)."""
@@ -770,10 +930,21 @@ class CrystalOptionsPage(cr.CrystalPage):
             else:
                 groups.append(("one", widget))
         sizes = [self.real_size(kind, item) for kind, item in groups]
-        y, mid, tag, right = self.row(label or " ", tip, min(int((self.L["sheet_w"] - 12) * 0.66), sum(s + 8 for s in sizes)))
-        for (kind, item), size in zip(reversed(groups), reversed(sizes)):
-            self.real_control(kind, item, right, mid, size, tag)
-            right -= size + 8
+        room = int((self.L["sheet_w"] - 12) * 0.66)
+        lines, line, used = [], [], 0                  # (2026-12-15) a row that does not fit wraps onto more lines
+        for group, size in zip(groups, sizes):
+            if line and used + size + 8 > (room if not lines else self.L["sheet_w"] - 40):
+                lines.append(line)
+                line, used = [], 0
+            line.append((group, size))
+            used += size + 8
+        lines.append(line)
+        for n, line in enumerate(lines):
+            y, mid, tag, right = self.row((label or " ") if n == 0 else " ", tip if n == 0 else "",
+                                          min(room if n == 0 else self.L["sheet_w"] - 40, sum(s + 8 for _g, s in line)))
+            for ((kind, item), size) in reversed(line):
+                self.real_control(kind, item, right, mid, size, tag)
+                right -= size + 8
 
     def real_size(self, kind, item):
         if kind == "radio":
@@ -838,11 +1009,31 @@ class CrystalOptionsPage(cr.CrystalPage):
         sizes = [self.real_size("one", a) for a in actions]
         right_w = 80 + sum(z + 8 for z in sizes)
         text_w = width - 28 - right_w
+        place = [(0, 52 + sum(z + 8 for z in sizes[:i]), z, a) for i, (a, z) in enumerate(zip(actions, sizes))]
+        narrow = text_w < 160 and len(actions) > 1
+        if narrow:      # (2026-12-15) a narrow window or large text: the buttons on more lines, the words keep their room
+            room = int(width * 0.55)
+            place, line, x = [], 0, 52
+            for action, size in zip(actions, sizes):
+                if x > (52 if line == 0 else 0) and x + size > room:
+                    line, x = line + 1, 0
+                place.append((line, x, size, action))
+                x += size + 8
+            right_w = max(x + z for _l, x, z, _a in place) + 16
+            text_w = width - 28 - right_w
         desc = block["desc"]
+        meta_line = "  ".join(filter(None, [block["meta"]] + block["tags"]))
+        name_w = self.sheet_font_bold_w(block["name"])
+        meta_under = narrow and meta_line and text_w - name_w - 10 < 110
+        meta_h = 0
+        if meta_under:
+            probe = s.create_text(0, 0, text=meta_line, font=self.f[9], width=text_w, anchor="nw")
+            meta_h = s.bbox(probe)[3] + 2
+            s.delete(probe)
         probe = s.create_text(0, 0, text=desc, font=self.f[9], width=text_w, anchor="nw")
         desc_h = s.bbox(probe)[3] if desc else 0
         s.delete(probe)
-        height = max(44, 28 + desc_h + 8)
+        height = max(44, 28 + meta_h + desc_h + 8, (max(l for l, *_r in place) + 1) * 36 + 12 if narrow else 0)
         key = f"o{len(self.rows_art)}"
         y = self.y + 3
         normal = self.photo(("orow", width, height), lambda: cr.glass((width, height), pal.PANEL, 205, 128, edge=pal.FG, edge_alpha=16), master=s)
@@ -853,22 +1044,28 @@ class CrystalOptionsPage(cr.CrystalPage):
         s.tag_bind(tag, "<Enter>", lambda e: (self.set_hover(key), self.say(desc or block["name"])))
         self.rows_art[key] = (art, normal, lit)
         name = s.create_text(14, y + 8, text=block["name"], anchor="nw", fill=pal.FG, font=(pal.font, 10, "bold"), tags=("content", tag))
-        line = "  ".join(filter(None, [block["meta"]] + block["tags"]))
-        if line:
-            s.create_text(s.bbox(name)[2] + 10, y + 10, text=line, anchor="nw", fill=pal.DIM, font=self.f[9], width=max(60, text_w - s.bbox(name)[2]),
+        if meta_under:
+            s.create_text(14, y + 28, text=meta_line, anchor="nw", fill=pal.DIM, font=self.f[9], width=text_w, tags=("content", tag))
+        elif meta_line:
+            s.create_text(s.bbox(name)[2] + 10, y + 10, text=meta_line, anchor="nw", fill=pal.DIM, font=self.f[9], width=max(60, text_w - s.bbox(name)[2]),
                           tags=("content", tag))
         if desc:
-            s.create_text(14, y + 28, text=desc, anchor="nw", width=text_w, fill=pal.DIM, font=self.f[9], tags=("content", tag))
+            s.create_text(14, y + 28 + meta_h, text=desc, anchor="nw", width=text_w, fill=pal.DIM, font=self.f[9], tags=("content", tag))
         mid = y + 22
         right = width - 12
         check = block["check"]
         self.drawn.add(str(check))
         self.toggle(right, mid, checked(check), lambda: self.act(check.invoke), enabled=enabled(check), tag=tag, word=False)
-        right -= 36 + 16
-        for action, size in zip(actions, sizes):
-            self.real_control("one", action, right, mid, size, tag)
-            right -= size + 8
+        for line, x, size, action in place:
+            self.real_control("one", action, right - x, mid + line * 36, size, tag)
         self.y = y + height
+
+    def sheet_font_bold_w(self, words):
+        """How wide words are in the add-on name's lettering (bold, 10)."""
+        probe = self.sheet.create_text(0, 0, text=words, font=(self.pal.font, 10, "bold"), anchor="nw")
+        width = self.sheet.bbox(probe)[2]
+        self.sheet.delete(probe)
+        return width
 
     def r_tool(self, block, width):
         """A download: name and state, who made it, what it does; its buttons and links (on two lines when needed)."""
