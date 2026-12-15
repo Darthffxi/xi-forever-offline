@@ -179,6 +179,8 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     except Exception:
         _forget(top, keys, funcs)
         raise
+    if not inside:
+        _keep_on_top(top, master, state["done"])
     top.wait_variable(state["done"])
     try:
         if held is not None and held.winfo_exists():
@@ -191,6 +193,26 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     except tk.TclError:
         pass
     return state["answer"]
+
+
+def _keep_on_top(top, master, done):
+    """While the box waits, it stays above the launcher's window: the launcher raises itself after start (bring_to_front
+    makes it topmost for a moment), which put a start-up box behind it, where it held the grab out of sight and the
+    window answered no clicks, not even its close button. A box first shown over a hidden window becomes its
+    transient once that window shows."""
+    def check():
+        try:
+            if done.get() or not top.winfo_exists():
+                return
+            owner = master.winfo_toplevel()
+            if owner is not top and owner.winfo_viewable():
+                if not top.wm_transient():
+                    top.transient(owner)
+                top.lift()
+            top.after(500, check)
+        except tk.TclError:
+            pass
+    top.after(500, check)
 
 
 def _show(top, master, inside, state, cancel):

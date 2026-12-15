@@ -216,6 +216,22 @@ click(root, "OK")
 messagebox.showinfo("Over a modal window", "It gets its grab back")
 check(root.grab_current() is waiting, "a waiting window of the launcher's gets its grab back")
 waiting.destroy()
+late = tk.Toplevel(root)
+late.withdraw()
+
+
+def launcher_comes_up(canvas):
+    late.deiconify()                    # (the launcher shows itself and jumps on top, as bring_to_front does)
+    late.lift()
+    late.update()
+    root.after(800, lambda: (on_top.append(str(canvas.winfo_toplevel().wm_transient()) == str(late)), click(root, "OK")))
+
+
+on_top = []
+when_up(root, launcher_comes_up)
+messagebox.showerror("Squad", "Shown while the launcher starts", parent=late)
+check(on_top == [True], "a box shown at start-up stays above the launcher once it shows itself")
+late.destroy()
 owner = tk.Toplevel(root)
 when_up(root, lambda c: owner.destroy())
 check(messagebox.askyesno("Closing", "The window goes away", parent=owner) is False, "its window closed under it: cancel")
