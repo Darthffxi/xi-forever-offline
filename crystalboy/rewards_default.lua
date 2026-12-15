@@ -31,19 +31,10 @@ return {
     ['SAGA3 DX'] = { name = 'Final Fantasy Legend III', playtime_hours = 15 },
     ['SAGA3']    = { name = 'Final Fantasy Legend III', playtime_hours = 15 },
 
-    -- The free games that come with XI: Forever Offline (crystalboy-games\CREDITS.md). Times are a first playthrough.
-    ['JUENO LEG 1JUNO'] = { name = 'Legend of Jueno',   playtime_hours = 9 },
-    ['JUENO LEG 2JUNO'] = { name = 'Legend of Jueno 2', playtime_hours = 14 },
-    ['JUENO LEG 3JUNO'] = { name = 'Legend of Jueno 3', playtime_hours = 13 },
-    ['JUENO LEG 4JUNO'] = { name = 'Legend of Jueno 4', playtime_hours = 7 },
-
-    -- Horro's Visit (the Dragon Quest X event): same treatment, one entry per part.
-    ['DRAGONLAND 1'] = { name = 'Dragonland I',   playtime_hours = 8 },
-    ['DRAGONLAND 2'] = { name = 'Dragonland II',  playtime_hours = 8 },
-    ['DRAGONLAND 3'] = { name = 'Dragonland III', playtime_hours = 8 },
-    ['DRAGONLAND 4'] = { name = 'Dragonland IV',  playtime_hours = 8 },
-    ['DRAGONLAND 5'] = { name = 'Dragonland V',   playtime_hours = 8 },
-
     -- Forever XI Duel: our own fighting game. Arcade is six bouts and Story eighteen.
     ['FOREVER XI DUEL'] = { name = 'Forever XI Duel', playtime_hours = 2 },
+    -- (2026-12-14) Flappy Moogle (Gobbiebag Part III) and Forever Folk (Part IV). Legend of Jueno and Dragonland no
+    -- longer ship. Times are the play that counts as finished: a fair stretch of flying, a few seasons of farming.
+    ['FLAPPY MOOGLE']   = { name = 'Flappy Moogle',   playtime_hours = 2 },
+    ['FOREVERFOLKN GB'] = { name = 'Forever Folk',    playtime_hours = 10 },
 }

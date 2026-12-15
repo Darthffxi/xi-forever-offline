@@ -107,6 +107,19 @@ ITEMS = [
         "desc": "A crystal tablet that remembers the\nduels fought beneath the tower.\nUse it with a Crystal Boy.",
         "icon": "cart_duel.png",
     },
+    # (2026-12-14, Hurami) Flappy Moogle (Gobbiebag Part III) and Forever Folk (Part IV).
+    {
+        "id": 8111, "key": "moogle_recollection", "name": "Moogle Recollection",
+        "log": "Recollection of the Moogle", "plural": "Recollections of the Moogle", "article": 0,
+        "desc": "A crystal tablet that remembers a\nmoogle's flight over three nations.\nUse it with a Crystal Boy.",
+        "icon": "cart_flappy.png",
+    },
+    {
+        "id": 8112, "key": "folk_recollection", "name": "Folk Recollection",
+        "log": "Recollection of the Folk", "plural": "Recollections of the Folk", "article": 0,
+        "desc": "A crystal tablet that remembers a\nfarm on an island of lanterns.\nUse it with a Crystal Boy.",
+        "icon": "cart_folk.png",
+    },
 ]
 
 

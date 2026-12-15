@@ -120,16 +120,10 @@ local first_valid_frame_seen = false;
 
 local PACKAGED_ROMS = {
     -- ffxi    = 'FFXI-Adventure.gb',   -- (XI: Forever Offline) Sunie's test ROM, not shipped with the kit
-    dragonland = 'Dragonland 1.gbc',
-    dragonland2 = 'Dragonland 2.gbc',
-    dragonland3 = 'Dragonland 3.gbc',
-    dragonland4 = 'Dragonland 4.gbc',
-    dragonland5 = 'Dragonland 5.gbc',
-    jueno1 = 'Legend of Jueno 1.gbc',
-    jueno2 = 'Legend of Jueno 2.gbc',
-    jueno3 = 'Legend of Jueno 3.gbc',
-    jueno4 = 'Legend of Jueno 4.gbc',
+    -- (2026-12-14, Hurami: keep Forever XI Duel, take out the rest) Legend of Jueno and Dragonland no longer ship.
     duel = 'Forever XI Duel.gbc',
+    flappy = 'Flappy Moogle.gbc',       -- Gobbiebag Part III
+    folk = 'Forever Folk.gbc',          -- Gobbiebag Part IV (not in crystalboy-games: see its CREDITS.md)
 };
 
 -- Dev-only direct boot alias used by hidden /cb devmodeon flow.
