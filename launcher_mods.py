@@ -46,6 +46,7 @@ MOD_JSON_HELP = """mod.json (in mods/<id>/, or anywhere with "home" set):
   "supports": ["v0.4.26", "v0.4.27"],      Forever versions it works on; "v0.4.*" covers a whole series (required)
   "home": "C:/Program Files/Guardian",     its own folder, when it is not this one (optional)
   "tool": "Guardian.exe",                  the mod's own app, opened by the Open button (optional)
+  "tool_args": ["--world", "{server}"],    words after the tool's name when it is opened (optional)
   "commands": {                            each a list: the program first, then its words (optional)
     "reapply": ["Guardian.exe", "--reapply", "--forever", "{server}"],
     "restore": ["Guardian.exe", "--restore"]
@@ -126,7 +127,7 @@ def check_manifest(data):
     sup = data.get("supports")
     if not (isinstance(sup, list) and sup and all(isinstance(v, str) for v in sup)):
         problems.append('"supports" must list the Forever versions it works on, like ["v0.4.26"]')
-    for key in ("modules", "show_rates"):
+    for key in ("modules", "show_rates", "tool_args"):
         if key in data and not (isinstance(data[key], list) and all(isinstance(v, str) for v in data[key])):
             problems.append(f'"{key}" must be a list of names')
     if "commands" in data:
@@ -240,6 +241,8 @@ def status(kit, server_dir, mod_id, info=None, registry=None, version=None):
     needs = (info["manifest"].get("commands") or {}).get("reapply") or is_script_mod(info)
     if needs and version and entry.get("applied_for") != version:
         return "reapply"
+    if needs and reapply_requested(info):
+        return "reapply"                     # its own tool asked for it (reapply.request)
     return "ok"
 
 
@@ -326,14 +329,37 @@ def run_command(info, name, kit, server_dir, log=print, version=None, timeout=18
     return True
 
 
-def open_tool(info):
-    """Opens the mod's own app (or its folder when it has none). Returns a sentence when that was not possible."""
+REAPPLY_FLAG = "reapply.request"
+
+
+def reapply_requested(info):
+    """(2026-12-14, 35Mill_: Guardian picks Altonis's next world stage, then asks for a reapply) a mod's own tool can
+    ask the launcher to reapply the mod by creating an empty file named reapply.request in the mod's home folder.
+    The mod then shows "needs reapplying", is reapplied at the next PLAY (or with Reapply), and the file is removed."""
+    return bool(info and os.path.exists(os.path.join(info["home"], REAPPLY_FLAG)))
+
+
+def clear_reapply_request(info):
+    try:
+        os.remove(os.path.join(info["home"], REAPPLY_FLAG))
+    except OSError:
+        pass
+
+
+def open_tool(info, kit=None, server_dir=None, version=None):
+    """Opens the mod's own app (or its folder when it has none). Returns a sentence when that was not possible.
+    (2026-12-14) "tool_args" in mod.json: words after the program, with {server}, {kit}, {home}, {version} filled in."""
     tool = info["manifest"].get("tool")
     target = os.path.join(info["home"], tool) if tool and not os.path.isabs(tool) else (tool or info["home"])
     if not os.path.exists(target):
         return f"Not found: {target}"
+    args = info["manifest"].get("tool_args")
     try:
-        if sys.platform.startswith("win"):
+        if tool and isinstance(args, list) and args:
+            values = {"server": server_dir or "", "kit": kit or "", "home": info["home"], "version": version or ""}
+            subprocess.Popen([target] + [_fill(str(a), values) for a in args],
+                             cwd=info["home"] if os.path.isdir(info["home"]) else None)
+        elif sys.platform.startswith("win"):
             os.startfile(target)            # noqa: (Windows only)
         else:
             subprocess.Popen(["xdg-open", target])
@@ -383,6 +409,7 @@ def reapply(kit, server_dir, mods, log=print, run=None, cfg=None, run_job=None):
             ok = run_command(info, "reapply", kit, server_dir, log=log, version=version, run=run)
         if ok:
             mark_applied(kit, mod_id, version)
+            clear_reapply_request(info)
         else:
             failed.append(mod_id)
     return failed
@@ -997,7 +1024,7 @@ def build_tab(parent, kit, app, colours, fonts):
             return
         name = info["manifest"].get("name", mod_id)
         if what == "open":
-            problem = open_tool(info)
+            problem = open_tool(info, kit, server_dir(), forever_version(kit, server_dir()))
             if problem:
                 messagebox.showerror("Open", problem, parent=page)
         elif what == "on":
