@@ -15,6 +15,12 @@ linux = None
 if not IS_WINDOWS:          # Linux / Steam Deck: the game runs through Proton (launcher_linux.py)
     import launcher_linux as linux
 
+try:        # (2026-12-15) every question and message box in the launcher's own look (launcher_dialogs.py)
+    import launcher_dialogs as dialogs
+    dialogs.install()
+except Exception:  # the desktop's own boxes, as before
+    dialogs = None
+
 try:
     import launcher_squad as sq
 except Exception:  # the Squad tab just won't appear
@@ -3291,6 +3297,16 @@ class UpdatesTab(tk.Frame):
             if linux.ask_in_window(self.winfo_toplevel(), "Update available", text[:700]):
                 self.player_update()
             return
+        if dialogs is not None:   # (2026-12-15) the version as the heading, the size on its own, all of the notes (they scroll)
+            try:
+                if dialogs.ask("Update available", f"{notes}\n\nYour settings, characters and squad mates are kept, and your "
+                               "database is saved first.", [("Not now", False), ("Update now", True)], kind="question",
+                               cancel=False, parent=self, heading=f"XI: Forever Offline {newest} is out",
+                               note=f"Download: {size}" if size else None):
+                    self.player_update()
+                return
+            except tk.TclError:
+                pass
         if messagebox.askyesno("Update available", text, parent=self):
             self.player_update()
 
