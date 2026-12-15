@@ -57,6 +57,11 @@ try:                                        # (2026-12-14) the Crystal Boy in th
 except Exception as _e:
     crystalboy_hub = None
     print("crystal boy cross-save off:", _e, flush=True)
+try:                                        # (2026-12-15) gear changes from the app's Me tab (the game does them)
+    import app_gear_hub
+except Exception as _e:                     # (the rest of the armory keeps working without it)
+    app_gear_hub = None
+    print("app gear changes off:", _e, flush=True)
 try:                                        # (2026-12-12) the app's tackle box, shared between a player's devices
     import tackle_hub
 except Exception as _e:                     # (the rest of the armory keeps working without it)
@@ -419,6 +424,7 @@ class Armory:
         self.recruits = recruit_merits_hub.RecruitMerits(folder, self.lock) if recruit_merits_hub else None
         self.tackle = tackle_hub.Tackle(folder, self.lock) if tackle_hub else None
         self.crystalboy = crystalboy_hub.CrystalBoy(folder, self.lock) if crystalboy_hub else None
+        self.gear = app_gear_hub.AppGear(folder, self.lock) if app_gear_hub else None
         self.tetra = None
         os.makedirs(os.path.join(folder, "cards"), exist_ok=True)
         os.makedirs(os.path.join(folder, "market"), exist_ok=True)
@@ -1150,6 +1156,19 @@ def make_handler(arm, static):
                 if not owner:
                     return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
                 return self.reply(200, arm.me(owner))
+            if path == "/armory/api/gear":
+                # (2026-12-15) what one character and its squad mates wear and could wear, as the game last wrote it,
+                # and the changes made in the app that wait for the game (app_gear_hub.py)
+                if not arm.gear:
+                    return self.reply(503, {"error": "Gear changes from the app are not running on this server yet."})
+                phone = self.phone()
+                owner = phone and arm.owner_of_phone(phone)
+                if not owner:
+                    return self.reply(403, {"error": "This phone is not paired. Pair it from the launcher's Characters page."})
+                char = arm.own_character(owner, qs.get("char", [""])[0])
+                if not char:
+                    return self.reply(200, {"error": "not one of your characters"})
+                return self.reply(200, arm.gear.phone(owner, char))
             if path == "/armory/api/tackle":
                 # (2026-12-12) the app's tackle box of one character, the same on every paired device (tackle_hub.py)
                 if not arm.tackle:
@@ -1221,6 +1240,27 @@ def make_handler(arm, static):
                 if path == "/armory/api/tm/move":
                     return self.reply(200, arm.tetra.move(phone, body))
                 return self.reply(200, arm.tetra.leave(phone, body))
+            if path.startswith("/armory/api/gear/"):
+                # (2026-12-15) gear changes from the app: the launcher sends what the game wrote and takes the wishes
+                # (its key); the paired phone makes a wish. The game itself carries a wish out (app_gear_hub.py).
+                if not arm.gear:
+                    return self.reply(503, {"error": "Gear changes from the app are not running on this server yet."})
+                what = path[len("/armory/api/gear/"):]
+                if what in ("sheet", "taken"):
+                    owner = self.owner()
+                    if not owner:
+                        return self.reply(403, {"error": "no key"})
+                    return self.reply(200, arm.gear.sheet(owner, body) if what == "sheet" else arm.gear.taken(owner, body))
+                if what == "wish":
+                    phone = self.phone()
+                    owner = phone and arm.owner_of_phone(phone)
+                    if not owner:
+                        return self.reply(403, {"error": "This phone is not paired."})
+                    char = arm.own_character(owner, body.get("char"))
+                    if not char:
+                        return self.reply(200, {"error": "not one of your characters"})
+                    return self.reply(200, arm.gear.wish(owner, char, body))
+                return self.reply(404, {"error": "unknown"})
             if path.startswith("/armory/api/recruits/"):
                 # (2026-12-10) recruits' merits: the launcher sends the sheets and takes the wishes (its key); the
                 # paired phone makes a wish. The game itself carries a wish out (recruit_merits_hub.py).

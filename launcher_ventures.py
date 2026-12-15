@@ -44,6 +44,10 @@ try:                                 # (2026-12-10) recruits' merits for the pai
     import launcher_recruit_merits as RM
 except Exception:                    # (Ventures go on without it)
     RM = None
+try:                                 # (2026-12-15) gear changes from the paired app's Me tab (launcher_app_gear.py)
+    import launcher_app_gear as AG
+except Exception:                    # (Ventures go on without it)
+    AG = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SENDER = "Venture"
@@ -621,6 +625,8 @@ class Relay:
         self.said = {}                     # the same trouble is logged once in ten minutes, not at every look
         self.merits_down_until = 0         # (2026-12-10) recruits' merits: the hub did not know them; no try before this
         self.merits_sent = False           # ... the hub holds recruits of ours (so "none any more" is told too)
+        self.gear_relay = AG.Relay(self.now) if AG is not None else None
+        self.gear_down_until = 0           # (2026-12-15) app gear changes: the hub did not know them; no try before this
         self.names, self.names_at = {}, -1e9
         try:
             st = self.state()
@@ -834,6 +840,7 @@ class Relay:
         if finished[LOCAL] and self.local is not None:
             self.local.applied(LOCAL, finished[LOCAL])
         self.recruit_merits()
+        self.app_gear()
         self.publish()
 
     # ---------------------------------------------------------------- recruits' merits for the paired app
@@ -869,6 +876,26 @@ class Relay:
         self.merits_sent = sent > 0
         if taken:
             self.log(f"Recruits' merits: {taken} change(s) from the XIFO app passed on to the game.")
+        return out
+
+    def app_gear(self):
+        """(2026-12-15) What the game wrote down about the gear of your characters and their squad mates goes to the hub
+        for the paired app, and the changes picked in the app come back into the game's wishes file
+        (launcher_app_gear.py). The game carries them out. Never in the way of Ventures: any trouble is logged and left."""
+        if self.gear_relay is None or not self.paired() or self.now() < self.gear_down_until:
+            return None
+        try:
+            out = self.gear_relay.once(self.cfg.get("server_dir", ""), self._hub)
+        except Exception as e:
+            self.trouble(f"App gear changes: {e}")
+            return None
+        if out is None:
+            if self.hub_ok:                # (it answered, but not these pages: an older hub)
+                self.gear_down_until = self.now() + MERITS_RETRY
+            return None
+        taken, _ = out
+        if taken:
+            self.log(f"Gear: {taken} change(s) from the XIFO app passed on to the game.")
         return out
 
     def _settle_doubles(self, hub, local):

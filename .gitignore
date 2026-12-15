@@ -21,6 +21,8 @@
 # (2026-12-10) recruits' merits: the Squad tab's window, and the files it shares with the server (squad_recruit_merits.lua)
 !/launcher_recruit_merits.py
 !/launcher_recruit_merits_gui.py
+# (2026-12-15) gear changes from the XIFO app's Me tab: the files it shares with the server (app_gear.lua)
+!/launcher_app_gear.py
 # (2026-12-03) the Squad tab's Cipher look: a mate drawn as a story character of its own race (the list is the server's squad_ciphers.lua)
 !/launcher_cipher.py
 !/launcher_era_shift.py

@@ -17,6 +17,7 @@ install -m 644 "$HERE/update_app_web.py" /opt/xifo-armory/update_app_web.py
 install -m 644 "$HERE/ventures.py" /opt/xifo-armory/ventures.py
 install -m 644 "$HERE/ventures_hub.py" /opt/xifo-armory/ventures_hub.py
 install -m 644 "$HERE/recruit_merits_hub.py" /opt/xifo-armory/recruit_merits_hub.py      # (2026-12-10) recruits' merits from the app
+install -m 644 "$HERE/app_gear_hub.py" /opt/xifo-armory/app_gear_hub.py      # (2026-12-15) gear changes from the app's Me tab
 install -m 644 "$HERE/tackle_hub.py" /opt/xifo-armory/tackle_hub.py      # (2026-12-12) the app's tackle box, shared between devices
 install -m 644 "$HERE/crystalboy_hub.py" /opt/xifo-armory/crystalboy_hub.py      # (2026-12-14) Crystal Boy saves between the PC and the app
 install -m 644 "$HERE/tetra_rules.py" /opt/xifo-armory/tetra_rules.py      # (2026-11-25) Tetra Master PvP
