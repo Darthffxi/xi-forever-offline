@@ -118,10 +118,16 @@ def _body(canvas, art, message, width, colours):
     return y + 4
 
 
-def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=None, heading=None, note=None):
+def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=None, heading=None, note=None,
+        entry=None, inside=False):
     """A crystal-styled box. buttons: [(label, answer), ...], left to right; the last is the gold one unless default
     names another answer. cancel: the answer for Escape and the window's close button. heading: the large line at the
     top (the title when not given). note: a small framed line under it, such as a download size.
+    entry: a typing field, {"initial": text, "show": "*" for a password, "check": f(text) -> (answer, None) or
+    (None, why not)}; the gold button then answers what check gives, and a refusal is shown in the box.
+    inside: drawn inside the launcher's own window instead of a window of its own (Game Mode on the Steam Deck shows one
+    window at a time: launcher_linux.ask_in_window).
+    Left / Right (or Tab) move between the buttons, Enter presses the lit one, Escape cancels.
     Returns the answer of the button pressed."""
     master = parent if parent is not None else tk._default_root
     if master is None:
@@ -129,24 +135,44 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     bg, panel, fg, dim = w.BG, w.PANEL, w.FG, w.DIM
     glow = KINDS.get(kind) or w.GOLD
     core = "#ffffff"
-    top = tk.Toplevel(master)
-    top.withdraw()
-    top.title(title or "XI: Forever Offline")
-    top.configure(bg=bg)
-    top.resizable(False, False)
-    try:
-        top.transient(master.winfo_toplevel())
-    except tk.TclError:
-        pass
+    if inside:
+        root = master.winfo_toplevel()
+        top = tk.Frame(root, bg=bg)                   # (a curtain over the whole window, the box in its middle)
+        top.place(relx=0, rely=0, relwidth=1, relheight=1)
+        holder = tk.Frame(top, bg=bg)
+        holder.place(relx=0.5, rely=0.45, anchor="center")
+        keys = root
+    else:
+        top = tk.Toplevel(master)
+        top.withdraw()
+        top.title(title or "XI: Forever Offline")
+        top.configure(bg=bg)
+        top.resizable(False, False)
+        try:
+            top.transient(master.winfo_toplevel())
+        except tk.TclError:
+            pass
+        holder = keys = top
     art = Art(bg)
     answer = {"value": cancel}
+    done = tk.BooleanVar(master=top, value=False)
+    bound = []
+
+    def bind(sequence, handler):
+        bound.append((sequence, keys.bind(sequence, handler, add="+" if inside else None)))
 
     def choose(value):
         answer["value"] = value
+        for sequence, funcid in bound:
+            try:
+                keys.unbind(sequence, funcid)
+            except tk.TclError:
+                pass
+        done.set(True)
         top.destroy()
 
     full = WIDTH + 2 * PAD
-    cv = tk.Canvas(top, width=full, height=200, bg=bg, highlightthickness=0, bd=0)
+    cv = tk.Canvas(holder, width=full, height=200, bg=bg, highlightthickness=0, bd=0)
     cv.pack()
     # the heading, with a gem in front
     y = PAD + 2
@@ -176,10 +202,11 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         track_x = PAD + WIDTH - 4
         cv.create_line(track_x, y, track_x, y + shown, fill=mix(bg, glow, 0.18), width=2)
         thumb = cv.create_line(track_x, y, track_x, y + 20, fill=glow, width=4, capstyle="round")
+        top_y = y
 
         def moved(first, last):
             first, last = float(first), float(last)
-            cv.coords(thumb, track_x, y + 3 + first * (shown - 6), track_x, y + 3 + last * (shown - 6))
+            cv.coords(thumb, track_x, top_y + 3 + first * (shown - 6), track_x, top_y + 3 + last * (shown - 6))
 
         body.configure(yscrollcommand=moved)
         moved(0, shown / tall)
@@ -189,14 +216,29 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
             body.yview_scroll(step * 3, "units")
 
         def drag(event):
-            body.yview_moveto(max(0.0, min(1.0, (event.y - y) / float(shown) - (shown / tall) / 2)))
+            body.yview_moveto(max(0.0, min(1.0, (event.y - top_y) / float(shown) - (shown / tall) / 2)))
 
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
-            top.bind(sequence, wheel)
+            bind(sequence, wheel)
+        bind("<Up>", lambda e: body.yview_scroll(-2, "units"))
+        bind("<Down>", lambda e: body.yview_scroll(2, "units"))
         cv.tag_bind(thumb, "<B1-Motion>", drag)
         cv.tag_bind(thumb, "<Enter>", lambda e: cv.configure(cursor="hand2"))
         cv.tag_bind(thumb, "<Leave>", lambda e: cv.configure(cursor=""))
-    y += shown + 16
+    y += shown + 12
+
+    # a typing field (askstring, askinteger)
+    field, refusal = None, None
+    if entry is not None:
+        field = tk.Entry(cv, bg=mix(bg, panel, 0.8), fg=fg, insertbackground=glow, relief="flat", bd=0,
+                         highlightthickness=1, highlightbackground=mix(bg, glow, 0.35), highlightcolor=glow,
+                         font=_font(cv, 11), show=entry.get("show") or "", selectbackground=mix(bg, glow, 0.4))
+        field.insert(0, str(entry.get("initial") or ""))
+        field.select_range(0, "end")
+        cv.create_window(PAD, y, window=field, anchor="nw", width=WIDTH, height=32)
+        y += 38
+        refusal = cv.create_text(PAD, y, text="", anchor="nw", font=_font(cv, 9), fill=KINDS["error"], width=WIDTH)
+        y += 18
 
     # a light line, then the buttons, right to left
     art.draw(cv, PAD, y, (WIDTH, 1), glow, 0, 150)
@@ -204,6 +246,18 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     f_button = _font(cv, 10, bold=True)
     primary = default if default is not None else buttons[-1][1]
     right = PAD + WIDTH
+    order = []                                         # [(tag, answer)], left to right
+
+    def press(value):
+        if field is not None and value == primary:
+            got, why = entry["check"](field.get())
+            if why:
+                cv.itemconfigure(refusal, text=why)
+                field.focus_set()
+                return
+            value = got
+        choose(value)
+
     for label, value in reversed(buttons):
         bw = max(86, f_button.measure(label) + 40)
         lit = value == primary
@@ -214,21 +268,23 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
                 cv.itemconfigure(part, tags=(tag, f"{tag}-{state}"), state="normal" if state == "rest" else "hidden")
         cv.create_text(right - bw // 2, y + 16, text=label, font=f_button, fill=fg if lit else mix(fg, bg, 0.15),
                        tags=(tag,))
-
-        def enter(_event, t=tag):
-            cv.itemconfigure(f"{t}-rest", state="hidden")
-            cv.itemconfigure(f"{t}-hover", state="normal")
-            cv.configure(cursor="hand2")
-
-        def leave(_event, t=tag):
-            cv.itemconfigure(f"{t}-hover", state="hidden")
-            cv.itemconfigure(f"{t}-rest", state="normal")
-            cv.configure(cursor="")
-
-        cv.tag_bind(tag, "<Enter>", enter)
-        cv.tag_bind(tag, "<Leave>", leave)
-        cv.tag_bind(tag, "<ButtonRelease-1>", lambda e, v=value: choose(v))
+        order.insert(0, (tag, value))
         right -= bw + 10
+    selected = {"index": next(i for i, (_t, v) in enumerate(order) if v == primary)}
+
+    def light(index):
+        """The button at index shows lit (pointer or keys), the rest at rest."""
+        selected["index"] = index % len(order)
+        for i, (t, _v) in enumerate(order):
+            on = i == selected["index"]
+            cv.itemconfigure(f"{t}-rest", state="hidden" if on else "normal")
+            cv.itemconfigure(f"{t}-hover", state="normal" if on else "hidden")
+
+    for i, (tag, value) in enumerate(order):
+        cv.tag_bind(tag, "<Enter>", lambda e, i=i: (light(i), cv.configure(cursor="hand2")))
+        cv.tag_bind(tag, "<Leave>", lambda e: cv.configure(cursor=""))
+        cv.tag_bind(tag, "<ButtonRelease-1>", lambda e, v=value: press(v))
+    light(selected["index"])
     height = y + 32 + PAD - 4
 
     # the crystal frame: chamfered at the top left and bottom right, a glowing dot at each corner
@@ -240,38 +296,57 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         cv.create_oval(x - 2, yy - 2, x + 2, yy + 2, fill=core, outline="")
     cv.configure(height=height)
 
-    top.protocol("WM_DELETE_WINDOW", lambda: choose(cancel))
-    top.bind("<Escape>", lambda e: choose(cancel))
-    top.bind("<Return>", lambda e: choose(primary))
-    top.bind("<KP_Enter>", lambda e: choose(primary))
+    if not inside:
+        top.protocol("WM_DELETE_WINDOW", lambda: choose(cancel))
+    bind("<Escape>", lambda e: choose(cancel))
+    bind("<Return>", lambda e: press(order[selected["index"]][1]))
+    bind("<KP_Enter>", lambda e: press(order[selected["index"]][1]))
+    if field is None:                                  # (in a typing field the arrows move the cursor)
+        bind("<Left>", lambda e: light(selected["index"] - 1))
+        bind("<Right>", lambda e: light(selected["index"] + 1))
+    bind("<Tab>", lambda e: (light(selected["index"] + 1), "break")[1])
 
     def copy(_event=None):
+        if field is not None and field.focus_get() is field:
+            return None
         top.clipboard_clear()
         top.clipboard_append(f"{heading or title or ''}\n\n{message or ''}".strip())
+        return None
 
-    top.bind("<Control-c>", copy)
+    bind("<Control-c>", copy)
 
-    top.update_idletasks()
-    width, height = top.winfo_reqwidth(), top.winfo_reqheight()
-    try:
-        owner = master.winfo_toplevel()
-        if owner.winfo_viewable():
-            x = owner.winfo_rootx() + (owner.winfo_width() - width) // 2
-            y = owner.winfo_rooty() + (owner.winfo_height() - height) // 3
-        else:
-            x = (top.winfo_screenwidth() - width) // 2
-            y = (top.winfo_screenheight() - height) // 3
-        top.geometry(f"+{max(0, x)}+{max(0, y)}")
-    except tk.TclError:
-        pass
-    top.deiconify()
-    top.lift()
-    try:
-        top.grab_set()
-    except tk.TclError:
-        pass                    # (another window holds the grab: the box still waits for its answer)
-    top.focus_force()
-    master.wait_window(top)
+    if inside:
+        top.lift()
+        try:
+            root.deiconify()
+            root.lift()
+            root.focus_force()
+        except tk.TclError:
+            pass
+    else:
+        top.update_idletasks()
+        width, height = top.winfo_reqwidth(), top.winfo_reqheight()
+        try:
+            owner = master.winfo_toplevel()
+            if owner.winfo_viewable():
+                x = owner.winfo_rootx() + (owner.winfo_width() - width) // 2
+                y = owner.winfo_rooty() + (owner.winfo_height() - height) // 3
+            else:
+                x = (top.winfo_screenwidth() - width) // 2
+                y = (top.winfo_screenheight() - height) // 3
+            top.geometry(f"+{max(0, x)}+{max(0, y)}")
+        except tk.TclError:
+            pass
+        top.deiconify()
+        top.lift()
+        try:
+            top.grab_set()
+        except tk.TclError:
+            pass                    # (another window holds the grab: the box still waits for its answer)
+        top.focus_force()
+    if field is not None:
+        field.focus_set()
+    top.wait_variable(done) if inside else master.wait_window(top)
     return answer["value"]
 
 
@@ -316,7 +391,45 @@ askyesnocancel = _box("askyesnocancel", [("Cancel", "cancel"), ("No", "no"), ("Y
                       lambda got: None if got == "cancel" else got == "yes")
 
 
+def _typed(name, convert, what):
+    """A box like tkinter.simpledialog's function of this name: a typing field, OK and Cancel. Answers what was typed
+    (converted), or None for Cancel. minvalue / maxvalue are kept to, as simpledialog keeps to them."""
+    def box(title, prompt, **options):
+        low, high = options.get("minvalue"), options.get("maxvalue")
+
+        def check(text):
+            try:
+                value = convert(text.strip() if convert is not str else text)
+            except ValueError:
+                return None, f"That is not {what}."
+            if low is not None and value < low:
+                return None, f"The least is {low}."
+            if high is not None and value > high:
+                return None, f"The most is {high}."
+            return value, None
+
+        initial = options.get("initialvalue")
+        try:
+            return ask(title, prompt, [("Cancel", None), ("OK", "ok")], kind="question", cancel=None,
+                       parent=_parent_of(options),
+                       entry={"initial": "" if initial is None else initial, "show": options.get("show"), "check": check})
+        except tk.TclError:
+            return ORIGINAL_TYPED[name](title, prompt, **options)
+    box.__name__ = name
+    return box
+
+
+from tkinter import simpledialog as _tk_simpledialog   # noqa: E402
+ORIGINAL_TYPED = {name: getattr(_tk_simpledialog, name) for name in ("askstring", "askinteger", "askfloat")}
+askstring = _typed("askstring", str, "text")
+askinteger = _typed("askinteger", int, "a whole number")
+askfloat = _typed("askfloat", float, "a number")
+
+
 def install():
-    """Every tkinter.messagebox box the launcher shows from now on is drawn in the launcher's look."""
+    """Every tkinter.messagebox box and simpledialog question the launcher shows from now on is drawn in the launcher's
+    look."""
     for name in ORIGINAL:
         setattr(_tk_messagebox, name, globals()[name])
+    for name in ORIGINAL_TYPED:
+        setattr(_tk_simpledialog, name, globals()[name])

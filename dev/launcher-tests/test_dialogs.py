@@ -20,28 +20,39 @@ def check(ok, label):
     print("ok  " + label)
 
 
-def press(root, label=None, key=None):
-    """Once the box is up: press its button with this label, or send it a key."""
+def press(root, label=None, key=None, typed=None, then=None):
+    """Once the box is up: type into its field, then press its button with this label, or send it a key."""
+    def boxes():
+        found, stack = [], [root]
+        while stack:
+            widget = stack.pop()
+            if isinstance(widget, tk.Canvas) and any(t.startswith("button") for i in widget.find_all() for t in widget.gettags(i)):
+                found.append(widget)
+            stack.extend(widget.winfo_children())
+        return [c for c in found if c.winfo_viewable()]
+
     def go():
-        boxes = [c for c in root.winfo_children() if isinstance(c, tk.Toplevel)]
-        if not boxes:
+        shown = boxes()
+        if not shown:
             root.after(20, go)
             return
-        box = boxes[-1]
-        if not box.winfo_viewable():
-            root.after(20, go)
-            return
-        canvas = next(c for c in box.winfo_children() if isinstance(c, tk.Canvas))
+        canvas = shown[-1]
         canvas.update()
+        if typed is not None:
+            field = next(c for c in canvas.winfo_children() if isinstance(c, tk.Entry))
+            field.delete(0, "end")
+            field.insert(0, typed)
         if key is not None:
             canvas.focus_force()
             canvas.event_generate(key)          # (a key goes to a widget in the box: the box's own binding answers)
-            return
-        item = next(i for i in canvas.find_all() if canvas.type(i) == "text" and canvas.itemcget(i, "text") == label)
-        x, y = canvas.coords(item)
-        canvas.event_generate("<Motion>", x=int(x), y=int(y), warp=True)   # (the pointer goes there: the item is "current")
-        canvas.update()
-        canvas.event_generate("<ButtonRelease-1>", x=int(x), y=int(y))
+        else:
+            item = next(i for i in canvas.find_all() if canvas.type(i) == "text" and canvas.itemcget(i, "text") == label)
+            x, y = canvas.coords(item)
+            canvas.event_generate("<Motion>", x=int(x), y=int(y), warp=True)   # (the pointer goes there: "current")
+            canvas.update()
+            canvas.event_generate("<ButtonRelease-1>", x=int(x), y=int(y))
+        if then is not None:
+            root.after(30, lambda: then(canvas))
     root.after(50, go)
 
 
@@ -69,6 +80,30 @@ check(messagebox.showwarning("Careful", "## Heading\n- a point\n" + "a long line
 press(root, "Update now")
 check(d.ask("Update available", "notes", [("Not now", False), ("Update now", True)], kind="question", cancel=False,
             heading="XI: Forever Offline v9 is out", note="Download: about 1 MB") is True, "ask: its own buttons and answers")
+
+from tkinter import simpledialog   # noqa: E402
+press(root, "OK", typed="Ayame")
+check(simpledialog.askstring("New squad mate", "Name:") == "Ayame", "askstring: what was typed")
+press(root, "Cancel")
+check(simpledialog.askstring("New squad mate", "Name:") is None, "askstring: Cancel is None")
+refused = []
+
+
+def then_fix(canvas):
+    refused.append([canvas.itemcget(i, "text") for i in canvas.find_all() if canvas.type(i) == "text"])
+    press(root, "OK", typed="40")
+
+
+press(root, "OK", typed="120", then=then_fix)
+check(simpledialog.askinteger("Level", "Starting level:", minvalue=1, maxvalue=75) == 40
+      and any("The most is 75." in texts for texts in refused), "askinteger: a level over the most is refused in the box")
+press(root, key="<Left>", then=lambda c: press(root, key="<Return>"))
+check(messagebox.askyesno("Delete", "Delete Ayame?") is False, "the Left key lights No, Enter presses it")
+root.geometry("700x500")
+root.update()
+press(root, "Update now")
+check(d.ask("Update available", "notes", [("Not now", False), ("Update now", True)], parent=root, inside=True) is True
+      and not [c for c in root.winfo_children() if isinstance(c, tk.Frame)], "inside the window (Game Mode): answers, then is gone")
 
 called = []
 d.ORIGINAL["askyesno"] = lambda title, message, **options: called.append(title) or True
