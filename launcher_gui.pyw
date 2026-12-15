@@ -1939,6 +1939,7 @@ class RatesTab(tk.Frame):
         self.short_quest_waits = tk.BooleanVar(value=rates.get("short_quest_waits", True))
         self.dyna_currency_ah = tk.BooleanVar(value=rates.get("dyna_currency_ah", False))   # (2026-12-08, Torvo) RULES > Comforts (launcher_pages shows it)
         self.pankration = tk.BooleanVar(value=bool(rates.get("pankration", True)))   # (2026-12-12) RULES > Expansions (launcher_pages shows it); it was missing, so the newer pages fell back to the classic ones
+        self.defense_skillups_always = tk.BooleanVar(value=rates.get("defense_skillups_always", False))
         self.gear_scaling_sync = tk.BooleanVar(value=rates.get("gear_scaling_sync", False))   # (2026-12-07, UnNamedKiller) RULES > Comforts (launcher_pages shows it)
         tk.Checkbutton(inner, text="Short quest waits: Chocobo's Wounds 1 minute between feedings (era: a game day each), "
                        "Forge Your Destiny 1 hour at the forge (era: three game days), Aht Urhgan missions about 1 minute "
@@ -2048,6 +2049,13 @@ class RatesTab(tk.Frame):
         name = self.preset.get()
         if not name:
             return
+        # The three Rules cards include switches as well as numbers. Their builds already exclude world population.
+        import launcher_presets
+        if name in launcher_presets.NAMES:
+            current = self.collect()
+            # Avoid firing traces (such as the player's explicit training dummy choice) on unchanged switches.
+            self.apply_values({k: v for k, v in core.RATE_PRESETS[name].items() if current.get(k) != v})
+            return
         values = core.apply_preset(self.collect(), name)
         for fid, var in self.vars.items():
             var.set(str(values.get(fid)))
@@ -2061,7 +2069,8 @@ class RatesTab(tk.Frame):
         return next((k for k, v in self.EVENTS_LABELS.items() if v == label), "date")
 
     BOOL_KEYS = ("all_crafts", "ah_sim", "era_exp", "conquest_sim", "crowds", "crowds_chat", "crowds_chat_ai", "crowds_field",
-                 "bots", "squad_chat", "full_bags", "modern_stacks", "spell_scrolls", "squad_keep_gear", "training_dummies", "bots_pass_loot", "squad_all_gear", "short_quest_waits", "gear_scaling_sync", "dyna_currency_ah", "weddings",
+                 "bots", "squad_chat", "full_bags", "modern_stacks", "spell_scrolls", "squad_keep_gear", "training_dummies", "bots_pass_loot", "squad_all_gear", "short_quest_waits",
+                 "gear_scaling_sync", "defense_skillups_always", "dyna_currency_ah", "weddings",
                  "event_harvest", "event_starlight", "event_egg_hunt", "event_horro", "event_doll") + tuple(core.EXTRAS_KEYS)
     TEXT_KEYS = (("crowds_per_zone", "crowds_size"), ("crowds_chat_amount", "crowds_chat_amount"),
                  ("crowds_field_parties", "crowds_field_parties"), ("bots_roster", "bots_roster"), ("bots_online", "bots_online"),
@@ -2193,6 +2202,7 @@ class RatesTab(tk.Frame):
         rates["squad_all_gear"] = bool(self.squad_all_gear.get())
         rates["short_quest_waits"] = bool(self.short_quest_waits.get())
         rates["gear_scaling_sync"] = bool(self.gear_scaling_sync.get())
+        rates["defense_skillups_always"] = bool(self.defense_skillups_always.get())
         rates["dyna_currency_ah"] = bool(self.dyna_currency_ah.get())
         rates["weddings"] = bool(self.weddings.get())
         rates["pankration"] = bool(self.pankration.get())   # (2026-12-12) set on the Rules page
