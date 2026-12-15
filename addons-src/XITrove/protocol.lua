@@ -19,7 +19,7 @@ local P = {}
 
 P.VERSION   = 2
 P.PREFIX    = 'XT1'
-P.SCOPED    = { put = true, take = true, stat = true, void = true, rows = true, merge = true, -- requests that must carry the scope
+P.SCOPED    = { put = true, take = true, stat = true, void = true, rows = true, merge = true, list = true, -- requests that must carry the scope
                 brows = true, bput = true, btake = true, bmove = true }
 -- Squad bags: the same four requests, asked about the bag of the squad mate in a slot (1-18) instead of the trove.
 -- The client keeps asking "rows", "item", "put" and "take"; P.wire names the request that goes out.
@@ -578,7 +578,7 @@ local function transfer(lines)
     -- (a transfer with a squad bag is answered as bput / btake / bmove: in the client's words put / take / move)
     local r = { ok = true, op = P.BAG_BACK[f[1]] or f[1], reqid = f[2], row = num(f[3]), slot = num(f[4], 0, 80), qty = num(f[5]), left = num(f[6]),
                 rev = num(f[7]), replay = bit(f[8]) }
-    if (r.op ~= 'put' and r.op ~= 'take' and r.op ~= 'move') or not P.valid_reqid(r.reqid) or r.row == nil or r.slot == nil or r.qty == nil
+    if (r.op ~= 'put' and r.op ~= 'take' and r.op ~= 'move' and r.op ~= 'list') or not P.valid_reqid(r.reqid) or r.row == nil or r.slot == nil or r.qty == nil
         or r.left == nil or r.rev == nil or r.replay == nil then
         return nil
     end
@@ -587,6 +587,41 @@ local function transfer(lines)
 end
 
 decode.put, decode.take, decode.move = transfer, transfer, transfer
+
+-- (2026-12-14) the auction house from the trove
+--   aprice|itemId|single|stack|stack size|listable 0/1      (suggested prices; 0 = no sale known)
+--   ok|list|reqid|row|0|qty|0|rev|replay  then  listed|stacks|singles
+decode.aprice = function(lines)
+    local f = lines[1] and lines[1].fields
+    if #lines ~= 1 or lines[1].kind ~= 'aprice' or #f ~= 5 then
+        return nil
+    end
+
+    local r = { ok = true, itemId = num(f[1], 1, 65535), single = num(f[2], 0), stack = num(f[3], 0), size = num(f[4], 1), listable = bit(f[5]) }
+    if r.itemId == nil or r.single == nil or r.stack == nil or r.size == nil or r.listable == nil then
+        return nil
+    end
+
+    return r
+end
+
+decode.list = function(lines)
+    if #lines ~= 2 or lines[2].kind ~= 'listed' or #lines[2].fields ~= 2 then
+        return nil
+    end
+
+    local r = transfer({ lines[1] })
+    if r == nil or r.op ~= 'list' then
+        return nil
+    end
+
+    r.stacks, r.singles = num(lines[2].fields[1], 0), num(lines[2].fields[2], 0)
+    if r.stacks == nil or r.singles == nil then
+        return nil
+    end
+
+    return r
+end
 
 -- Squad bags: the list of the character's mates and how full their bags are.
 --   bag|slot|name|used|capacity   (one per mate, slots rising), then   bags|count|bag mode 0/1
@@ -665,7 +700,7 @@ decode.stat = function(lines)
                 left = num(f[7]), rev = num(f[8]) }
     r.op = P.BAG_BACK[r.op] or r.op -- (a transfer with a squad bag, in the client's words)
     if not P.valid_reqid(r.reqid) or r.found == nil or r.row == nil or r.slot == nil or r.qty == nil or r.left == nil or r.rev == nil
-        or (r.found and r.op ~= 'put' and r.op ~= 'take' and r.op ~= 'merge' and r.op ~= 'move') then
+        or (r.found and r.op ~= 'put' and r.op ~= 'take' and r.op ~= 'merge' and r.op ~= 'move' and r.op ~= 'list') then
         return nil
     end
 
@@ -768,6 +803,9 @@ P.MESSAGES = {
     db         = 'The server could not complete the transfer. Nothing was moved.',
     generation = 'This character has made too many transfers; ask the server owner.',
     badreq     = 'The server did not understand the request. Nothing was moved.',
+    noauction  = 'That item cannot be put up on the auction house (it is not sold there, or it carries data of its own). It stays in your trove.',
+    price      = 'There is no price for that item yet. Nothing was put up.',
+    toomany    = 'That is more than 99 listings at once. Nothing was put up.',
     nothing    = 'There is nothing to merge: no stored stacks can be joined into fewer.',
     nomerge    = 'This world cannot merge stacks yet (its database has to be updated first). Nothing was changed.',
     nobags     = 'Squad bags are not used in this world. Nothing was moved.',

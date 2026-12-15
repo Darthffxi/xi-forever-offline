@@ -36,8 +36,8 @@ config.json keeps the choices:
     "theme_plays": {"opener": 3}    how often a song with __plays- in its name has opened the launcher here (by its name up to the first tag)
     "theme_takeover": the standard theme's "takeover" word this PC has already had (see takeover())
 ("limited_look": false, written by the first Theme page for "off", still counts as Default.)
-A theme whose .json says "standard": true (aero.json, from 2026-11-23) is what a PC wears when nothing is picked, ahead of any
-limited-time theme: it takes the place of the launcher's own look, which stays on the Theme page as "Classic" (key "default").
+A theme whose .json says "standard": true (aero.json, from 2026-11-23) is what a PC wears when nothing is picked (since 2026-12-14
+a limited-time theme in date goes ahead of it, and of a pick made before that theme arrived, until its date has gone): it takes the place of the launcher's own look, which stays on the Theme page as "Classic" (key "default").
 
 The three files that define the launcher's colours (launcher_gui.pyw, launcher_widgets.py, launcher_coop_gui.py) each call colours()
 right after their own, launcher_pages.build() calls add_page(app, tabs) and launcher_gui's main() calls start(app). Nothing in here
@@ -315,13 +315,16 @@ def load_look():
     found = looks()
     standard = standard_look(found)
     event = event_look(found)
-    pick = picked(takeover(config(), standard), None if standard is not None else event)     # with a standard theme a limited-time one never turns itself on
+    # (2026-12-14, the user: the Starlight theme "play on default next and then it will switch back to whatever the player had")
+    # a limited-time theme in date turns itself on for everyone, ahead of the standard look and of a pick made before it
+    # arrived; once its date has gone, that pick (or the standard look) is back by itself
+    pick = picked(takeover(config(), standard), event)
     if pick == DEFAULT:
         return None
     for look in found:
         if look["key"] == pick:
             return look
-    return standard or event
+    return event or standard
 
 
 def switched_off():
@@ -919,8 +922,7 @@ class Controls:
         standard = standard_look(self.themes[1:])
         self.fallback = standard["key"] if standard is not None else DEFAULT    # what a PC wears with nothing picked
         self.takeover = takeover_tag(standard)          # a pick made here counts as made after the standard theme's takeover
-        if standard is not None:
-            self.event = None                          # it does not turn itself on: it is simply one to pick
+        # (2026-12-14) a limited-time theme in date turns itself on, also with a standard theme (load_look)
         self.worn = LOOK["key"] if LOOK is not None else DEFAULT       # what the launcher wears this time
         self.pick = self.worn                          # what is picked: it counts from the next start
         self.sound = music_file()                      # the worn look's opening theme

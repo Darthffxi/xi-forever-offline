@@ -17,21 +17,28 @@ import launcher_recruit_merits as rm
 REFRESH_MS = 3000
 
 
-def open_dialog(tab, theme, server_dir, owner_id, owner_name=""):
-    return MeritsDialog(tab, theme, server_dir, owner_id, owner_name)
+# (2026-12-14, Discord tealeah: "merits don't seem to work") the window let you spend points that did nothing
+NOT_USED = ("Not used now: \"Your merits replace theirs\" is on (Rules > Squad > Squad perks), so your squad fights with yours. "
+            "What you set here is kept, and counts when you turn that off.")
+
+
+def open_dialog(tab, theme, server_dir, owner_id, owner_name="", own_used=None):
+    """own_used: asked at every look, does a mate's own merit count (False = yours replace them)."""
+    return MeritsDialog(tab, theme, server_dir, owner_id, owner_name, own_used)
 
 
 class MeritsDialog(tk.Toplevel):
-    def __init__(self, tab, theme, server_dir, owner_id, owner_name=""):
+    def __init__(self, tab, theme, server_dir, owner_id, owner_name="", own_used=None):
         super().__init__(tab)
         self.t = theme
+        self.own_used, self.unused_shown = own_used, False
         self.server_dir, self.owner_id, self.owner_name = server_dir, owner_id, owner_name
         self.data, self.shown = {"complete": True, "recruits": []}, None
         self.recruit_id, self.group, self.timer = None, "hp", None
         self.title("Recruits' merits" + (" - " + owner_name if owner_name else ""))
         self.configure(bg=theme["BG"])
         try:
-            self.geometry("560x620")
+            self.geometry("640x660")
         except tk.TclError:
             pass
         self.build()
@@ -53,6 +60,7 @@ class MeritsDialog(tk.Toplevel):
         self.status = tk.Label(self, text="", bg=t["BG"], fg=t["GOLD"], wraplength=530, justify="left",
                                font=(t["UI_FONT"], 10, "bold"))
         self.status.pack(anchor="w", padx=12, pady=(4, 2))
+        self.unused = tk.Label(self, text=NOT_USED, bg=t["BG"], fg=t["GOLD"], wraplength=530, justify="left")
         self.groupbar = tk.Frame(self, bg=t["BG"])
         self.groupbar.pack(fill="x", padx=12, pady=4)
         self.group_buttons = {}
@@ -79,7 +87,16 @@ class MeritsDialog(tk.Toplevel):
                 return r
         return None
 
+    def show_unused(self):
+        show = self.own_used is not None and not self.own_used()
+        if show and not self.unused_shown:
+            self.unused.pack(anchor="w", padx=12, pady=(0, 4), before=self.groupbar)
+        elif self.unused_shown and not show:
+            self.unused.pack_forget()
+        self.unused_shown = show
+
     def refresh(self, force=False):
+        self.show_unused()
         data = rm.view(self.server_dir, self.owner_id)
         if not data["complete"] and self.data["recruits"]:
             return                      # (caught half written: what is shown stays until the next look)

@@ -137,7 +137,7 @@ class Settings(unittest.TestCase):
         for words in ("preview, not finished", "comes off", "keeps the bags", "ONLY what is in it", "switches on XITrove"):
             self.assertIn(words.lower(), (entry["tip"] + " " + entry["note"]).lower())
         # D10: the settings the server does not use with Squad bags exist, and the Rules page greys them
-        self.assertEqual(set(launcher_settings.LEVEL3_UNUSED), {"squad_keep_gear", "main.SQUAD_UNLIMITED_JUICE"})
+        self.assertEqual(set(launcher_settings.LEVEL3_UNUSED), {"squad_keep_gear"})
         for key in launcher_settings.LEVEL3_UNUSED:
             self.assertEqual(len([e for e in launcher_settings.SETTINGS if e["key"] == key]), 1)
         self.assertIn("not used with squad bags", launcher_settings.LEVEL3_UNUSED_NOTE.lower())

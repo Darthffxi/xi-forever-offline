@@ -198,6 +198,50 @@ local function server()
             local text = string.format('ok|take|%s|%d|%d|%d|%d|%d', reqid, rowId, slot, qty, r.qty, sv.rev)
             sv.log[reqid] = { words = table.concat(w, ' ', 3), line = text, op = 'take', row = rowId, slot = slot, qty = qty, left = r.qty, rev = sv.rev }
             line(text .. '|0')
+        elseif op == 'aprice' then
+            local p = sv.prices and sv.prices[tonumber(w[4])]
+            if p == nil then
+                line(string.format('aprice|%s|0|0|12|1', w[4]))
+            else
+                line(string.format('aprice|%s|%d|%d|12|%d', w[4], p.single, p.stack, p.listable == false and 0 or 1))
+            end
+        elseif op == 'list' then
+            -- list|reqid|row|itemId|qty|p1|ps (the scope was taken off above)
+            local reqid = w[4]
+            local old = sv.log[reqid]
+            if old then
+                line(old.words == table.concat(w, ' ', 3) and (old.line .. '|1') or 'err|reqid|-')
+                return finish()
+            end
+
+            local rowId, itemId, qty, p1, ps = tonumber(w[5]), tonumber(w[6]), tonumber(w[7]), tonumber(w[8]), tonumber(w[9])
+            local r = sv.rows[rowId]
+            if r == nil or r.itemId ~= itemId then
+                line('err|stale|-')
+                return finish()
+            elseif qty ~= r.qty then
+                line('err|qty|-')
+                return finish()
+            end
+
+            local stacks = ps > 0 and math.floor(qty / 12) or 0
+            local singles = qty - stacks * 12
+            if singles > 0 and p1 == 0 then
+                line('err|price|-')
+                return finish()
+            end
+
+            sv.rows[rowId] = nil
+            sv.rev = sv.rev + 1
+            sv.ah = sv.ah or {}
+            for i = 1, stacks + singles do
+                sv.ah[#sv.ah + 1] = { itemId = itemId, stack = i <= stacks, price = i <= stacks and ps or p1 }
+            end
+
+            local text = string.format('ok|list|%s|%d|0|%d|0|%d', reqid, rowId, qty, sv.rev)
+            sv.log[reqid] = { words = table.concat(w, ' ', 3), line = text, op = 'list', row = rowId, slot = 0, qty = qty, left = 0, rev = sv.rev }
+            line(text .. '|0')
+            line(string.format('listed|%d|%d', stacks, singles))
         elseif op == 'merge' then
             local reqid = w[4]
             local byItem, freed, before = {}, 0, 0
@@ -607,6 +651,70 @@ do
     check(sv.bags[0][1] == nil and sv.bags[0][2] == nil and sv.bags[0][6] == nil, 'the plain stacks went')
     check(sv.bags[0][3] ~= nil and sv.bags[0][4] ~= nil, 'the equipped and the marked stayed')
     check(string.find(S.status.text, 'Stored 3 of 3', 1, true) ~= nil, 'status: ' .. S.status.text)
+end
+
+section('Sell on AH: the prices first, then every stack of the item as listings')
+do
+    local sv = server()
+    sv.rows[1] = { itemId = CRYSTAL, qty = 12 }
+    sv.rows[2] = { itemId = DROPS, qty = 5 }
+    sv.rows[3] = { itemId = CRYSTAL, qty = 27 }
+    sv.nextRow = 4
+    sv.prices = { [CRYSTAL] = { single = 90, stack = 900 } }
+    local h = harness(sv)
+    h.settle()
+    local S = h.client.S
+    h.client.select_row(trove_row(h, CRYSTAL, 12))
+    check(h.client.check_ah() == 'ok', 'offered')
+    check(h.client.ah(), 'asked for prices')
+    h.settle()
+    check(S.ahAsk ~= nil and S.ahAsk.stack == 900 and S.ahAsk.single == 90, 'the suggested prices')
+    local stacks, singles = h.client.ah_split()
+    check(stacks == 3 and singles == 3, 'three stacks and three singles: ' .. stacks .. ' ' .. singles)
+    check(sv.ah == nil, 'nothing put up before the yes')
+    h.client.set_ah_price('stack', 1000)
+    check(h.client.confirm_ah(), 'yes')
+    h.settle()
+    check(sv.ah ~= nil and #sv.ah == 6, 'six listings: ' .. (sv.ah and #sv.ah or 0))
+    check(sv.ah[1].stack and sv.ah[1].price == 1000, 'a stack at the price set')
+    local n, qty = rows(sv)
+    check(n == 1 and qty == 5, 'only the other item stays: ' .. n .. ' ' .. qty)
+    check(string.find(S.status.text, 'Put up 2 of 2', 1, true) ~= nil, 'status: ' .. S.status.text)
+end
+
+section('Sell on AH: no known price and no price set: nothing goes')
+do
+    local sv = server()
+    sv.rows[1] = { itemId = DROPS, qty = 3 }
+    sv.nextRow = 2
+    local h = harness(sv)
+    h.settle()
+    h.client.select_row(trove_row(h, DROPS))
+    h.client.ah()
+    h.settle()
+    local ok, why = h.client.ah_ready()
+    check(not ok and why ~= nil, 'not ready without a price')
+    check(not h.client.confirm_ah(), 'no yes')
+    h.client.set_ah_price('single', 50)
+    check(h.client.ah_ready(), 'ready with a price')
+    h.client.confirm_ah()
+    h.settle()
+    check(#sv.ah == 3 and sv.ah[1].price == 50, 'three singles at 50')
+end
+
+section('Sell on AH: an item the auction house does not take')
+do
+    local sv = server()
+    sv.rows[1] = { itemId = DROPS, qty = 3 }
+    sv.nextRow = 2
+    sv.prices = { [DROPS] = { single = 1, stack = 1, listable = false } }
+    local h = harness(sv)
+    h.settle()
+    h.client.select_row(trove_row(h, DROPS))
+    h.client.ah()
+    h.settle()
+    check(h.client.S.ahAsk == nil, 'no question')
+    check(string.find(h.client.S.status.text, 'auction house', 1, true) ~= nil, 'status: ' .. h.client.S.status.text)
 end
 
 print(string.format('test_sources: %d checks, %d failed', checks, failures))
