@@ -105,6 +105,29 @@ press(root, "Update now")
 check(d.ask("Update available", "notes", [("Not now", False), ("Update now", True)], parent=root, inside=True) is True
       and not [c for c in root.winfo_children() if isinstance(c, tk.Frame)], "inside the window (Game Mode): answers, then is gone")
 
+press(root, "Yes")
+check(messagebox.askyesno("Odd default", "Still asked?", default="retry") is True, "a default no button has: the last is gold")
+
+hidden = tk.Toplevel(root)
+hidden.withdraw()
+press(root, "OK")
+check(messagebox.showinfo("Start-up", "Shown over a hidden window", parent=hidden) == "ok", "over a hidden window: still shown")
+hidden.destroy()
+
+waiting = tk.Toplevel(root)
+waiting.grab_set()
+press(root, "OK")
+messagebox.showinfo("Over a modal window", "It gets its grab back")
+check(root.grab_current() is waiting, "a waiting window of the launcher's gets its grab back")
+waiting.destroy()
+
+fallback = []
+real_ask, real_info = d.ask, d.ORIGINAL["showinfo"]
+d.ask = lambda *a, **k: (_ for _ in ()).throw(ValueError("a fault of ours"))
+d.ORIGINAL["showinfo"] = lambda title, message, **options: fallback.append(title) or "ok"
+check(messagebox.showinfo("Fault", "Still told") == "ok" and fallback == ["Fault"], "a fault while drawing: the desktop's box")
+d.ask, d.ORIGINAL["showinfo"] = real_ask, real_info
+
 called = []
 d.ORIGINAL["askyesno"] = lambda title, message, **options: called.append(title) or True
 root.destroy()

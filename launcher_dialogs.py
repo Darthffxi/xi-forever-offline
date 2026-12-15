@@ -148,11 +148,13 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         top.title(title or "XI: Forever Offline")
         top.configure(bg=bg)
         top.resizable(False, False)
-        try:
-            top.transient(master.winfo_toplevel())
+        try:        # (a box made transient for a hidden window is hidden with it: a start-up error must still show)
+            if master.winfo_toplevel().winfo_viewable():
+                top.transient(master.winfo_toplevel())
         except tk.TclError:
             pass
         holder = keys = top
+    top._crystal_box = True
     art = Art(bg)
     answer = {"value": cancel}
     done = tk.BooleanVar(master=top, value=False)
@@ -244,7 +246,8 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     art.draw(cv, PAD, y, (WIDTH, 1), glow, 0, 150)
     y += 16
     f_button = _font(cv, 10, bold=True)
-    primary = default if default is not None else buttons[-1][1]
+    answers = [value for _label, value in buttons]
+    primary = default if default is not None and default in answers else buttons[-1][1]    # (a default no button has: the last one, not a crash)
     right = PAD + WIDTH
     order = []                                         # [(tag, answer)], left to right
 
@@ -340,14 +343,40 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         top.deiconify()
         top.lift()
         try:
+            held = top.grab_current()               # (a window of the launcher's own that was waiting: it gets it back)
+        except (tk.TclError, KeyError):
+            held = None
+        try:
             top.grab_set()
         except tk.TclError:
             pass                    # (another window holds the grab: the box still waits for its answer)
         top.focus_force()
     if field is not None:
         field.focus_set()
-    top.wait_variable(done) if inside else master.wait_window(top)
+    if inside:
+        top.wait_variable(done)
+    else:
+        master.wait_window(top)
+        try:
+            if held is not None and held.winfo_exists():
+                held.grab_set()
+        except tk.TclError:
+            pass
     return answer["value"]
+
+
+def _drop_unfinished(parent):
+    """After a fault while drawing: a half-made box of ours is taken away before the desktop's box asks instead."""
+    try:
+        stack = [tk._default_root or parent]
+        while stack:
+            widget = stack.pop()
+            if getattr(widget, "_crystal_box", False):
+                widget.destroy()
+            else:
+                stack.extend(widget.winfo_children())
+    except Exception:
+        pass
 
 
 def _parent_of(options):
@@ -371,7 +400,8 @@ def _box(name, buttons, kind, cancel, answer=lambda got: got):
         try:
             got = ask(title, text, buttons, kind=_kind(options, kind), default=options.get("default"), cancel=cancel,
                       parent=_parent_of(options))
-        except tk.TclError:
+        except Exception:       # (no window, Tk trouble, or a fault of ours: the question still gets asked)
+            _drop_unfinished(_parent_of(options))
             return ORIGINAL[name](title, message, **options)
         return answer(got)
     box.__name__ = name
@@ -413,7 +443,8 @@ def _typed(name, convert, what):
             return ask(title, prompt, [("Cancel", None), ("OK", "ok")], kind="question", cancel=None,
                        parent=_parent_of(options),
                        entry={"initial": "" if initial is None else initial, "show": options.get("show"), "check": check})
-        except tk.TclError:
+        except Exception:
+            _drop_unfinished(_parent_of(options))
             return ORIGINAL_TYPED[name](title, prompt, **options)
     box.__name__ = name
     return box
