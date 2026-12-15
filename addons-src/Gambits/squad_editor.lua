@@ -373,7 +373,7 @@ end
 -- true when a row needs the long wire form (server version 12): a third or fourth condition, a subject, Wake to act,
 -- (0.4.17) Also out of combat
 function M.needs_long(r)
-    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true or r.early == true then -- (0.4.25: Refresh early)
+    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true or r.early == true or r.gs ~= nil then -- (0.4.25: Refresh early; 0.4.42: a gear set)
         return true
     end
 
@@ -654,6 +654,11 @@ function M.encode_rule(r)
         fields[14], fields[15] = c('cond4', 'of4', 'or4'), s(r.arg4)
         -- (0.4.17) FLAGS "w" Wake to act, "o" Also out of combat (server cap ooc1)
         fields[16] = (r.wake == true and 'w' or '') .. (r.ooc == true and 'o' or '') .. (r.early == true and 'e' or '') -- (0.4.25: e, cap early1)
+        -- (0.4.42, server cap gearset1) a 17th field: the name of the rule's gear set, "_" for a space
+        if r.gs ~= nil then
+            fields[17] = (string.gsub(tostring(r.gs), ' ', '_'))
+        end
+
         return table.concat(fields, ',')
     end
 
@@ -671,7 +676,7 @@ end
 -- nil for "?" (a rule the server could not send exactly) or anything malformed
 function M.decode_rule(text)
     local f = split(text or '', ',')
-    if #f < 8 or (#f > 11 and #f ~= 16) then
+    if #f < 8 or (#f > 11 and #f ~= 16 and #f ~= 17) then -- (0.4.42: 17 = with the rule's gear set)
         return nil
     end
 
@@ -679,6 +684,10 @@ function M.decode_rule(text)
         if not string.match(field, '^[%w_%-%.]*$') then
             return nil
         end
+    end
+
+    if #f == 17 and (f[17] == '' or #f[17] > M.GEAR_NAME_MAX) then
+        return nil
     end
 
     local function v(x)
@@ -719,7 +728,11 @@ function M.decode_rule(text)
     end
 
     r.cond2, r.of2, r.or2 = c(f[5])
-    if #f == 16 then
+    if #f == 17 then
+        r.gs = (string.gsub(f[17], '_', ' '))
+    end
+
+    if #f == 16 or #f == 17 then
         r.cond3, r.of3, r.or3 = c(f[12])
         r.arg3 = v(f[13])
         r.cond4, r.of4, r.or4 = c(f[14])
@@ -3170,7 +3183,9 @@ function M.export_code(d)
         rows[i] = M.decode_rule(t) -- (exactly what the code will give back)
     end
 
-    return SC.encode({ job = d.job, name = d.name, rules = rows })
+    -- (0.4.42) with the names of its gear sets for Fighting, Idle and Resting (a saved set's, else the ones a code brought)
+    local gear = (S.gear and (d.num or 0) > 0 and S.gear.modes[d.num]) or d.gearWant
+    return SC.encode({ job = d.job, name = d.name, rules = rows, gear = gear })
 end
 
 -- the older text format (GRS1|...), kept so the editor can still write it for its own tests and comparisons
@@ -3276,6 +3291,7 @@ function M.parse_import(text, cat, catJob)
         end
 
         job, name, texts = set.job, set.name, {}
+        M.importGear = set.gear -- (0.4.42, format 10) its gear sets for Fighting, Idle and Resting, by name
         for i, row in ipairs(set.rules) do
             texts[i] = M.encode_rule(row)
         end
@@ -3338,6 +3354,8 @@ function M.parse_import(text, cat, catJob)
     end
 
     local d = { num = 0, rev = nil, job = job, name = name, flags = 'o', dirty = true, rules = rules, imported = true }
+    d.gearWant = M.importGear -- (0.4.42) the code's gear sets for Fighting, Idle and Resting: put on the Rule Set once it is saved
+    M.importGear = nil
     local why = M.check_draft(d, (cat and catJob == job) and cat or nil)
     if why then
         return fail(why)
@@ -4169,6 +4187,168 @@ function M.run_after_save(p)
 
         M.apply({ slot = p.slot })
     end
+end
+
+-- ---------------------------------------------------------------- gear sets (0.4.42, server cap gearset1)
+-- Gear swaps for squads: a rule may name one of your gear sets (Squads menu: a mate's Gear view, the tab "Gear sets"), and
+-- a Rule Set may name one each for Fighting, Idle and Resting. A New mate that runs the set wears them over its outfit: the
+-- mode's set all the time, the rule's set for that rule's action. The sets are yours and the job's; here only their names
+-- are chosen. A name that is no set of yours (a shared code from someone else, a set you deleted) is kept and marked:
+-- the rule still runs, without a set, until you make a set of that name.
+M.GEAR_NAME_MAX = 16
+M.GEAR_NONE = 'No change'
+-- (2026-12-15, the owner: "Fighting, Idle ... are unclear, and people do not read tooltips") the words say when, and a
+-- grey line under the fields says the rest (M.GEAR_MODES_HELP). "Idle" is also a button of the Squads menu (emotes and
+-- /sit), so it is not used here. The keys (fight, idle, rest) are the server's and the share code's: unchanged.
+M.GEAR_MODES = { { 'fight', 'In a fight' }, { 'idle', 'Out of a fight' }, { 'rest', 'Resting (/heal)' } }
+M.GEAR_MODES_HELP = 'In a fight: also while it stands back and its party fights. Out of a fight: walking, waiting, between pulls. '
+    .. 'No change: its own outfit.'
+-- the actions a rule's gear set is worn for (the server's squad_rulesets.lua R.GEAR_SET_ACTIONS)
+M.GEAR_KINDS = { spell = true, family = true, nuke = true, burst = true, burstcap = true, gaweak = true, enweak = true, curefit = true,
+    cleanse = true, erase = true, ws = true, sata = true, ja = true, ranged = true, shot = true }
+M.GEAR_WS_KINDS = { ws = true, sata = true }
+M.GEAR_EVERY = 20 -- seconds a job's list of names is kept before it is asked for again
+
+function M.gear_ready()
+    return M.cap('gearset1')
+end
+
+-- your gear sets of a job: { names = { ... }, has = { [lower name] = true }, weapon = { [lower name] = true }, at } or nil
+-- while they are not known yet. Asked for when missing or old (quietly, one question at a time).
+function M.gear_sets(job)
+    if job == nil or not M.gear_ready() then
+        return nil
+    end
+
+    S.gear = S.gear or { jobs = {}, modes = {} }
+    local known = S.gear.jobs[job]
+    local asked = S.gear.askedAt and S.gear.askedAt[job] or nil
+    if (known == nil or now() - known.at > M.GEAR_EVERY) and (asked == nil or now() - asked > 6) and not T.busy() then
+        S.gear.askedAt = S.gear.askedAt or {}
+        S.gear.askedAt[job] = now()
+        read_request({ 'gsets', job }, function(items)
+            local list = { names = {}, has = {}, weapon = {}, at = now() }
+            for _, f in ipairs(items) do
+                if f[3] ~= 'gset' or f[5] == nil or f[5] == '' then
+                    return false, 'the list of gear sets was not readable'
+                end
+
+                local name = (string.gsub(f[5], '_', ' '))
+                list.names[#list.names + 1] = name
+                list.has[string.lower(name)] = true
+                list.weapon[string.lower(name)] = f[6] == '1' or nil
+            end
+
+            S.gear.jobs[job] = list
+        end, function()
+            -- (said nowhere: the names known so far stay, and it is asked again)
+        end, nil, true)
+    end
+
+    return known
+end
+
+-- true when the list is known and holds no set of that name
+function M.gear_missing(job, name)
+    local known = S.gear and S.gear.jobs[job] or nil
+    return name ~= nil and known ~= nil and not known.has[string.lower(name)]
+end
+
+function M.gear_has_weapon(job, name)
+    local known = S.gear and S.gear.jobs[job] or nil
+    return name ~= nil and known ~= nil and known.weapon[string.lower(name)] == true
+end
+
+-- the sets a saved Rule Set names for its mate's modes: { fight, idle, rest } (each a name or nil), or nil while unknown
+function M.gear_modes(num)
+    if num == nil or num <= 0 or not M.gear_ready() then
+        return nil
+    end
+
+    S.gear = S.gear or { jobs = {}, modes = {} }
+    local known = S.gear.modes[num]
+    -- (0.4.44) asked again now and then: whether its mate's weapons differ changes when a set or an outfit is changed in
+    -- the Squads menu, and nothing tells this window
+    local old = known ~= nil and now() - (known.at or 0) > M.GEAR_EVERY
+    if (known == nil or old) and (S.gear.modeAsked == nil or S.gear.modeAsked.num ~= num or now() - S.gear.modeAsked.at > 6) and not T.busy() then
+        S.gear.modeAsked = { num = num, at = now() }
+        read_request({ 'gmode', tostring(num) }, function(items)
+            return M.gear_modes_take(num, items)
+        end, function() end, nil, true)
+    end
+
+    return known
+end
+
+function M.gear_modes_take(num, items)
+    local f = items[1]
+    if f == nil or f[3] ~= 'gmode' then
+        return false, 'the gear sets of the Rule Set were not readable'
+    end
+
+    local function name(word)
+        return (word ~= nil and word ~= '' and word ~= '-') and (string.gsub(word, '_', ' ')) or nil
+    end
+
+    -- (0.4.44) differ: '1' a mate that runs this Rule Set holds other weapons in a fight than out of one (who: its name),
+    -- '0' none does, '2' no mate runs it; nil from a server that does not say (the editor then goes by the sets alone)
+    S.gear.modes[num] = { fight = name(f[4]), idle = name(f[5]), rest = name(f[6]), differ = f[7], who = name(f[8]), at = now() }
+end
+
+-- the 0 TP warning of a Rule Set's gear modes, or nil (2026-12-15, the owner's screenshot: it stood on a set that held the
+-- very staff the mate wears anyway). modes: M.gear_modes; job: the Rule Set's.
+function M.gear_weapon_warning(job, modes)
+    local fight, idle = modes.fight, modes.idle
+    local tail = ' Right for a mage, seldom for a melee.'
+    if modes.differ == '0' then
+        return nil
+    elseif modes.differ == '1' then
+        return (modes.who or 'A mate') .. ' holds other weapons "In a fight" than "Out of a fight": every fight then begins with 0 TP.' .. tail
+    end
+
+    if fight == idle or not (M.gear_has_weapon(job, fight) or M.gear_has_weapon(job, idle)) then
+        return nil
+    end
+
+    if modes.differ == '2' then
+        return 'No mate runs this Rule Set yet. If "In a fight" and "Out of a fight" hold different weapons, every fight begins with 0 TP.'
+    end
+
+    return '"In a fight" and "Out of a fight" hold different weapons: every fight then begins with 0 TP.' .. tail
+end
+
+-- one mode's set chosen: saved on the Rule Set at once (its rules are not touched)
+function M.gear_mode_set(num, mode, name)
+    local known = S.gear and S.gear.modes[num] or {}
+    local want = { fight = known.fight, idle = known.idle, rest = known.rest }
+    want[mode] = name
+    local function word(n)
+        return n and (string.gsub(n, ' ', '_')) or '-'
+    end
+
+    if T.busy() then
+        return busy_say()
+    end
+
+    read_request({ 'gmodeset', tostring(num), word(want.fight), word(want.idle), word(want.rest) }, function(items)
+        return M.gear_modes_take(num, items)
+    end, function(_, _, job)
+        say('The gear set was not saved' .. ((type(job) == 'table' and job.error) and (': ' .. tostring(job.error)) or '.'), 'warn')
+    end)
+    return true
+end
+
+-- every gear set name a draft's rules use that is no set of yours: { name ... } (the list of names must be known)
+function M.gear_unknown(d)
+    local out, seen = {}, {}
+    for _, r in ipairs(d and d.rules or {}) do
+        if r.gs ~= nil and M.gear_missing(d.job, r.gs) and not seen[string.lower(r.gs)] then
+            seen[string.lower(r.gs)] = true
+            out[#out + 1] = r.gs
+        end
+    end
+
+    return out
 end
 
 -- ---------------------------------------------------------------- what each rule is doing now (0.4.40, server cap rulestat1)
@@ -5528,7 +5708,8 @@ function M.rule_short(r, cat)
         return prefix .. M.cond_short(p[1], p[2], cat)
     end, ' + ', ' or ')
     local text = string.format('%s: %s -> %s%s', M.roles_text(r) or M.TARGET_SHORT[r.target or ''] or M.target_label(r.target), when ~= '' and when or '?',
-        M.action_text(r), (r.wake and ' (wakes)' or '') .. (r.ooc and ' (also out of combat)' or '') .. (r.early and ' (refreshes early)' or ''))
+        M.action_text(r), (r.wake and ' (wakes)' or '') .. (r.ooc and ' (also out of combat)' or '') .. (r.early and ' (refreshes early)' or '')
+        .. (r.gs and (' [' .. r.gs .. ']') or '')) -- (0.4.42: its gear set)
     if r.retry and tonumber(r.retry) and tonumber(r.retry) > 0 then
         text = text .. string.format(' (wait %s s)', r.retry)
     end
@@ -5557,7 +5738,8 @@ function M.rule_summary(r, cat)
         return prefix .. M.cond_text(p[1], p[2], cat)
     end, ' and ', ' or ')
     local text = string.format('%s: %s -> %s%s', M.roles_text(r) or M.TARGET_SUMMARY[r.target or ''] or M.target_label(r.target), when ~= '' and when or '(no condition)', M.action_text(r),
-        (r.wake and ' (wakes the mate from resting in a fight)' or '') .. (r.ooc and ' (also between fights)' or '') .. (r.early and ' (recast just before the effect runs out)' or ''))
+        (r.wake and ' (wakes the mate from resting in a fight)' or '') .. (r.ooc and ' (also between fights)' or '') .. (r.early and ' (recast just before the effect runs out)' or '')
+        .. (r.gs and (' (wearing the gear set "' .. r.gs .. '")') or '')) -- (0.4.42)
     if r.retry and r.retry ~= '' and tonumber(r.retry) and tonumber(r.retry) > 0 then
         text = text .. string.format(' (then waits %s s)', r.retry)
     end
@@ -6151,6 +6333,165 @@ local function text_field(id, value, size)
     local buf = { value or '' }
     imgui().InputText(id, buf, size or 32)
     return buf[1]
+end
+
+-- (0.4.42, gear swaps for squads) a drop-down of your gear sets for a job: "No change" first, then the names; a name that
+-- is no set of yours is listed too (in the warning colour), so it is never lost by looking at it. -> the name chosen, or
+-- nil for "No change"
+function M.gear_combo(id, job, current)
+    local known = M.gear_sets(job)
+    local values, inList = { M.GEAR_NONE }, current == nil
+    for _, name in ipairs(known and known.names or {}) do
+        values[#values + 1] = name
+        inList = inList or string.lower(name) == string.lower(current or '')
+    end
+
+    if not inList then
+        values[#values + 1] = current
+    end
+
+    local picked = combo(id, current or M.GEAR_NONE, values, nil, function(v)
+        if v == M.GEAR_NONE then
+            return 'The mate keeps what it wears.'
+        elseif M.gear_missing(job, v) then
+            return 'You have no gear set of this name for ' .. tostring(job) .. ': nothing is changed until you make one (Squads menu: a mate\'s Gear view, Gear sets).'
+        end
+
+        return nil
+    end, function(v)
+        return (v ~= M.GEAR_NONE and M.gear_missing(job, v)) and M.theme.gold or nil
+    end)
+    if picked == M.GEAR_NONE then
+        return nil
+    end
+
+    return picked
+end
+
+-- the rule's own gear set: one line in the rule's details
+function M.draw_rule_gear(r, d)
+    if d == nil or r == nil or not (M.gear_ready() or r.gs ~= nil) then
+        return
+    end
+
+    local g = imgui()
+    if not M.GEAR_KINDS[r.kind or ''] then
+        if r.gs ~= nil then
+            r.gs, d.dirty = nil, true -- (a pet command, a Blood Pact, an item: no set goes with it)
+        end
+
+        return
+    end
+
+    g.Text('Gear set')
+    same(s(8))
+    width(s(170))
+    local picked = M.gear_combo('##gsq-rulegear', d.job, r.gs)
+    if picked ~= r.gs then
+        r.gs, d.dirty = picked, true
+    end
+
+    tooltip('A New mate wears this gear set for this rule\'s action and its outfit (or the set of its mode) again afterwards. '
+        .. 'Your sets are made in the Squads menu: a mate\'s Gear view, the tab Gear sets. Classic mates and invited bots do not change gear.')
+    if r.gs ~= nil and M.gear_missing(d.job, r.gs) then
+        same(s(8))
+        g.TextColored(M.theme.gold, 'No gear set named ' .. r.gs)
+        tooltip('The rule runs, but nothing is changed for it. Make a gear set with this name for ' .. tostring(d.job)
+            .. ' (Squads menu: a mate\'s Gear view, Gear sets), or choose another one here.')
+    elseif r.gs ~= nil and M.GEAR_WS_KINDS[r.kind] and M.gear_has_weapon(d.job, r.gs) then
+        same(s(8))
+        g.TextColored(M.theme.gold, 'its weapons are left out')
+        tooltip('A weapon skill\'s gear set never changes Main, Sub or Ranged: the TP would be gone before the weapon skill starts. The rest of the set goes on.')
+    elseif r.gs ~= nil and M.gear_has_weapon(d.job, r.gs) then
+        same(s(8))
+        g.TextColored(M.theme.gold, 'changes a weapon: TP is reset')
+        tooltip('This set holds a weapon. Changing Main, Sub or Ranged empties the TP, as for a player, also when the outfit comes back. '
+            .. 'A mate with "Lock weapons" (Gear sets tab) keeps its weapons and its TP.')
+    end
+end
+
+-- the Rule Set's gear sets for its mate's modes, and the set names its rules use that are no set of yours
+function M.draw_set_gear(d, readonly)
+    if d == nil or not M.gear_ready() then
+        return
+    end
+
+    local g = imgui()
+    local unknown = M.gear_unknown(d)
+    if #unknown > 0 then
+        wrapped(M.theme.gold, string.format('%s gear set%s named here %s no set of yours for %s: %s. The rules run without a set until you make %s '
+            .. '(Squads menu: a mate\'s Gear view, Gear sets).', #unknown == 1 and 'A' or tostring(#unknown), #unknown == 1 and '' or 's',
+            #unknown == 1 and 'is' or 'are', tostring(d.job), table.concat(unknown, ', '), #unknown == 1 and 'it' or 'them'))
+    end
+
+    if (d.num or 0) <= 0 or d.stockView then
+        if not readonly and not d.stockView then
+            local want = d.gearWant
+            if want ~= nil then
+                local parts = {}
+                for _, mode in ipairs(M.GEAR_MODES) do
+                    if want[mode[1]] then
+                        parts[#parts + 1] = mode[2] .. ' ' .. want[mode[1]]
+                    end
+                end
+
+                g.TextDisabled('Gear from the code (' .. table.concat(parts, ', ') .. '): set when you save the Rule Set.')
+            else
+                g.TextDisabled('Gear in a fight, out of a fight and resting: save the Rule Set first.')
+            end
+        end
+
+        return
+    end
+
+    -- the gear sets a share code brought: put on the Rule Set now that it is saved (once)
+    if d.gearWant ~= nil and not d.dirty and not T.busy() then
+        local want = d.gearWant
+        d.gearWant = nil
+        local function word(n)
+            return n and (string.gsub(n, ' ', '_')) or '-'
+        end
+
+        S.gear = S.gear or { jobs = {}, modes = {} }
+        read_request({ 'gmodeset', tostring(d.num), word(want.fight), word(want.idle), word(want.rest) }, function(items)
+            return M.gear_modes_take(d.num, items)
+        end, function(_, _, job)
+            say('The gear sets of the code were not put on the Rule Set' .. ((type(job) == 'table' and job.error) and (': ' .. tostring(job.error)) or '.'), 'warn')
+        end)
+    end
+
+    local modes = M.gear_modes(d.num)
+    if modes == nil then
+        g.TextDisabled('Gear: asking the server...')
+        return
+    end
+
+    g.Text('Gear')
+    tooltip('The gear set a New mate that runs this Rule Set wears all the time: in a fight (a melee\'s TP set), while it rests, and otherwise. '
+        .. 'A rule\'s own gear set goes over it for that rule\'s action. "No change": its outfit. Saved at once.')
+    for _, mode in ipairs(M.GEAR_MODES) do
+        same(s(10))
+        g.TextDisabled(mode[2])
+        same(s(4))
+        width(s(130))
+        if readonly then
+            g.Text(modes[mode[1]] or M.GEAR_NONE)
+        else
+            local picked = M.gear_combo('##gsq-gearmode-' .. mode[1], d.job, modes[mode[1]])
+            if picked ~= modes[mode[1]] then
+                M.gear_mode_set(d.num, mode[1], picked)
+            end
+        end
+    end
+
+    if not readonly then
+        wrapped(M.theme.muted, M.GEAR_MODES_HELP)
+    end
+
+    local warning = M.gear_weapon_warning(d.job, modes)
+    if warning ~= nil then
+        wrapped(M.theme.gold, warning)
+    end
 end
 
 -- a whole number field that keeps exactly what the player typed: nothing is clamped or replaced; the value changes
@@ -8484,6 +8825,9 @@ local function rule_editor(d, r, cat, readonly)
         end
     end
 
+    -- (0.4.42, gear swaps for squads; server cap gearset1) the gear set a New mate wears for this rule's action
+    M.draw_rule_gear(r, S.draft)
+
     -- (job expansion) the advanced conditions (skillchain, level, timer, random) only when asked for
     local more = { S.moreConds == true }
     if g.Checkbox('Advanced conditions##gsq-more', more) then
@@ -9407,6 +9751,10 @@ local function editor_panel()
 
         tooltip('The name of this Rule Set (letters, digits, spaces, -).')
     end
+
+    -- (0.4.42, gear swaps for squads) the gear sets for Fighting, Idle and Resting, and a word about set names that are
+    -- no set of yours
+    M.draw_set_gear(d, readonly)
 
     -- (0.4.24) every weapon skill rule waits for a skillchain: without one the TP is never used
     if M.cap('wsonly1') and M.ws_only_chains(d) then
