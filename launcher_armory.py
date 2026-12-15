@@ -1242,6 +1242,16 @@ def _main(argv):
                 sync(cfg, for_phone=True)
             except (OSError, RuntimeError, urllib.error.URLError, ValueError) as e:
                 print(f"phone cards: not updated ({e})", file=sys.stderr)
+            # (2026-12-14) the Crystal Boy in the app: its saves and play time in, the PC's saves out
+            try:
+                import launcher_crystalboy_sync as cbs
+                conn = connect(cfg)
+                try:
+                    cbs.sync(cfg, conn, home_characters(conn), call, load(), log=print)
+                finally:
+                    conn.close()
+            except Exception as e:
+                print(f"Crystal Boy saves: not synced ({e})", file=sys.stderr)
         elif what == "pair":
             print(pair())
         elif what == "unpair":
