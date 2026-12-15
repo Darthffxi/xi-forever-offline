@@ -24,7 +24,7 @@ VOCABULARY (format 1) must never be reordered or shortened: new words go to a ne
 
 local C = {}
 C.PREFIX = 'GS'
-C.VERSION = 9       -- the newest format this file writes and reads (it reads 1-8 too); 9 (2026-12-14): conditions about Its pet, the role Healer as a filter; 8 (2026-12-13): the conditions My hate, Enemy name and Enemy move; 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
+C.VERSION = 10      -- the newest format this file writes and reads (it reads 1-9 too); 10 (2026-12-14, written "A" in the code: the format is one character): gear sets by name, on rules and for Fighting / Idle / Resting, never their pieces; 9 (2026-12-14): conditions about Its pet, the role Healer as a filter; 8 (2026-12-13): the conditions My hate, Enemy name and Enemy move; 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
 C.MAX_CODE = 6000   -- characters of one code (32 of the longest rules are far below this)
 C.MAX_RULES = 32
 
@@ -319,6 +319,13 @@ local function needsMore(r)
 end
 C.needsMore = needsMore
 
+-- (format 10) the modes a Rule Set names a gear set for, in the order they are written; and what a gear set's name may
+-- be (the server's squad_gearsets.lua G.cleanName: letters, digits, spaces, - and ., at most 16)
+C.GEAR_MODES = { 'fight', 'idle', 'rest' }
+function C.gearName(name)
+    return type(name) == 'string' and name ~= '' and #name <= 16 and string.find(name, '[^%w %-%.]') == nil
+end
+
 local function isNumberText(s)
     return type(s) == 'string' and string.match(s, '^[1-9]%d*$') ~= nil and #s <= 9 or s == '0'
 end
@@ -391,6 +398,32 @@ function C.encode(d)
         end
     end
 
+    -- (format 10, gear swaps for squads) ... or a gear set: on a rule (r.gs) or for a mode (d.gear = { fight, idle, rest }).
+    -- Only the NAMES travel: whoever takes the code makes sets of those names from their own gear. A set without any
+    -- is format 9 or less, byte for byte as before.
+    local gear = {}
+    for _, mode in ipairs(C.GEAR_MODES) do
+        local name = type(d.gear) == 'table' and d.gear[mode] or nil
+        if name ~= nil then
+            if not C.gearName(name) then
+                return nil, 'the gear set for ' .. mode .. ' has a name a code cannot carry'
+            end
+
+            gear[mode] = name
+            version = 10
+        end
+    end
+
+    for i, r in ipairs(d.rules) do
+        if r.gs ~= nil then
+            if not C.gearName(r.gs) then
+                return nil, 'rule ' .. i .. ': its gear set has a name a code cannot carry'
+            end
+
+            version = 10
+        end
+    end
+
     for i, r in ipairs(d.rules) do
         if r.opaque or KIND_IX[r.kind or ''] == nil then
             return nil, 'rule ' .. i .. ' cannot be shared exactly'
@@ -410,6 +443,12 @@ function C.encode(d)
 
             poolAdd(v)
         end
+
+        poolAdd(r.gs)
+    end
+
+    for _, mode in ipairs(C.GEAR_MODES) do
+        poolAdd(gear[mode])
     end
 
     local w = writer()
@@ -446,6 +485,12 @@ function C.encode(d)
         end
 
         return bits
+    end
+
+    if version >= 10 then
+        for _, mode in ipairs(C.GEAR_MODES) do
+            token(gear[mode])
+        end
     end
 
     for i, r in ipairs(d.rules) do
@@ -501,6 +546,10 @@ function C.encode(d)
                 end
             end
         end
+
+        if version >= 10 then
+            token(r.gs)
+        end
     end
 
     local bytes = w.finish()
@@ -509,7 +558,7 @@ function C.encode(d)
         bytes[#bytes + 1] = math.floor(h / 256 ^ i) % 256
     end
 
-    local code = C.PREFIX .. version .. C.base58(bytes)
+    local code = C.PREFIX .. (version >= 10 and 'A' or version) .. C.base58(bytes) -- (the format is ONE character: 10 is "A")
     if #code > C.MAX_CODE then
         return nil, 'the Rule Set is too large for one code'
     end
@@ -519,7 +568,7 @@ end
 
 -- true when the (cleaned) text looks like a share code (GS<digits>...), so the editor knows which reader to use
 function C.looks_like(text)
-    return type(text) == 'string' and string.match(text, '^' .. C.PREFIX .. '%d') ~= nil and not string.find(text, '|', 1, true)
+    return type(text) == 'string' and string.match(text, '^' .. C.PREFIX .. '[%dA]') ~= nil and not string.find(text, '|', 1, true)
 end
 
 -- the code (spaces, line breaks and ` around or inside are ignored) -> { job, name, rules = editor rows }, or nil + why
@@ -533,12 +582,12 @@ function C.decode(text)
         return nil, 'the code is longer than any Rule Set code (' .. #clean .. ' characters)'
     end
 
-    local version, body = string.match(clean, '^' .. C.PREFIX .. '(%d)(.*)$')
+    local version, body = string.match(clean, '^' .. C.PREFIX .. '([%dA])(.*)$')
     if version == nil then
-        return nil, 'this is not a Gambits share code (it starts with ' .. C.PREFIX .. C.VERSION .. ')'
+        return nil, 'this is not a Gambits share code (it starts with ' .. C.PREFIX .. ' and a digit or A)'
     end
 
-    local format = tonumber(version)
+    local format = version == 'A' and 10 or tonumber(version)
     if format < 1 or format > C.VERSION then
         return nil, string.format('this code was made by a newer Gambits (format %s); this one reads formats 1-%d: update Gambits',
             version, C.VERSION)
@@ -619,6 +668,28 @@ function C.decode(text)
             return #out > 0 and table.concat(out, '.') or nil
         end
 
+        -- (format 10) the names of the gear sets for Fighting, Idle and Resting
+        local gear = nil
+        local function gearToken(what)
+            local name = token()
+            if name ~= nil and not C.gearName(name) then
+                error('the code has a gear set name that is not one (' .. what .. ')', 0)
+            end
+
+            return name
+        end
+
+        if format >= 10 then
+            gear = {}
+            for _, mode in ipairs(C.GEAR_MODES) do
+                gear[mode] = gearToken(mode)
+            end
+
+            if next(gear) == nil then
+                gear = nil
+            end
+        end
+
         local rules = {}
         for i = 1, count do
             local row = { on = r.bits(1) == 1 }
@@ -669,6 +740,10 @@ function C.decode(text)
                 end
             end
 
+            if format >= 10 then
+                row.gs = gearToken('rule ' .. i)
+            end
+
             rules[i] = row
         end
 
@@ -676,7 +751,7 @@ function C.decode(text)
             error('the code has data left over (it was changed)', 0)
         end
 
-        return { job = job, name = name, rules = rules }
+        return { job = job, name = name, rules = rules, gear = gear }
     end)
 
     if not ok then

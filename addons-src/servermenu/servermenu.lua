@@ -39,7 +39,7 @@ Settings (button place, last tab): config/addons/servermenu/settings.cfg
 
 addon.name    = 'servermenu';
 addon.author  = 'XI: Forever Offline';
-addon.version = '1.80';   -- (1.80, 2026-12-14) the Profile has a Skills view: the mate's combat, defense and magic skills with the caps for its jobs and levels, read from the mate while it is out (gear included) (server cap3 skills1: !squad sheet <slot> skills, squadskills: lines kept out of the chat log). (1.79, 2026-12-13) the squad list asks for what changed only (panel_feed.lua; server cap3 paneldiff). (1.77, 2026-12-13, Discord tealeah) Merits only where a mate's own merits count, no Merits or Release on a Classic mate's card. (1.76, 2026-12-13, Discord blitz) the Puller and Profile lists follow your call order. (1.75, 2026-12-13, Discord #suggestions, 18 squad slots) the mates stand in your call order and a card is moved by drag & drop, or with Arrange (Top / Up / Down), pages of 5 or 6 (Options; the server is asked about the page that is shown only), and party presets (!squad preset); (1.74, 2026-12-12, Discord "Allow Squadmates to be defensive") the Fight row's "Sheathe: squad fights on / stops" is called "Defend the party: on / off"; (1.73, 2026-12-11, Nix) the mate list is read also when another add-on (the squad EXP box) has hidden its lines first: the menu showed no squad mates; (1.72, 2026-12-11, Squadmates V2 step 5: the world's perks under Recruits) (1.71, 2026-12-11, Squadmates V2: 18 squad slots) the Call order row wraps under its first name when the mates do not fit on one line, and reads the server's order with commas ("3,12,") once a slot is 10-18; a mate's Bag button opens slot 10-18 too (XITrove 0.5.4); (1.70, 2026-12-10, recruits: merits; server cap3 recmerits) a recruit in the Bots tab has a Merits button: its own merit points, limit points and merits by group, with + and - (!recruit merits / merit, squad_recruit_merits.lua; server lines recm, recmi, recmend); (1.69, 2026-12-10, recruits stage 1; server cap3 recruits) the Bots tab lists your recruits (bot players that belong to you, there while they are away too: Call, Dismiss, Release) and a bot player in your party has a Recruit button (!recruit, squad_recruits.lua; server lines rec, recend); (1.68, 2026-12-10, Discord #suggestions) Position "Behind tank" (cap3 behindtank), Food tab: forget a food you gave (cap3 foodforget); (1.67, 2026-12-09) Gear view: an item is listed once, also when an equip asks for the list again while its first answer still comes in (the owner: "the list doubles when I equip something"); the kept list is a copy. (1.66, 2026-12-08) Camp: Fight radius (how far from the camp spot the mates fight, 5-20 yalms; the server's campfight line), Options: "This window only" beside Theme (the Squads menu keeps its own colours); (1.65, 2026-12-07) the Auto-attack row's label is "Attack" (it was cut off) and Range is as wide as the rows below it; (1.64, 2026-12-07, the owner) a mate's Settings has Auto-attack (auto by its job / On / Off: !squad autoattack, cap autoattack, the server's atk line): only the swings, it never moves the mate; Range "auto" says what it means for the mate's job; the WS at row is gone when weapon skills go only by rules (cap wsrules). (1.63, 2026-12-07) 1.62 did not load (X used before it was declared): fixed. (1.62, 2026-12-07, Gambits-only plan phase 2; server cap stock1) a mate with no Rule Set of its own runs the Stock set of its job: the Rules line names it; Role, Mode, the action switches and Actions ON/OFF are gone from the card, Settings and the profile (the Rule Set decides what a mate does, the Gambits Party roles who is Tank or Healer); no role buttons for a bot and no "By role" automaton setup either. On a server without stock1 everything is as in 1.61. (1.61, 2026-12-06, Discord tealeah_) the Camp row has Others MP: the MP the mates that are not healers need before a pull (!squad camp othersmp; cap othersmp, campothersmp line). (1.60, 2026-12-05, VirtualReality's squad gear lab, squadkeep.lua) gear lists are built from the squad's owned set kept on your side (the server sends it once, with a stamp, !squadown) and the game's own item data: instant, and no cut at 150 pieces; the Profile keeps the part of a mate's sheet that does not move and asks for one live line instead of the whole sheet; the server still checks every piece put on, and an older server is used as before. (1.59, 2026-12-05, Discord notsensible) Pull levels has a "from" choice: the lowest level in the party (as before) or You (!squad camp levels from; cap pullfrom: the server's plvlfrom line names whose level it is). (1.58, 2026-12-05, Discord Jaymz) the Camp row has Ready HP (the HP everyone needs before a pull, !squad camp readyhp; cap readyhp: the server's campreadyhp line) and, with Opener Spell, a Spell list of what the puller can open with (!squad camp opener spell; cap pullspell: the server's pullspell and pullspells lines, the list in parts). (1.57, 2026-12-05, the owner: "the gear should have its icon, and sort by part") the Rewards view shows each item's icon, and has Part (Weapons, Head, Feet ... with counts) and Sort (Its job first / By part / Level / Name) lists; the server's r| line carries the slot bits as a fifth number (an older server's four still read). (1.56, squad bags; upstream's 1.55 is the Camp row fix below) the profile window has a Food view (cap food1: the server's squad_meals.lua, !squad food ui; its squadfood: lines stay out of the chat log), opened by the card's Food button: what the mate eats, what it ate last and how long that lasts; in a world without squad bags as it comes, the unlocked foods and the locked ones with their price and Unlock (asked first); at squad bags level the foods in the mate's own bag with counts and the choice This one, else whatever is there / Only this one / Eat nothing. A Bag button on every mate card opens that mate's own bag in the XITrove window, only in a world at squad bags level (cap bags3). At squad bags level the profile window also has a Rewards view (cap reward1: the server's squad_rewards.lua, !squad reward ui; its squadreward: lines stay out of the chat log): copies of one-time quest rewards (artifact gear and other Rare/Ex gear a quest gives) for the quests the player has completed, bought for item level x 500 gil into the mate's bag (asked first). (1.54, 2026-12-03) the Gear view's Look has a Cipher choice (cap cipher: the server's squad_ciphers.lua, !squad cipher): the mate drawn as a story character of its own race and gender whose look the squad has unlocked (a Cipher traded to a mate, or the story), None for its own look, and how many are still to find with how to find each; the server's answer stays out of the chat log. (1.53, 2026-12-03) the Profile window has an Automaton view for a Puppetmaster mate (cap puppet: the server's squad_puppet.lua, from Levi Masterson's squad automatons; its squadpup: lines stay out of the chat log): the setup (the preset of her Role, a preset you choose, or her own), frame and head, the capacity per element, the twelve attachment slots, the maneuvers she keeps up, and a list to add an attachment from (what fits, what needs room, what the squad does not have yet). (1.52, 2026-12-03 Discord batch) the Camp row says what the puller waits for (campwait: "Waiting for pops: ...", a mate's HP/MP, a knocked out mate, you), an Avoid links choice (cap avoidlinks), a Rest button beside Idle (cap idlerest), the Position With you (cap withyou); the server's cap2 line adds to the cap words. (1.51, Discord performance thread) lighter to draw: the Gear table keeps its rows and draws only the ones that can be seen, a cut text is kept and cut by halves, a tooltip's text is made only under the mouse; and the menu does not ask for the squad list or the sheet by itself again while the last answer is still on its way. (1.50, Hasuko) the Spells and abilities window has a "Needs a scroll" section: the spells the mate could cast at its levels now but still needs the scroll for, by job and level, and how many more come later (server lines lockedspell, lockedlater; only with spells from scrolls on). (1.49) the Gear view's Sort Level is highest level first (a given low-level piece came first). (1.48) the Gear view's stat search finds a stat where a word starts ("agi" no longer finds "Magic"), and the game's element symbols show as names (Fire+4, not ?4). (1.47) the Gear view's stats column uses the window's width (it was cut after a few letters) and shows the searched stat first. (1.46) the Gear view's list is a table (Lv, name, stats on one line) in a scrolling box with a Search bar for names and stats and a Sort choice (level, name, the searched stat); the server lists up to 150 pieces per slot (was 40). (1.45) the Camp row has Opener for a mate puller (Auto, Ranged, Spell, Provoke: !squad camp opener, cap pullopener, kept per mate; the server's pullopen line). (1.44) Range has more steps when the server offers them (cap range7): close 6, near 10 and long 18 yalms between melee, mid 15 and far 20 (!squad range). (1.43) a resting squad mate sits down (the /heal pose, set in the client: the game never shows a pose on a squad mate) and stands up when it stops resting or moves; the server says which mates rest and with which pose (cap restpose, !squad restpose, rest|<index>|<pose> lines: 33 /heal, 47 /sit); an "Idle" button in the Setup row (!squad idle, cap idlefun: emotes and /sit while you stand still). (1.42) a mate card names the action switches that are off, and says when its Rule Set makes the server ignore them (at the end of its info line); a "Sheathe: squad fights on / stops" toggle (!squad fighton) in the Fight row. (1.41, UnNamedKiller) Weapon type: a second weapon chosen for Sub that the server will not put on (no Dual Wield, a two-handed Main, Auto-equip off) is marked beside the choice with the reason; the server's answer to a weapon type choice is shown in the Gear view instead of only hidden; (1.40) a Bots tab: the bot players in your party, and for each one while it stays in your party a Gambits Rule Set of its job, a party role (tank, melee, mage, ranged) and a range (melee, mid, far), as a squad mate has them (!bots party panel, !bots gambit, !bots set; server lines botopt, botp, bots, botend); (1.39, UnNamedKiller) the Gear view's Weapon type: Main and Sub combos beside Weapons (!squad weapon, cap weapontype), choosing a kind unlocks that slot; the server's lines about a piece put on, taken off or a look changed from the Gear view are kept out of the chat log, and a line that says something went wrong is shown in the Gear view instead; (1.38) a Randomized world's random squad: a mate's Job and Sub lists hold only the jobs fate gave it, and the Jobs row names them (server line fj); (UnNamedKiller) gear locks: a padlock on each Equipment slot (!squad gearlock, cap gearlock, squadsheet:lock), a locked slot is left alone by Auto-equip, and the server's lock lines are kept out of the chat log after a click; (1.37) a card's Settings has Rest in fights (below an MP %, the mate may sit out a fight and rest: !squad restfight, cap restfight), the Camp row has Pull range (!squad camp range, the server's value: camprange), the compact Camp bar keeps one width at the menu's Size so its buttons stay put, Healer MP's tip names you as a White Mage healer; (1.36) the Squad tab has a Ventures button: it loads the venture add-on (the XIFO app's Ventures screen as a window; the launcher copies it but does not start it with the game), shows its window and shuts it again; (1.35) a card's Settings has Position (Normal, Behind enemy, TA partner: where the mate stands in a fight, !squad position), when the server offers it (cap matepos); it takes effect at once; (1.34) every window's text drawn at its Size (the font pushed at the scaled size, as the Gambits window does: sharper at 120 %), themed scrollbars, the launcher's Gambits half opens AND closes the editor and is lit while it is shown, Options > Show Gambits shortcut, the Camp row's groups wrap whole and the monster kinds wrap under Anything; (1.33) the Camp row shows what the camp is doing (Ready, Pulling, Fighting, Paused), "Next pull at" an enemy HP % and "Healer MP" (squad.lua campst), Move camp here keeps the puller and Start / Pause (cap campmove), and an optional compact Camp bar (state, Start / Pause, Move here, Camp off) that follows the server's changes; (1.32) the menu's opacity reaches the cards and panels too, and no layer is laid over another; a theme picked here or in Gambits is in both windows at their next frame; (1.31) the launcher is as high as the menu's buttons, with one outline around both halves, and has the character's theme from its first frame; Sub stands in the second column, where Mode and WS at stand; (1.30) a card's Settings in two columns under a thin line, "Save size"; the Profile's Stats in groups (Role / Mode / Race, Actions, Attributes, Combat; numbers end in line; "Live stats" only when they are read from the mate that is out); the launcher is one control with a Squads half and a Gambits half, and is there only while the character is in the world; (1.29) Jobs is a button of its own on the card again (Job and Sub; the unlocked-job help is their tooltip), Settings keeps its name with a mark for open / closed, one call status at a time (Away, Calling..., Out) with Call and Dismiss in one place, the Rules line says what is expected while a mate is called, Engage is a plain button, the Gear rows are really drawn as one strip in the game (Ashita's cursor position is two numbers); (1.28) one look with the Gambits window: ImGui's own title bar and close button, the same tabs (a smaller kind for choices inside a view), row states and spacing; the commands in groups (Squad, Fight, Camp, Setup) and a clearer Engage button; compact mate cards with the same first row on every card and the rarely changed settings behind Settings; "rules skipped"; the Profile begins with the mate row, its Gear view has clickable slot rows in three groups; (1.27) themes (Classic, Squad, Crimson; Crimson for a new installation, an existing one keeps its look) shared with Gambits per character, Options row (Theme, Size, Opacity), a top row and cards that fit their content, Apply for one mate, the Profile's Stats and Gear views, tooltips that never read a % as a format; (1.26n) the Rules line: the rules a called mate really runs (Gambits Rule Set or default job rules), the selected set and Apply needed; (1.26m) each job's level in the Job and Sub lists (Dugahst); (1.26l) Spells and abilities window on the profile (Frost); (1.26k) the Auto-equip tip names "Squad gets all gear"; (1.26j) Attack my target / Stop; (1.26i) the menu opens again (opacity helper stood below the menu); (1.26h) a click right after a refresh is no longer dropped by the game; (1.26g) opacity, one gear button
+addon.version = '1.81';   -- (1.81, 2026-12-14, gear swaps for squads) the Gear view's third tab, Gear sets: your named gear sets for a mate's job (new, new from outfit, rename, copy, delete, pieces through the same draft and Save, Lock weapons, Try on; server cap3 gearsets1). (1.80, 2026-12-14, the owner) the Gear view sends nothing until you press Save: a click only changes a draft that the slots show at once, Save sends a whole outfit in one line (gear_draft.lua; server cap3 gearsave1, else one line per piece as before), a refused piece stays marked with its reason, Undo all, and closing with unsaved changes asks first. (1.80, 2026-12-14) the Profile has a Skills view: the mate's combat, defense and magic skills with the caps for its jobs and levels, read from the mate while it is out (gear included) (server cap3 skills1: !squad sheet <slot> skills, squadskills: lines kept out of the chat log). (1.79, 2026-12-13) the squad list asks for what changed only (panel_feed.lua; server cap3 paneldiff). (1.77, 2026-12-13, Discord tealeah) Merits only where a mate's own merits count, no Merits or Release on a Classic mate's card. (1.76, 2026-12-13, Discord blitz) the Puller and Profile lists follow your call order. (1.75, 2026-12-13, Discord #suggestions, 18 squad slots) the mates stand in your call order and a card is moved by drag & drop, or with Arrange (Top / Up / Down), pages of 5 or 6 (Options; the server is asked about the page that is shown only), and party presets (!squad preset); (1.74, 2026-12-12, Discord "Allow Squadmates to be defensive") the Fight row's "Sheathe: squad fights on / stops" is called "Defend the party: on / off"; (1.73, 2026-12-11, Nix) the mate list is read also when another add-on (the squad EXP box) has hidden its lines first: the menu showed no squad mates; (1.72, 2026-12-11, Squadmates V2 step 5: the world's perks under Recruits) (1.71, 2026-12-11, Squadmates V2: 18 squad slots) the Call order row wraps under its first name when the mates do not fit on one line, and reads the server's order with commas ("3,12,") once a slot is 10-18; a mate's Bag button opens slot 10-18 too (XITrove 0.5.4); (1.70, 2026-12-10, recruits: merits; server cap3 recmerits) a recruit in the Bots tab has a Merits button: its own merit points, limit points and merits by group, with + and - (!recruit merits / merit, squad_recruit_merits.lua; server lines recm, recmi, recmend); (1.69, 2026-12-10, recruits stage 1; server cap3 recruits) the Bots tab lists your recruits (bot players that belong to you, there while they are away too: Call, Dismiss, Release) and a bot player in your party has a Recruit button (!recruit, squad_recruits.lua; server lines rec, recend); (1.68, 2026-12-10, Discord #suggestions) Position "Behind tank" (cap3 behindtank), Food tab: forget a food you gave (cap3 foodforget); (1.67, 2026-12-09) Gear view: an item is listed once, also when an equip asks for the list again while its first answer still comes in (the owner: "the list doubles when I equip something"); the kept list is a copy. (1.66, 2026-12-08) Camp: Fight radius (how far from the camp spot the mates fight, 5-20 yalms; the server's campfight line), Options: "This window only" beside Theme (the Squads menu keeps its own colours); (1.65, 2026-12-07) the Auto-attack row's label is "Attack" (it was cut off) and Range is as wide as the rows below it; (1.64, 2026-12-07, the owner) a mate's Settings has Auto-attack (auto by its job / On / Off: !squad autoattack, cap autoattack, the server's atk line): only the swings, it never moves the mate; Range "auto" says what it means for the mate's job; the WS at row is gone when weapon skills go only by rules (cap wsrules). (1.63, 2026-12-07) 1.62 did not load (X used before it was declared): fixed. (1.62, 2026-12-07, Gambits-only plan phase 2; server cap stock1) a mate with no Rule Set of its own runs the Stock set of its job: the Rules line names it; Role, Mode, the action switches and Actions ON/OFF are gone from the card, Settings and the profile (the Rule Set decides what a mate does, the Gambits Party roles who is Tank or Healer); no role buttons for a bot and no "By role" automaton setup either. On a server without stock1 everything is as in 1.61. (1.61, 2026-12-06, Discord tealeah_) the Camp row has Others MP: the MP the mates that are not healers need before a pull (!squad camp othersmp; cap othersmp, campothersmp line). (1.60, 2026-12-05, VirtualReality's squad gear lab, squadkeep.lua) gear lists are built from the squad's owned set kept on your side (the server sends it once, with a stamp, !squadown) and the game's own item data: instant, and no cut at 150 pieces; the Profile keeps the part of a mate's sheet that does not move and asks for one live line instead of the whole sheet; the server still checks every piece put on, and an older server is used as before. (1.59, 2026-12-05, Discord notsensible) Pull levels has a "from" choice: the lowest level in the party (as before) or You (!squad camp levels from; cap pullfrom: the server's plvlfrom line names whose level it is). (1.58, 2026-12-05, Discord Jaymz) the Camp row has Ready HP (the HP everyone needs before a pull, !squad camp readyhp; cap readyhp: the server's campreadyhp line) and, with Opener Spell, a Spell list of what the puller can open with (!squad camp opener spell; cap pullspell: the server's pullspell and pullspells lines, the list in parts). (1.57, 2026-12-05, the owner: "the gear should have its icon, and sort by part") the Rewards view shows each item's icon, and has Part (Weapons, Head, Feet ... with counts) and Sort (Its job first / By part / Level / Name) lists; the server's r| line carries the slot bits as a fifth number (an older server's four still read). (1.56, squad bags; upstream's 1.55 is the Camp row fix below) the profile window has a Food view (cap food1: the server's squad_meals.lua, !squad food ui; its squadfood: lines stay out of the chat log), opened by the card's Food button: what the mate eats, what it ate last and how long that lasts; in a world without squad bags as it comes, the unlocked foods and the locked ones with their price and Unlock (asked first); at squad bags level the foods in the mate's own bag with counts and the choice This one, else whatever is there / Only this one / Eat nothing. A Bag button on every mate card opens that mate's own bag in the XITrove window, only in a world at squad bags level (cap bags3). At squad bags level the profile window also has a Rewards view (cap reward1: the server's squad_rewards.lua, !squad reward ui; its squadreward: lines stay out of the chat log): copies of one-time quest rewards (artifact gear and other Rare/Ex gear a quest gives) for the quests the player has completed, bought for item level x 500 gil into the mate's bag (asked first). (1.54, 2026-12-03) the Gear view's Look has a Cipher choice (cap cipher: the server's squad_ciphers.lua, !squad cipher): the mate drawn as a story character of its own race and gender whose look the squad has unlocked (a Cipher traded to a mate, or the story), None for its own look, and how many are still to find with how to find each; the server's answer stays out of the chat log. (1.53, 2026-12-03) the Profile window has an Automaton view for a Puppetmaster mate (cap puppet: the server's squad_puppet.lua, from Levi Masterson's squad automatons; its squadpup: lines stay out of the chat log): the setup (the preset of her Role, a preset you choose, or her own), frame and head, the capacity per element, the twelve attachment slots, the maneuvers she keeps up, and a list to add an attachment from (what fits, what needs room, what the squad does not have yet). (1.52, 2026-12-03 Discord batch) the Camp row says what the puller waits for (campwait: "Waiting for pops: ...", a mate's HP/MP, a knocked out mate, you), an Avoid links choice (cap avoidlinks), a Rest button beside Idle (cap idlerest), the Position With you (cap withyou); the server's cap2 line adds to the cap words. (1.51, Discord performance thread) lighter to draw: the Gear table keeps its rows and draws only the ones that can be seen, a cut text is kept and cut by halves, a tooltip's text is made only under the mouse; and the menu does not ask for the squad list or the sheet by itself again while the last answer is still on its way. (1.50, Hasuko) the Spells and abilities window has a "Needs a scroll" section: the spells the mate could cast at its levels now but still needs the scroll for, by job and level, and how many more come later (server lines lockedspell, lockedlater; only with spells from scrolls on). (1.49) the Gear view's Sort Level is highest level first (a given low-level piece came first). (1.48) the Gear view's stat search finds a stat where a word starts ("agi" no longer finds "Magic"), and the game's element symbols show as names (Fire+4, not ?4). (1.47) the Gear view's stats column uses the window's width (it was cut after a few letters) and shows the searched stat first. (1.46) the Gear view's list is a table (Lv, name, stats on one line) in a scrolling box with a Search bar for names and stats and a Sort choice (level, name, the searched stat); the server lists up to 150 pieces per slot (was 40). (1.45) the Camp row has Opener for a mate puller (Auto, Ranged, Spell, Provoke: !squad camp opener, cap pullopener, kept per mate; the server's pullopen line). (1.44) Range has more steps when the server offers them (cap range7): close 6, near 10 and long 18 yalms between melee, mid 15 and far 20 (!squad range). (1.43) a resting squad mate sits down (the /heal pose, set in the client: the game never shows a pose on a squad mate) and stands up when it stops resting or moves; the server says which mates rest and with which pose (cap restpose, !squad restpose, rest|<index>|<pose> lines: 33 /heal, 47 /sit); an "Idle" button in the Setup row (!squad idle, cap idlefun: emotes and /sit while you stand still). (1.42) a mate card names the action switches that are off, and says when its Rule Set makes the server ignore them (at the end of its info line); a "Sheathe: squad fights on / stops" toggle (!squad fighton) in the Fight row. (1.41, UnNamedKiller) Weapon type: a second weapon chosen for Sub that the server will not put on (no Dual Wield, a two-handed Main, Auto-equip off) is marked beside the choice with the reason; the server's answer to a weapon type choice is shown in the Gear view instead of only hidden; (1.40) a Bots tab: the bot players in your party, and for each one while it stays in your party a Gambits Rule Set of its job, a party role (tank, melee, mage, ranged) and a range (melee, mid, far), as a squad mate has them (!bots party panel, !bots gambit, !bots set; server lines botopt, botp, bots, botend); (1.39, UnNamedKiller) the Gear view's Weapon type: Main and Sub combos beside Weapons (!squad weapon, cap weapontype), choosing a kind unlocks that slot; the server's lines about a piece put on, taken off or a look changed from the Gear view are kept out of the chat log, and a line that says something went wrong is shown in the Gear view instead; (1.38) a Randomized world's random squad: a mate's Job and Sub lists hold only the jobs fate gave it, and the Jobs row names them (server line fj); (UnNamedKiller) gear locks: a padlock on each Equipment slot (!squad gearlock, cap gearlock, squadsheet:lock), a locked slot is left alone by Auto-equip, and the server's lock lines are kept out of the chat log after a click; (1.37) a card's Settings has Rest in fights (below an MP %, the mate may sit out a fight and rest: !squad restfight, cap restfight), the Camp row has Pull range (!squad camp range, the server's value: camprange), the compact Camp bar keeps one width at the menu's Size so its buttons stay put, Healer MP's tip names you as a White Mage healer; (1.36) the Squad tab has a Ventures button: it loads the venture add-on (the XIFO app's Ventures screen as a window; the launcher copies it but does not start it with the game), shows its window and shuts it again; (1.35) a card's Settings has Position (Normal, Behind enemy, TA partner: where the mate stands in a fight, !squad position), when the server offers it (cap matepos); it takes effect at once; (1.34) every window's text drawn at its Size (the font pushed at the scaled size, as the Gambits window does: sharper at 120 %), themed scrollbars, the launcher's Gambits half opens AND closes the editor and is lit while it is shown, Options > Show Gambits shortcut, the Camp row's groups wrap whole and the monster kinds wrap under Anything; (1.33) the Camp row shows what the camp is doing (Ready, Pulling, Fighting, Paused), "Next pull at" an enemy HP % and "Healer MP" (squad.lua campst), Move camp here keeps the puller and Start / Pause (cap campmove), and an optional compact Camp bar (state, Start / Pause, Move here, Camp off) that follows the server's changes; (1.32) the menu's opacity reaches the cards and panels too, and no layer is laid over another; a theme picked here or in Gambits is in both windows at their next frame; (1.31) the launcher is as high as the menu's buttons, with one outline around both halves, and has the character's theme from its first frame; Sub stands in the second column, where Mode and WS at stand; (1.30) a card's Settings in two columns under a thin line, "Save size"; the Profile's Stats in groups (Role / Mode / Race, Actions, Attributes, Combat; numbers end in line; "Live stats" only when they are read from the mate that is out); the launcher is one control with a Squads half and a Gambits half, and is there only while the character is in the world; (1.29) Jobs is a button of its own on the card again (Job and Sub; the unlocked-job help is their tooltip), Settings keeps its name with a mark for open / closed, one call status at a time (Away, Calling..., Out) with Call and Dismiss in one place, the Rules line says what is expected while a mate is called, Engage is a plain button, the Gear rows are really drawn as one strip in the game (Ashita's cursor position is two numbers); (1.28) one look with the Gambits window: ImGui's own title bar and close button, the same tabs (a smaller kind for choices inside a view), row states and spacing; the commands in groups (Squad, Fight, Camp, Setup) and a clearer Engage button; compact mate cards with the same first row on every card and the rarely changed settings behind Settings; "rules skipped"; the Profile begins with the mate row, its Gear view has clickable slot rows in three groups; (1.27) themes (Classic, Squad, Crimson; Crimson for a new installation, an existing one keeps its look) shared with Gambits per character, Options row (Theme, Size, Opacity), a top row and cards that fit their content, Apply for one mate, the Profile's Stats and Gear views, tooltips that never read a % as a format; (1.26n) the Rules line: the rules a called mate really runs (Gambits Rule Set or default job rules), the selected set and Apply needed; (1.26m) each job's level in the Job and Sub lists (Dugahst); (1.26l) Spells and abilities window on the profile (Frost); (1.26k) the Auto-equip tip names "Squad gets all gear"; (1.26j) Attack my target / Stop; (1.26i) the menu opens again (opacity helper stood below the menu); (1.26h) a click right after a refresh is no longer dropped by the game; (1.26g) opacity, one gear button
 addon.desc    = 'The XI: Forever Offline menu: squad mates, and the dualbox character with his gambits.';
 addon.link    = '';
 
@@ -439,6 +439,17 @@ do
     if ok and type(feed) == 'table' then X.feed = feed.new(); end
 end
 
+-- (1.80) the Gear view's draft (gear_draft.lua, next to this file): a click on a piece is kept there and shown at once,
+-- Save sends everything together. Without that file a click sends its own command, as before.
+do
+    local ok, lib = pcall(require, 'gear_draft');
+    if not (ok and type(lib) == 'table') then
+        local here = (debug and debug.getinfo and (debug.getinfo(1, 'S').source or '') or ''):match('^@(.*[/\\])') or '';
+        ok, lib = pcall(dofile, here .. 'gear_draft.lua');
+    end
+    if ok and type(lib) == 'table' then X.gd, X.draft = lib, lib.new(); end
+end
+
 local function ask(delay)
     enqueue('/say !squad panel', delay or 0);
     S.waitUntil = now() + (delay or 0) + 5;
@@ -822,6 +833,10 @@ local function onLine(payload)
         S.waitUntil = 0;
         return;
     end
+    -- (1.80) the answer to the Gear view's Save (!squad gearsave, the server's squad_gearsave.lua)
+    if payload:find('^gs[rovx]|') and X.gearSaveLine and X.gearSaveLine(payload) then return; end
+    -- (1.81) the player's gear sets of a mate's job (!squad gearset, the server's squad_gearset_ui.lua)
+    if payload:find('^gst?[tfe]|') and X.gearSetLine and X.gearSetLine(payload) then return; end
     if payload == 'end' then
         S.panelAskedAt = nil;                    -- (1.51) the answer is in: the menu may ask again
         S.channel = S.incomingChannel == true;   -- (an older server never says chan|1, so the menu keeps typing)
@@ -1315,6 +1330,7 @@ local function changeMate(mate, kind, value)
     -- Role changes nothing while a Rule Set runs); every other change is remembered here until that mate is called again
     if not (S.rs ~= nil and (kind == 'role' or kind == 'mode' or kind == 'job')) then X.pendMate(mate.slot); end
     if kind == 'job' or kind == 'sub' then X.dropGear(mate.slot); end
+    if kind == 'job' and X.draft then X.draft:undo(mate.slot, 'e'); end   -- (1.80) unsaved gear was for the job before
     ask(1.5);
 end
 
@@ -5003,6 +5019,7 @@ local function buttonWindow()
     -- there was no character to read it for: the launcher stood in the earlier colours until the next look.)
     local who = U.current_identity();
     if who ~= nil and X.launcherFor ~= who then
+        if X.launcherFor ~= nil and X.draft then X.draft:undo(); end   -- (1.80) another character: its squad is another one
         X.launcherFor = who;
         X.syncTheme(now(), true);
     end
@@ -5452,7 +5469,9 @@ function X.lockButton(id, w, h, lock)
     return hit == true and lock.usable;
 end
 
-function X.slotCell(mateSlot, eq, name, itemId, width, selected, enabled, lock)
+-- mark (1.80): an unsaved change in this slot: { tip, refused }; its name is drawn in gold (refused: the warning colour)
+-- emptyText (1.81): what an empty slot says instead of "Empty" (a gear set: "(no change)")
+function X.slotCell(mateSlot, eq, name, itemId, width, selected, enabled, lock, mark, emptyText)
     local empty = emptySlot(name);
     local display = empty and '' or itemDisplayName(itemId, name);
     local icon = (not empty) and itemIcon(itemId, display) or nil;
@@ -5483,7 +5502,10 @@ function X.slotCell(mateSlot, eq, name, itemId, width, selected, enabled, lock)
         else
             imgui.Dummy({ stripW, rowH });
         end
-        if not empty then
+        if mark and X.hovered() then
+            local stats = (not empty) and itemStatsText(itemId, display) or nil;
+            tooltip((stats and (stats .. '\n\n') or '') .. mark.tip);
+        elseif not empty then
             local stats = itemStatsText(itemId, display);
             if stats then tooltip(stats); end
         elseif not enabled then
@@ -5501,7 +5523,11 @@ function X.slotCell(mateSlot, eq, name, itemId, width, selected, enabled, lock)
         tint(enabled and C.text or C.faint, slotName);   -- (1.29) the slot's name in the usual text colour
         seek(x + px(X.SLOT_COL), textY);
         -- "Empty" in the theme's colour for secondary text; an item's name in the usual one
-        tint((not enabled) and C.faint or (empty and C.dim or C.text), empty and 'Empty' or fit(display, stripW - ICON - 6 - px(X.SLOT_COL) - 6));
+        -- (1.80) an unsaved change: gold (the warning colour when the server refused it), with a mark behind the name
+        local nameColor = (not enabled) and C.faint or (empty and C.dim or C.text);
+        if mark then nameColor = mark.refused and C.warn or C.gold; end
+        local markText = mark and (mark.refused and ' (!)' or ' *') or '';
+        tint(nameColor, (empty and (emptyText or 'Empty') or fit(display, stripW - ICON - 6 - px(X.SLOT_COL) - 6 - (mark and px(20) or 0))) .. markText);
         -- the row itself is the last thing drawn, so what follows (the other column, the next row) is placed from it
         seek(pos[1], pos[2]);
         imgui.Dummy({ width, rowH });
@@ -5529,7 +5555,8 @@ function X.slotCell(mateSlot, eq, name, itemId, width, selected, enabled, lock)
 
     imgui.SameLine(0, 6);
     local buttonW = math.max(60, width - ICON - 6);
-    local text = fit((SLOT_LABEL[eq + 1] or tostring(eq)) .. ':  ' .. (empty and 'Empty' or display), buttonW - 14);
+    local text = fit((SLOT_LABEL[eq + 1] or tostring(eq)) .. ':  ' .. (empty and (emptyText or 'Empty') or display), buttonW - 14 - (mark and 24 or 0))
+        .. (mark and (mark.refused and ' (!)' or ' *') or '');
     local clicked = false;
     if enabled then
         local colors = selected and { { 'ImGuiCol_Button', C.sel }, { 'ImGuiCol_ButtonHovered', C.selHi }, { 'ImGuiCol_ButtonActive', C.selHi } } or nil;
@@ -5542,7 +5569,9 @@ function X.slotCell(mateSlot, eq, name, itemId, width, selected, enabled, lock)
         tint(C.faint, text);
     end
 
-    if not empty then
+    if mark then
+        tooltip(mark.tip);
+    elseif not empty then
         local stats = itemStatsText(itemId, display);
         if stats then tooltip(stats); end
     end
@@ -5634,6 +5663,485 @@ function X.gearChanged(slot)
     X.muteLockUntil = now() + 10;   -- (1.38: with Auto-equip on, the server locks the slot and says so; the padlock shows it)
     askSheet(2);
     ask(4.5);
+end
+
+-- (1.80, the owner: "the Gear page should send nothing until I save") The Gear view's draft. A click on a piece, Take off,
+-- Lock current look and Lockstyle off only change the draft (gear_draft.lua): the 16 slots show it at once, changed slots
+-- are marked, and Save sends everything together: "!squad gearsave" to a server that says gearsave1 (one line for a whole
+-- outfit, checked as it will be: a Rare ring can change fingers in one Save), else the lines it always got, one per
+-- piece. A piece the server refuses stays marked with its reason; the others are saved. The draft is kept per mate while
+-- you look at another view or another mate, and closing the window asks first. The padlock, the Weapon type and a Cipher
+-- look are sent at once, as before.
+function X.draftNew()
+    return X.draft ~= nil and X.caps ~= nil and X.caps.gearsave1 == true;
+end
+-- what the server has saved in a slot (0 = nothing; look: 0 = no look locked there)
+function X.draftServerId(d, look, e)
+    if look then return (d.ls and d.ls[e] and d.ls[e].id) or 0; end
+    return (d.eqId and d.eqId[e]) or 0;
+end
+-- item: { id, name, level }, or 0 = take off (look: show its own gear)
+function X.draftSet(slot, look, e, item, d)
+    X.draft:set(slot, look and 'l' or 'e', e, item, X.draftServerId(d, look, e), d.hdr and d.hdr.job);
+    X.gearNote = nil;
+end
+function X.draftSave(slot)
+    local t = now();
+    local queued = 0;
+    for _, item in ipairs(S.queue) do if item.command:find('^/say !squad gearsave') then queued = queued + 1; end end
+    local old, lines = false, 0;
+    for _, kind in ipairs({ 'e', 'l' }) do
+        if not X.draft:waiting(slot, kind, t) then
+            -- (the answer is waited for from when the line can go out: 2.2 seconds after each line before it)
+            local changes = X.draft:send(slot, kind, t + 2.3 * (queued + lines));
+            if changes and X.draftNew() then
+                for _, line in ipairs(X.gd.lines(slot, kind, changes, S.channel and X.gd.PER_LINE_CHANNEL or X.gd.PER_LINE_TYPED)) do
+                    enqueue('/say ' .. line);
+                    lines = lines + 1;
+                end
+            elseif changes then
+                for _, line in ipairs(X.gd.oldLines(slot, kind, changes)) do
+                    enqueue('/say ' .. line);
+                    lines = lines + 1;
+                end
+                X.draft:sentOld(slot, kind);
+                old = true;
+            end
+        end
+    end
+    -- (1.81) the pieces of the gear sets changed in the Gear sets tab: '!squad gearset <mate> save <no> ...'. A typed chat
+    -- line carries ten pieces; what is left goes out when the answer to those is in (X.gearSaved).
+    for _, kind in ipairs(X.draft:kinds(slot)) do
+        local setNo = tonumber(kind:match('^s(%d+)$'));
+        if setNo and not X.draft:waiting(slot, kind, t) then
+            local most = S.channel and 15 or X.gd.PER_LINE_TYPED;
+            local changes = X.draft:send(slot, kind, t + 2.3 * (queued + lines), most);
+            for _, line in ipairs(changes and X.gd.setLines(slot, setNo, changes, most) or {}) do
+                enqueue('/say ' .. line);
+                lines = lines + 1;
+            end
+            X.gsetSaving = X.gsetSaving or {};
+            X.gsetSaving[slot] = kind;
+        end
+    end
+    X.gearNote = nil;
+    if old then
+        -- an older server: its chat lines about each piece are kept out of the log for as long as they take to go out,
+        -- and the sheet is read again after the last one
+        X.gearChanged(slot);
+        X.muteLockUntil = now() + 10 + 2.3 * lines;
+        if lines > 1 then askSheet(2.3 * lines + 1); end
+    end
+end
+-- the server's answer to a Save (squad_gearsave.lua): gsr a refused piece, gso a piece that came off because of another,
+-- gsv the result, gsx a line it could not read
+function X.gearSaveLine(payload)
+    if X.draft == nil then return false; end
+    local ms, kind, eq, _, why = payload:match('^gsr|(%d+)|([els])|(%d+)|(%d+)|(.*)$');
+    if ms and kind == 's' then kind = (X.gsetSaving or {})[tonumber(ms)] or 's0'; end   -- (1.81) a gear set's piece
+    if ms then X.draft:refused(tonumber(ms), kind, tonumber(eq), why); return true; end
+    local os_, _, oeq, owhy = payload:match('^gso|(%d+)|([el])|(%d+)|(.*)$');
+    if os_ then
+        X.gearOff = X.gearOff or {};
+        X.gearOff[#X.gearOff + 1] = { mate = tonumber(os_), eq = tonumber(oeq), why = owhy };
+        return true;
+    end
+    local vs, vkind, saved, refused, off, shown = payload:match('^gsv|(%d+)|([els])|(%d+)|(%d+)|(%d+)|(%d+)$');
+    if vs and vkind == 's' then
+        -- (1.81) a gear set's pieces: what was saved leaves the draft; the server lists the sets again right after
+        local mateSlot = tonumber(vs);
+        local key = (X.gsetSaving or {})[mateSlot] or 's0';
+        local done, n = X.draft:answered(mateSlot, key, tonumber(saved)), 0;
+        for _ in pairs(done) do n = n + 1; end
+        local bad = 0;
+        for e = 0, 15 do if hasBit(tonumber(refused), 2 ^ e) then bad = bad + 1; end end
+        if bad > 0 then
+            X.draftClose = nil;
+            X.gearNote = { text = string.format('%d piece%s not saved in the set: see the marked slot%s.', bad, bad == 1 and ' was' or 's were', bad == 1 and '' or 's'), untilAt = now() + 20 };
+        elseif X.draft:count(mateSlot, key) > 0 then
+            X.draftSave(mateSlot);   -- (a typed line carried only some of the pieces: the rest now)
+        else
+            X.gearNote = { text = string.format('Saved %d change%s in the set.', n, n == 1 and '' or 's'), untilAt = now() + 20, color = C.good };
+        end
+        return true;
+    end
+    if vs then X.gearSaved(tonumber(vs), vkind, tonumber(saved), tonumber(refused), tonumber(off), tonumber(shown)); return true; end
+    local xs, xwhy = payload:match('^gsx|(%d+)|(.*)$');
+    if xs then
+        local en = X.draft:entry(tonumber(xs));
+        if en then en.sent = {}; end
+        X.draftClose = nil;
+        X.gearNote = { text = 'The server could not read the Save (' .. tostring(xwhy) .. '). Nothing was changed: press Save again.', untilAt = now() + 20 };
+        return true;
+    end
+    return false;
+end
+function X.gearSaved(slot, kind, saved, refused, off, shown)
+    local done = X.draft:answered(slot, kind, saved);
+    local nSaved, nRefused = 0, 0;
+    for _ in pairs(done) do nSaved = nSaved + 1; end
+    for e = 0, 15 do if hasBit(refused, 2 ^ e) then nRefused = nRefused + 1; end end
+    -- the sheet that is shown says it at once (the server's own sheet is asked for below)
+    local d = S.profile;
+    if d ~= nil and d.forSlot == slot then
+        for e, piece in pairs(done) do
+            if kind == 'e' then
+                d.eq, d.eqId = d.eq or {}, d.eqId or {};
+                d.eq[e] = piece.id ~= 0 and (piece.name or tostring(piece.id)) or '';
+                d.eqId[e] = piece.id ~= 0 and piece.id or nil;
+            else
+                d.ls = d.ls or {};
+                d.ls[e] = piece.id ~= 0 and { name = piece.name or tostring(piece.id), id = piece.id } or nil;
+            end
+        end
+        if kind == 'e' then
+            for e = 0, 15 do
+                if hasBit(off, 2 ^ e) and d.eq then
+                    d.eq[e] = '';
+                    if d.eqId then d.eqId[e] = nil; end
+                end
+            end
+        end
+    end
+    local who = 'It';
+    for _, m in ipairs(S.mates or {}) do if m.slot == slot then who = m.name; end end
+    local lines = {};
+    if nSaved > 0 then
+        local when = '';
+        if kind == 'l' then
+            when = shown == 1 and ' It shows in a moment.' or '';
+        elseif shown == 1 then
+            when = ' ' .. who .. ' wears it now.';
+        elseif shown == 2 then
+            when = ' ' .. who .. ' puts it on when its fight is over.';
+        end
+        lines[#lines + 1] = string.format('Saved %d change%s%s.', nSaved, nSaved == 1 and '' or 's', kind == 'l' and ' to the look' or '') .. when;
+    end
+    local offs = 0;
+    for _, o in ipairs(X.gearOff or {}) do
+        if o.mate == slot then
+            offs = offs + 1;
+            lines[#lines + 1] = string.format('%s came off: %s.', SLOT_LABEL[o.eq + 1] or tostring(o.eq), o.why);
+        end
+    end
+    X.gearOff = nil;
+    if nRefused > 0 then
+        lines[#lines + 1] = string.format('%d piece%s not saved: see the marked slot%s.', nRefused, nRefused == 1 and ' was' or 's were', nRefused == 1 and '' or 's');
+        X.draftClose = nil;   -- (Save and close: the window stays, so the reason can be read)
+    end
+    local text = table.concat(lines, '\n');
+    local was = X.gearNote;
+    if was and was.save and now() - was.at < 8 then text = was.text .. '\n' .. text; end   -- (the look's answer right after the gear's)
+    if text ~= '' then
+        X.gearNote = { text = text, untilAt = now() + 20, at = now(), save = true, color = (nRefused == 0 and not (was and was.save and was.color == nil)) and C.good or nil };
+    end
+    -- a Classic mate (or one that is away) wears it at its next call: the "Gear changed ... Apply" line says so
+    if shown == 0 and (nSaved > 0 or offs > 0) then X.pendMate(slot, true); end
+    X.muteLockUntil = now() + 10;
+    askSheet(1.5);
+    ask(4.5);
+end
+-- once a frame while the profile window is drawn: a Save without an answer, and Save and close
+function X.draftTick(t)
+    if X.draft == nil then return; end
+    for slot in pairs(X.draft.mates) do
+        for _, kind in ipairs({ 'e', 'l' }) do
+            local _, lost = X.draft:waiting(slot, kind, t);
+            if lost then
+                X.draftClose = nil;
+                X.gearNote = { text = 'No answer from the server to the last Save. Your changes are still here: press Save again.', untilAt = t + 20 };
+            end
+        end
+    end
+    if X.draftClose and next(X.draft.mates) == nil then
+        X.draftClose = nil;
+        S.sheetOpen[1] = false;
+    end
+end
+-- the line above the slots: how many changes wait, Save and Undo all, and why a piece was refused
+function X.draftBar(slot, d, who)
+    local job = d.hdr and d.hdr.job;
+    if X.draft:jobChanged(slot, job) then
+        X.draft:undo(slot, 'e');
+        local en = X.draft:entry(slot);
+        if en then en.job = job; end
+        X.gearNote = { text = who .. ' changed jobs: the unsaved gear changes were for the job before and are gone.', untilAt = now() + 20 };
+    end
+    local t = now();
+    -- (1.81: the gear sets' own changes are counted on the Gear sets tab, X.gearSetsView)
+    local n = X.draft:count(slot, 'e') + X.draft:count(slot, 'l');
+    local others, otherMates = X.draft:count() - X.draft:count(slot), #X.draft:who() - (X.draft:count(slot) > 0 and 1 or 0);
+    local function othersLine()
+        if others > 0 then
+            dimText(string.format('%d unsaved change%s on %s (pick the mate above to save %s).', others, others == 1 and '' or 's',
+                otherMates == 1 and 'another mate' or 'other mates', others == 1 and 'it' or 'them'));
+        end
+    end
+    if n == 0 then
+        othersLine();
+        if others > 0 then gap(2); end
+        return;
+    end
+    colorText(C.gold, string.format('%s: %d unsaved change%s', who, n, n == 1 and '' or 's'));
+    if X.draft:waiting(slot, 'e', t) or X.draft:waiting(slot, 'l', t) then
+        X.fit(90, 12);
+        dimText('Saving...');
+    else
+        X.fit(64, 12);
+        if button('Save', 'gdsave' .. slot, 64, 0, 'go') then X.draftSave(slot); end
+        tooltip(X.draftNew() and ('Sends these changes to the server together. A piece it refuses stays marked, with the reason; the others are saved.')
+            or string.format('This server takes one piece at a time: %d change%s take%s about %d seconds.', n, n == 1 and '' or 's', n == 1 and 's' or '', math.ceil(n * 2.2)));
+        X.fit(84, 6);
+        if button('Undo all', 'gdundo' .. slot, 84, 0) then X.draft:undo(slot); X.gearNote = nil; end
+        tooltip('Throw these changes away: the view shows what ' .. who .. ' really wears again.');
+    end
+    local en = X.draft:entry(slot);
+    for _, kind in ipairs({ 'e', 'l' }) do
+        for e = 0, 15 do
+            local why = en and en.why[kind][e] or nil;
+            if why then wrapped(string.format('%s%s: %s.', kind == 'l' and 'Look, ' or '', SLOT_LABEL[e + 1] or tostring(e), why), C.warn); end
+        end
+    end
+    othersLine();
+    gap(2);
+end
+-- closing the profile window with unsaved changes: asked first (drawn at the top of the window)
+function X.draftPrompt()
+    local n = X.draft:count();
+    colorText(C.warn, string.format('%d unsaved gear change%s.', n, n == 1 and '' or 's'));
+    X.fit(118, 12);
+    if button('Save and close', 'gdcsave', 118, 0, 'go') then
+        for _, slot in ipairs(X.draft:who()) do X.draftSave(slot); end
+        X.draftAsk, X.draftClose = nil, true;
+    end
+    tooltip('Saves every mate\'s changes, then closes the window. If the server refuses a piece, the window stays open and says why.');
+    X.fit(160, 6);
+    if button('Close without saving', 'gdcdrop', 160, 0) then
+        X.draft:undo();
+        X.draftAsk = nil;
+        S.sheetOpen[1] = false;
+    end
+    tooltip('Throws the unsaved changes away.');
+    X.fit(104, 6);
+    if button('Keep editing', 'gdckeep', 104, 0) then X.draftAsk = nil; end
+    if has('Separator') then imgui.Separator(); end
+    gap(2);
+end
+
+-- (1.81, gear swaps for squads) The Gear sets tab: your named gear sets for the mate's main job (the server's
+-- squad_gearset_ui.lua, capability gearsets1). A set is yours and the job's, so every mate of that job shares the list.
+-- In Gambits a set is chosen for a rule (a Cure, a weapon skill ...) or for a mode (Fighting, Idle, Resting); the mate
+-- then wears it over its outfit. A slot a set leaves at "(no change)" shows what the mate wears anyway.
+-- The list comes with "!squad gearset <mate> list": gst (a set and its pieces), gsf (how it fits this mate), gste (end).
+-- Every other form answers with the list again. Pieces are changed through the same draft as the outfit (kind
+-- 's<set number>') and sent with Save.
+X.gsets = {};     -- [mate slot] = { list = { { no, name, items, fits, of, why } }, max, lock, job, note, noteAt, done, askedAt }
+X.gsetSel = {};   -- [mate slot] = the set number shown
+function X.askGearSets(slot, what)
+    enqueue(string.format('/say !squad gearset %d %s', slot, what or 'list'));
+    local g = X.gsets[slot] or { list = {} };
+    g.done, g.askedAt, g.incoming = false, now(), nil;
+    X.gsets[slot] = g;
+end
+function X.gearSetLine(payload)
+    local ms, no, name, pieces = payload:match('^gst|(%d+)|(%d+)|([^|]*)|(%w*)$');
+    if ms then
+        local g = X.gsets[tonumber(ms)];
+        if g == nil then return true; end
+        g.incoming = g.incoming or {};
+        local items = {};
+        for at = 1, #pieces - 4, 5 do
+            local e, id = tonumber(pieces:sub(at, at), 16), tonumber(pieces:sub(at + 1, at + 4), 36);
+            if e and id and id > 0 then items[e] = id; end
+        end
+        g.incoming[#g.incoming + 1] = { no = tonumber(no), name = name, items = items };
+        return true;
+    end
+    local fs, fno, fits, of, why = payload:match('^gsf|(%d+)|(%d+)|(%d+)|(%d+)|(.*)$');
+    if fs then
+        local g = X.gsets[tonumber(fs)];
+        for _, set in ipairs(g and g.incoming or {}) do
+            if set.no == tonumber(fno) then set.fits, set.of, set.why = tonumber(fits), tonumber(of), (why ~= '-' and why or nil); end
+        end
+        return true;
+    end
+    local es, _, max, lock, job, note = payload:match('^gste|(%d+)|(%d+)|(%d+)|([01])|([^|]*)|(.*)$');
+    if es then
+        local g = X.gsets[tonumber(es)] or {};
+        g.list, g.incoming = g.incoming or {}, nil;
+        g.max, g.lock, g.job, g.done = tonumber(max), lock == '1', job, true;
+        g.note, g.noteAt = (note ~= '-' and note or nil), now();
+        X.gsets[tonumber(es)] = g;
+        return true;
+    end
+    return false;
+end
+-- the set shown for this mate: the one picked, else the first. -> the set | nil
+function X.gearSetShown(slot)
+    local g = X.gsets[slot];
+    local list = g and g.list or {};
+    for _, set in ipairs(list) do
+        if set.no == X.gsetSel[slot] then return set; end
+    end
+    X.gsetSel[slot] = list[1] and list[1].no or nil;
+    return list[1];
+end
+-- The tab's own rows: the list of sets, the buttons, how the set fits this mate, its 15 slots. Returns what the piece
+-- list under it works on: { kind = 's<no>', items = the set's pieces, no, name } | nil (no set to show)
+function X.gearSetsView(slot, d, who)
+    local job = d.hdr and d.hdr.job;
+    local g = X.gsets[slot];
+    local stale = g ~= nil and not g.done and now() - (g.askedAt or 0) > 8;
+    if g == nil or stale or (g.done and g.job ~= nil and job ~= nil and g.job ~= job) then
+        X.askGearSets(slot);
+        g = X.gsets[slot];
+    end
+    if not g.done and #(g.list or {}) == 0 then
+        dimText('Asking the server for your gear sets...');
+        return nil;
+    end
+
+    local set = X.gearSetShown(slot);
+    local names, byName = {}, {};
+    for _, s in ipairs(g.list) do names[#names + 1] = s.name; byName[s.name] = s.no; end
+    dimText('Set'); imgui.SameLine(0, 6);
+    if set then
+        local pick = combo('gsetpick' .. slot, set.name, names, 150);
+        if pick and byName[pick] then X.gsetSel[slot] = byName[pick]; set = X.gearSetShown(slot); S.gearEq = nil; end
+        tooltip(string.format('Your gear sets for %s (%d of %d). Every %s of yours shares them.', tostring(job or 'this job'), #g.list, g.max or 16, tostring(job or 'mate of this job')));
+    else
+        dimText('(none yet)');
+    end
+
+    -- a name, for New, New from outfit, Rename and Copy
+    S.gsetName = S.gsetName or { '' };
+    if has('InputText') then
+        X.fit(150, 10);
+        if has('PushItemWidth') then imgui.PushItemWidth(px(140)); end
+        if has('InputTextWithHint') then
+            pcall(imgui.InputTextWithHint, '##sm_gsetname', 'name of a set', S.gsetName, 17);
+        else
+            pcall(imgui.InputText, '##sm_gsetname', S.gsetName, 17);
+        end
+        if has('PopItemWidth') then imgui.PopItemWidth(); end
+        tooltip('The name for New, New from outfit, Rename and Copy: at most 16 letters, digits and spaces.');
+    end
+    local typed = tostring(S.gsetName[1] or ''):gsub('^%s+', ''):gsub('%s+$', '');
+    local function send(what, needsName)
+        if needsName and typed == '' then
+            X.gearNote = { text = 'Type a name for the set first.', untilAt = now() + 10 };
+            return;
+        end
+        X.askGearSets(slot, what .. (needsName and (' ' .. typed:gsub(' ', '_')) or ''));
+        if needsName then S.gsetName[1] = ''; end
+        X.gearNote = nil;
+    end
+    X.fit(48, 8);
+    if button('New', 'gsetnew' .. slot, 48, 0) then send('new', true); end
+    tooltip('An empty set with the name you typed.');
+    X.fit(120, 6);
+    if button('New from outfit', 'gsetfrom' .. slot, 120, 0) then send('outfit', true); end
+    tooltip('A set of what ' .. who .. ' wears now, with the name you typed. Then change only what should differ.');
+    if set then
+        X.fit(66, 6);
+        if button('Rename', 'gsetren' .. slot, 66, 0) then send('rename ' .. set.no, true); end
+        tooltip('Gives "' .. set.name .. '" the name you typed. Your Rule Sets that use it follow.');
+        X.fit(52, 6);
+        if button('Copy', 'gsetcopy' .. slot, 52, 0) then send('copy ' .. set.no, true); end
+        tooltip('A copy of "' .. set.name .. '" with the name you typed.');
+        X.fit(110, 6);
+        local sure = X.gsetDel ~= nil and X.gsetDel.slot == slot and X.gsetDel.no == set.no and now() < X.gsetDel.untilAt;
+        if button(sure and 'Really delete?' or 'Delete', 'gsetdel' .. slot, sure and 110 or 60, 0, sure and 'warn' or nil) then
+            if sure then
+                X.draft:undo(slot, 's' .. set.no);
+                send('delete ' .. set.no, false);
+                X.gsetDel = nil;
+            else
+                X.gsetDel = { slot = slot, no = set.no, untilAt = now() + 4 };
+            end
+        end
+        tooltip('Deletes "' .. set.name .. '" (press twice). Rules that name it then wear nothing special.');
+    end
+
+    -- this mate: Lock weapons, Try on
+    if button(g.lock and 'Lock weapons: on' or 'Lock weapons: off', 'gsetlock' .. slot, 150, 0, g.lock and 'on' or nil) then
+        send('lock ' .. (g.lock and 'off' or 'on'), false);
+    end
+    tooltip('On: no gear set ever changes ' .. who .. '\'s Main, Sub or Ranged, so its TP is kept. The rest of a set still goes on.\nThis is ' .. who .. '\'s own setting: another mate of the same job can swap weapons with the same sets.');
+    if set then
+        imgui.SameLine(0, 8);
+        if button('Try on', 'gsettry' .. slot, 64, 0) then send('try ' .. set.no, false); end
+        tooltip(who .. ' wears "' .. set.name .. '" for a few seconds, out of a fight (a New mate that is out).');
+    end
+    if g.note and now() - (g.noteAt or 0) < 20 then wrapped(g.note, C.warn); end
+    if set == nil then
+        dimText('Type a name and press New, or New from outfit to start from what ' .. who .. ' wears.');
+        return nil;
+    end
+
+    -- how it fits this mate, and the TP warning
+    local kind = 's' .. set.no;
+    if (set.of or 0) > 0 then
+        local all = set.fits == set.of;
+        colorText(all and C.good or C.warn, string.format('%s: %d of %d piece%s', who, set.fits or 0, set.of, set.of == 1 and '' or 's'));
+        if set.why then imgui.SameLine(0, 8); dimText(fit(set.why, math.max(px(120), contentWidth() - px(8)))); tooltip(set.why); end
+    end
+    local weapon = false;
+    for _, e in ipairs({ 0, 1, 2 }) do weapon = weapon or X.draft:idAt(slot, kind, e, set.items[e]) ~= 0; end
+    if weapon then
+        colorText(C.warn, '(!) Changing Main, Sub or Ranged resets TP' .. (g.lock and ' (not for ' .. who .. ': Lock weapons is on)' or ''));
+        tooltip('As for a player: the TP is gone when a weapon changes, also when the outfit comes back. Instruments keep it. A weapon skill\'s set never changes weapons.');
+    end
+
+    -- its unsaved changes
+    local n = X.draft:count(slot, kind);
+    if n > 0 then
+        colorText(C.gold, string.format('"%s": %d unsaved change%s', set.name, n, n == 1 and '' or 's'));
+        if X.draft:waiting(slot, kind, now()) then
+            X.fit(90, 12);
+            dimText('Saving...');
+        else
+            X.fit(64, 12);
+            if button('Save', 'gssave' .. slot, 64, 0, 'go') then X.draftSave(slot); end
+            tooltip('Saves the set. Every mate of this job that uses it wears the new pieces from then on.');
+            X.fit(84, 6);
+            if button('Undo all', 'gsundo' .. slot, 84, 0) then X.draft:undo(slot, kind); X.gearNote = nil; end
+        end
+        local en = X.draft:entry(slot);
+        for e = 0, 15 do
+            local why = en and en.why[kind] and en.why[kind][e] or nil;
+            if why then wrapped(string.format('%s: %s.', SLOT_LABEL[e + 1] or tostring(e), why), C.warn); end
+        end
+    end
+    gap(2);
+
+    -- the 15 slots of the set (ammunition is not part of a set)
+    local width = contentWidth();
+    if width <= 0 then width = px(540); end
+    local column = math.floor(width / 2);
+    for gi, group in ipairs(X.GEAR_GROUPS) do
+        if gi > 1 then X.group(); end
+        tint(C.faint, group[1]);
+        for _, pair in ipairs(group[2]) do
+            for side, e in ipairs(pair) do
+                if side == 2 then imgui.SameLine(column, 0); end
+                if e == 3 then
+                    dimText('Ammo: chosen by the rule "Ranged attack with ..."');
+                else
+                    local id = set.items[e];
+                    local name, shownId, changed, why = X.draft:view(slot, kind, e, id and ('#' .. id) or nil, id);
+                    local mark = changed and { refused = why ~= nil, tip = why and ('Not saved: ' .. why .. '.') or 'Not saved yet: press Save.' } or nil;
+                    local clicked = X.slotCell(slot, e, name, shownId, column - 8, S.gearEq == e, true, nil, mark, '(no change)');
+                    if clicked then
+                        S.gearEq = e;
+                        X.askGear(slot, e);
+                    end
+                end
+            end
+        end
+    end
+    X.group();
+    return { kind = kind, items = set.items, no = set.no, name = set.name };
 end
 
 -- the equipment slots as the Gear view shows them (slot numbers: 0 main, 1 sub, 2 ranged, 3 ammo, 4 head, 5 body,
@@ -5778,6 +6286,10 @@ function X.gearView(slot, d)
     for _, m in ipairs(S.mates or {}) do if m.slot == slot then mate = m; end end
     local look = S.gearLook == true;
     local who = (mate and mate.name) or (d.hdr and d.hdr.name) or 'the mate';
+    -- (1.81) the third view: your gear sets for this mate's job (a server that says gearsets1)
+    local setsOffered = X.draft ~= nil and X.caps ~= nil and X.caps.gearsets1 == true;
+    local setsTab = setsOffered and S.gearSets == true;
+    if setsTab then look = false; end
 
     if X.pend and X.pend[slot] and X.pend[slot].gear then
         if mate and mate.out then
@@ -5791,6 +6303,9 @@ function X.gearView(slot, d)
         gap(2);
     end
 
+    -- (1.80) the changes that wait for Save
+    if X.draft then X.draftBar(slot, d, who); end
+
     -- (1.39) what the server said went wrong with the last change from this view (its chat line is kept out of the log)
     if X.gearNote and now() < X.gearNote.untilAt then
         wrapped(X.gearNote.text, X.gearNote.color or C.warn);
@@ -5798,27 +6313,53 @@ function X.gearView(slot, d)
     end
 
     -- (1.28) the smaller kind of tab: a choice inside the Gear view
-    if X.tab('Equipment', 'gvgear' .. slot, not look, true) then S.gearLook = false; end
+    if X.tab('Equipment', 'gvgear' .. slot, not look and not setsTab, true) then S.gearLook, S.gearSets = false, false; end
     tooltip('What ' .. who .. ' wears. A click on a piece in the list puts it on.');
     imgui.SameLine(0, X.sv(4));
-    if X.tab('Look (lockstyle)', 'gvlook' .. slot, look, true) then S.gearLook = true; end
+    if X.tab('Look (lockstyle)', 'gvlook' .. slot, look, true) then S.gearLook, S.gearSets = true, false; end
     tooltip('How ' .. who .. ' looks, whatever it wears. A click on a piece in the list only changes the look.');
+    if setsOffered then
+        imgui.SameLine(0, X.sv(4));
+        if X.tab('Gear sets', 'gvsets' .. slot, setsTab, true) then
+            if not setsTab then X.askGearSets(slot); S.gearEq = nil; end
+            S.gearLook, S.gearSets = false, true;
+        end
+        tooltip('Your named gear sets for this job. In Gambits a set is chosen for a rule (a Cure, a weapon skill ...) or for in a fight, out of a fight and resting; ' .. who .. ' then wears it over its outfit.');
+    end
     if look then
         X.fit(140, 14);
         if button('Lock current look', 'lsset' .. slot, 140, 0) then
-            enqueue(string.format('/say !squad lockstyle %d set', slot));
-            X.gearChanged(slot);
+            if X.draftNew() then
+                -- (1.80) into the draft: every slot that shows gets the piece worn there (with the unsaved gear changes)
+                for e in pairs(LOOK_SLOTS) do
+                    local wornName, wornId = X.draft:view(slot, 'e', e, d.eq and d.eq[e], d.eqId and d.eqId[e]);
+                    X.draftSet(slot, true, e, (wornId or 0) ~= 0 and { id = wornId, name = wornName } or 0, d);
+                end
+            else
+                if X.draft then X.draft:undo(slot, 'l'); end
+                enqueue(string.format('/say !squad lockstyle %d set', slot));
+                X.gearChanged(slot);
+            end
         end
         tooltip('Keep the look it has now, whatever gear it wears later');
         X.fit(112);
         if button('Lockstyle off', 'lsoff' .. slot, 112, 0) then
-            enqueue(string.format('/say !squad lockstyle %d off', slot));
-            X.gearChanged(slot);
+            if X.draftNew() then
+                for e in pairs(LOOK_SLOTS) do X.draftSet(slot, true, e, 0, d); end
+            else
+                if X.draft then X.draft:undo(slot, 'l'); end
+                enqueue(string.format('/say !squad lockstyle %d off', slot));
+                X.gearChanged(slot);
+            end
         end
         tooltip('Show the gear it really wears');
         -- whether a look is locked at all: without one the cells below show the gear that is worn, and nothing else said so
         local locked = 0;
-        for e in pairs(LOOK_SLOTS) do if d.ls and d.ls[e] then locked = locked + 1; end end
+        for e in pairs(LOOK_SLOTS) do
+            local lockedId = d.ls and d.ls[e] and d.ls[e].id or 0;
+            if X.draft then lockedId = X.draft:idAt(slot, 'l', e, lockedId); elseif d.ls and d.ls[e] then lockedId = 1; end
+            if lockedId ~= 0 then locked = locked + 1; end
+        end
         if locked == 0 then
             dimText('Lockstyle: off (shows the gear it wears)');
         else
@@ -5831,6 +6372,13 @@ function X.gearView(slot, d)
     end
     gap(2);
 
+    -- (1.81) the Gear sets view draws its own rows and slots; the piece list below then works on the set shown
+    local setCtx = nil;
+    if setsTab then
+        setCtx = X.gearSetsView(slot, d, who);
+        if setCtx == nil then return; end
+    end
+
     -- the 16 slots, two columns: what is worn (Look: what is shown there). A click selects the slot.
     local width = contentWidth();
     if width <= 0 then width = px(540); end
@@ -5839,7 +6387,7 @@ function X.gearView(slot, d)
     -- (1.28) in three groups, two slots a row: weapons and ammunition, armour, accessories; the two ears next to
     -- each other, the two rings too. Only where a slot is drawn: its number, its commands and what is saved for it
     -- are what they were.
-    for gi, group in ipairs(X.GEAR_GROUPS) do
+    for gi, group in ipairs(setCtx == nil and X.GEAR_GROUPS or {}) do
         if gi > 1 then X.group(); end
         tint(C.faint, group[1]);
         -- (1.39) beside "Weapons": the kind of weapon for Main and Sub
@@ -5849,7 +6397,23 @@ function X.gearView(slot, d)
                 if side == 2 then imgui.SameLine(column, 0); end
                 local name, id = eq[e], d.eqId and d.eqId[e];
                 local enabled = (not look) or LOOK_SLOTS[e] == true;
-                if look and ls[e] then name, id = ls[e].name, ls[e].id; end
+                local mark = nil;
+                if X.draft then
+                    -- (1.80) the draft over what the server said: shown at once, marked until it is saved
+                    local changed, why;
+                    name, id, changed, why = X.draft:view(slot, 'e', e, name, id);
+                    if look then
+                        local lookName, lookId, lookChanged, lookWhy = X.draft:view(slot, 'l', e, ls[e] and ls[e].name, ls[e] and ls[e].id);
+                        if (lookId or 0) ~= 0 then name, id = lookName, lookId; end
+                        changed, why = lookChanged, lookWhy;
+                    end
+                    if changed then
+                        mark = { refused = why ~= nil, tip = why and ('Not saved: ' .. why .. '.\nPick another piece for this slot, or press Undo all.')
+                            or 'Not saved yet: press Save.' };
+                    end
+                elseif look and ls[e] then
+                    name, id = ls[e].name, ls[e].id;
+                end
                 -- (1.38) the gear lock, in the Equipment view (a look is not something Auto-equip changes)
                 local lock = nil;
                 if not look then
@@ -5862,7 +6426,7 @@ function X.gearView(slot, d)
                             or (slotName .. ' is not locked: Auto-equip may change it.\nClick to lock it, so Auto-equip keeps what is here now.'))
                             .. '\nLocks are kept per job. With Auto-equip on, a piece you put on (or take off) by hand locks its slot by itself.' };
                 end
-                local clicked, lockClicked = X.slotCell(slot, e, name, id, column - 8, S.gearEq == e, enabled, lock);
+                local clicked, lockClicked = X.slotCell(slot, e, name, id, column - 8, S.gearEq == e, enabled, lock, mark);
                 if clicked then
                     S.gearEq = e;
                     X.askGear(slot, e);
@@ -5871,12 +6435,16 @@ function X.gearView(slot, d)
             end
         end
     end
-    X.group();
+    if setCtx == nil then X.group(); end
 
     if has('Separator') then imgui.Separator(); end
     local e = S.gearEq;
     if e == nil then
         dimText('Click a slot above to see the gear your squad has for it.');
+        return;
+    end
+    if setCtx ~= nil and e == 3 then
+        dimText('Ammunition is not part of a gear set: the rule "Ranged attack with ..." chooses it.');
         return;
     end
     if look and not LOOK_SLOTS[e] then
@@ -5889,17 +6457,25 @@ function X.gearView(slot, d)
         g = S.gear;
     end
 
-    colorText(C.gold, (look and 'Look: ' or 'Gear: ') .. (SLOT_LABEL[e + 1] or tostring(e)));
+    colorText(C.gold, (setCtx and ('"' .. setCtx.name .. '": ') or (look and 'Look: ' or 'Gear: ')) .. (SLOT_LABEL[e + 1] or tostring(e)));
     X.fit(84, 10);
-    if button(look and 'Real gear' or 'Take off', 'gpoff' .. slot, 84, 0) then
-        if look then
-            enqueue(string.format('/say !squad lockstyle %d off %s', slot, SLOT_KEY[e]));
+    if button(setCtx and 'No change' or (look and 'Real gear' or 'Take off'), 'gpoff' .. slot, 84, 0) then
+        if setCtx then
+            -- (1.81) the set no longer names this slot: the mate keeps there what it wears
+            X.draft:set(slot, setCtx.kind, e, 0, setCtx.items[e] or 0, d.hdr and d.hdr.job);
+            X.gearNote = nil;
+        elseif X.draft then
+            X.draftSet(slot, look, e, 0, d);   -- (1.80) into the draft: sent with Save
         else
-            enqueue(string.format('/say !squad unequip %d %s', slot, SLOT_KEY[e]));
+            if look then
+                enqueue(string.format('/say !squad lockstyle %d off %s', slot, SLOT_KEY[e]));
+            else
+                enqueue(string.format('/say !squad unequip %d %s', slot, SLOT_KEY[e]));
+            end
+            X.gearChanged(slot);
         end
-        X.gearChanged(slot);
     end
-    tooltip(look and 'Show the gear it really wears in this slot' or 'Leave this slot empty');
+    tooltip(setCtx and 'The set leaves this slot alone: the mate keeps there what it wears' or (look and 'Show the gear it really wears in this slot' or 'Leave this slot empty'));
     -- (1.46, the owner) a real search bar: names AND stats ("haste", "str", "acc"), and a sort choice
     S.gearFilter = S.gearFilter or { '' };
     if has('InputText') then
@@ -5936,6 +6512,8 @@ function X.gearView(slot, d)
 
     local wornId = nil;
     if look then wornId = ls[e] and ls[e].id or nil; else wornId = d.eqId and d.eqId[e] or nil; end
+    if X.draft then wornId = X.draft:idAt(slot, look and 'l' or 'e', e, wornId); end   -- (1.80) what the slot shows: the draft first
+    if setCtx then wornId = X.draft:idAt(slot, setCtx.kind, e, setCtx.items[e]); end   -- (1.81) the set's piece there
     local needle = tostring(S.gearFilter[1] or ''):lower():gsub('^%s+', ''):gsub('%s+$', '');
     -- (1.46, the owner: "hard to get an overview") a table: one row per piece (Lv, name, its stats on one line), filtered
     -- by name or stat, sorted, in a scrolling box; the worn piece is lit. The whole row is clicked.
@@ -5969,7 +6547,7 @@ function X.gearView(slot, d)
                     imgui.SameLine(px(6), 0);
                     dimText('Lv' .. tostring(item.level));
                     imgui.SameLine(nameX, 0);
-                    colorText(worn and C.gold or (C.text or C.dim), fit(row.name .. (worn and (look and '  (shown)' or '  (worn)') or ''), statX - nameX - px(8)));
+                    colorText(worn and C.gold or (C.text or C.dim), fit(row.name .. (worn and (setCtx and '  (in the set)' or (look and '  (shown)' or '  (worn)')) or ''), statX - nameX - px(8)));
                     imgui.SameLine(statX, 0);
                     local shown = row.shown or X.statsFirst(row.stats, needle);
                     dimText(fit(shown ~= '' and shown or '-', math.max(px(60), contentWidth() - px(8))));
@@ -5977,18 +6555,28 @@ function X.gearView(slot, d)
                     hit = button(string.format('Lv%d %s', item.level, row.name), 'gpi' .. slot .. '_' .. item.id .. '_' .. k, 0, 0, worn and 'on' or nil);
                 end
                 if hit and not worn then
-                    if look then
-                        enqueue(string.format('/say !squad lockstyle %d %d %s', slot, item.id, SLOT_KEY[e]));
+                    if setCtx then
+                        -- (1.81) into the set's draft
+                        X.draft:set(slot, setCtx.kind, e, { id = item.id, name = item.name, level = item.level }, setCtx.items[e] or 0, d.hdr and d.hdr.job);
+                        X.gearNote = nil;
+                    elseif X.draft then
+                        -- (1.80) into the draft: the slot shows it at once, nothing is sent before Save
+                        X.draftSet(slot, look, e, { id = item.id, name = item.name, level = item.level }, d);
                     else
-                        enqueue(string.format('/say !squad equip %d %d %s', slot, item.id, SLOT_KEY[e]));
+                        if look then
+                            enqueue(string.format('/say !squad lockstyle %d %d %s', slot, item.id, SLOT_KEY[e]));
+                        else
+                            enqueue(string.format('/say !squad equip %d %d %s', slot, item.id, SLOT_KEY[e]));
+                        end
+                        X.gearChanged(slot);
                     end
-                    X.gearChanged(slot);
                 end
                 -- (1.51) the tooltip's text is made only for the row under the mouse
                 if X.hovered() then
                     local stats = itemStatsText(item.id, item.name);
-                    tooltip((stats and (stats .. '\n\n') or '') .. (worn and (look and 'This is the look shown in this slot now.' or who .. ' wears this now.')
-                        or (look and 'Click to look like this (only the look; it shows at the next call)' or 'Click to put it on (it shows at the next call)')));
+                    local click = look and 'Click to look like this (only the look; it shows at the next call)' or 'Click to put it on (it shows at the next call)';
+                    if X.draft then click = look and 'Click to choose this look. Nothing is sent until you press Save.' or 'Click to choose it. Nothing is sent until you press Save.'; end
+                    tooltip((stats and (stats .. '\n\n') or '') .. (worn and (look and 'This is the look shown in this slot now.' or who .. ' wears this now.') or click));
                 end
             end
             if last < #rows then X.rowSpace(#rows - last, step, gapY); end
@@ -7769,9 +8357,18 @@ local function renderSheet()
     local flags = (G('ImGuiWindowFlags_NoCollapse') or 0);
     local fontPushed = X.pushFont();   -- (1.34) the text at this Size, laid out for it (see X.pushFont)
     local shown = imgui.Begin(title, S.sheetOpen, flags);
+    -- (1.80) closed with unsaved gear changes: the window stays and asks (Save and close, Close without saving, Keep editing)
+    if not S.sheetOpen[1] and X.draft and X.draft:count() > 0 then
+        S.sheetOpen[1] = true;
+        X.draftAsk = true;
+    end
     local ok, err = pcall(function ()
         if not shown then return; end
         scaleWindow();
+        if X.draft then
+            X.draftTick(now());
+            if X.draftAsk and X.draft:count() > 0 then X.draftPrompt(); else X.draftAsk = nil; end
+        end
         -- the first row, right below the title bar (the Gambits window has the same): the mate, as a list to pick
         -- another one from, then its jobs. The name in the list is the selected slot's; the jobs are the sheet's, and
         -- a sheet is only ever shown when it is that mate's (X.sheetShown).
