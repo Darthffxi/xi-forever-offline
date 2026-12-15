@@ -7,6 +7,7 @@
     "plume":     {"file": "plume.gif",     "finished": 5},
     "vaporwave": {"file": "vaporwave.gif", "finished": 4},
     "vows":      {"file": "vows.gif",      "finished": 5},
-    "vsr_*":     {"file": "vsr.gif",       "finished": 5}
+    "vsr_*":     {"file": "vsr.gif",       "finished": 5},
+    "starlight": {"file": "starlight.gif", "finished": 5}
   }
 }
