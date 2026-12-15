@@ -4549,6 +4549,12 @@ M.ENEMY_TARGETS = { TARGET = true, TRIGGER_SELF_ACTION_TARGET = true, ENEMY_ADD 
 function M.item_target_ok(name, target)
     local e = S.items and S.items.by and S.items.by[name or ''] or nil
     if e == nil then
+        -- (0.4.45, 2026-12-15, Discord Jaymz) the list is asked for again at every refresh of the mates, and only when a Use
+        -- item list is drawn: an Anima on the enemy was refused while it was away. Not known here: the server decides.
+        if M.cap('items2') and not (S.items and S.items.by and not S.items.loading) then
+            return true
+        end
+
         return target == 'SELF'
     end
 
