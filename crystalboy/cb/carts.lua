@@ -16,9 +16,9 @@ M.list = {
     [8112] = { name = 'Folk Recollection', titles = { 'FOREVERFOLKN GB' } },
 }
 
--- Only the main inventory counts: the Crystal Boy and the cartridge must be in your bag to play
--- (not in the Mog House safe, storage, satchel, sack, case or wardrobes).
-M.BAGS = { 0 }
+-- (2026-12-15, Hurami) the games are found in any bag: inventory, Mog Safe, Storage, Mog Locker, Mog Satchel, Mog Sack,
+-- Mog Case, Mog Safe 2 and the eight Mog Wardrobes (the app counts them the same way). Not the temporary items bag (3).
+M.BAGS = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }
 
 --- Merge extra settings (titles, new cartridges) from the user's cartridges.lua.
 function M.merge(extra)

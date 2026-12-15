@@ -288,7 +288,7 @@ local function cart_name(id) return (carts.list[id] and carts.list[id].name) or 
 local function open_window()
     if not char_name() then say('Log in to a character first.'); return false end
     if not refresh_owned().crystal_boy then
-        say('You need a Crystal Boy in your inventory to play.')
+        say('You need a Crystal Boy in one of your bags to play.')
         G.open[1] = false
         return false
     end
@@ -299,7 +299,7 @@ end
 --- Start the game on one of your cartridges.
 local function play_cart(id)
     if not open_window() then return end
-    if not G.owned.carts[id] then say('That cartridge must be in your inventory.'); return end
+    if not G.owned.carts[id] then say('You do not have that cartridge in any of your bags.'); return end
     if G.cart == id and G.game then return end
     rescan()
     local rom = carts.rom_for(id, G.roms)
@@ -626,7 +626,7 @@ local function split(s)
 end
 
 local HELP = {
-    '/cb                 open or close the Crystal Boy window (needs a Crystal Boy in your inventory)',
+    '/cb                 open or close the Crystal Boy window (needs a Crystal Boy in one of your bags)',
     'Use the Crystal Boy or a cartridge from your items to play.',
     '/cb list            your cartridges and the ROM files found',
     '/cb stop            stop the game (the save is written first)',
@@ -867,10 +867,10 @@ register('d3d_present', 'cb_present', function()
         G.next_own = now_s() + 5
         refresh_owned()
         if not G.owned.crystal_boy then
-            if G.game then stop_game(); say('The Crystal Boy is no longer in your inventory: the game was stopped and saved.') end
+            if G.game then stop_game(); say('The Crystal Boy is no longer in any of your bags: the game was stopped and saved.') end
             G.open[1] = false
         elseif G.cart and not G.owned.carts[G.cart] then
-            stop_game(); say('That cartridge is no longer in your inventory: the game was stopped and saved.')
+            stop_game(); say('That cartridge is no longer in any of your bags: the game was stopped and saved.')
         end
     end
     trace.log('present: input', 'p1', 40); trace.step('present: input')

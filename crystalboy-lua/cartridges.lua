@@ -7,11 +7,12 @@
 
 local M = {}
 
--- Crystalboy device item ID required in main inventory.
+-- Crystalboy device item ID (in any of the bags below).
 M.CRYSTAL_BOY = 8100
 
--- Only the main inventory bag counts for playability.
-M.BAGS = { 0 }
+-- (2026-12-15, Hurami) the games are found in any bag: inventory, Mog Safe, Storage, Mog Locker, Mog Satchel, Mog Sack,
+-- Mog Case, Mog Safe 2 and the eight Mog Wardrobes (the app counts them the same way). Not the temporary items bag (3).
+M.BAGS = { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }
 
 -- Cartridge registry.
 -- Each entry maps an FFXI item ID to one or more accepted ROM header titles.

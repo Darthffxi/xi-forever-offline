@@ -998,7 +998,7 @@ ashita.events.register('packet_out', 'cb_packet_out', function(e)
 
             local owned = scan_owned_items(get_inventory());
             if not owned.crystal_boy then
-                diag('m3.item_use', 'cartridge used but Crystal Boy device is not in main inventory');
+                diag('m3.item_use', 'cartridge used but no Crystal Boy device in any bag');
                 return;
             end
 
