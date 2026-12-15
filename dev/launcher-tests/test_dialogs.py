@@ -31,18 +31,17 @@ def press(root, label=None, key=None):
         if not box.winfo_viewable():
             root.after(20, go)
             return
-        stack = [box]
-        while stack:
-            widget = stack.pop()
-            if isinstance(widget, tk.Button) and key is not None:
-                widget.focus_force()
-                widget.update()
-                widget.event_generate(key)      # (a key goes to a widget in the box: the box's own binding answers)
-                return
-            if isinstance(widget, tk.Button) and widget.cget("text") == label:
-                widget.invoke()
-                return
-            stack.extend(widget.winfo_children())
+        canvas = next(c for c in box.winfo_children() if isinstance(c, tk.Canvas))
+        canvas.update()
+        if key is not None:
+            canvas.focus_force()
+            canvas.event_generate(key)          # (a key goes to a widget in the box: the box's own binding answers)
+            return
+        item = next(i for i in canvas.find_all() if canvas.type(i) == "text" and canvas.itemcget(i, "text") == label)
+        x, y = canvas.coords(item)
+        canvas.event_generate("<Motion>", x=int(x), y=int(y), warp=True)   # (the pointer goes there: the item is "current")
+        canvas.update()
+        canvas.event_generate("<ButtonRelease-1>", x=int(x), y=int(y))
     root.after(50, go)
 
 

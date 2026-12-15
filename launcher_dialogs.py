@@ -1,13 +1,14 @@
-"""(2026-12-15, the user: "Can we make these pop up windows more sexy? Like the launcher?") The launcher's own question and
-message boxes: the dark panel, the gold accent and the serif titles of the newer pages (launcher_widgets.py), in place of
-the desktop's plain grey boxes.
+"""(2026-12-15, the user: "Can we make these pop up windows more sexy? Like the launcher?" and then "make it look like the
+ffxi forever crystal gui") The launcher's own question and message boxes, drawn as the crystal pages are
+(launcher_crystal.py): the chamfered frame with its glowing corners, glass section bars, gem bullets and chamfered glass
+buttons, in the worn theme's colours (launcher_widgets.py), in place of the desktop's plain grey boxes.
 
 install() puts them in place of tkinter.messagebox's functions, so every messagebox.askyesno / showinfo / showwarning /
 showerror the launcher already has looks like the launcher, with nothing else to change. They take the same arguments
 and give the same answers. If a box can't be drawn (no window yet, Tk trouble), the desktop's own box is shown instead.
 
 Text in a box may use two bits of Markdown, as the release notes do: "## A heading" and "- a point". A long text
-scrolls inside the box instead of making it taller than the screen."""
+scrolls inside the box (wheel, or drag the gold bar) instead of making it taller than the screen. Ctrl+C copies it."""
 import re
 import tkinter as tk
 from tkinter import messagebox as _tk_messagebox
@@ -17,140 +18,238 @@ import launcher_widgets as w
 ORIGINAL = {name: getattr(_tk_messagebox, name) for name in ("showinfo", "showwarning", "showerror", "askyesno",
                                                               "askyesnocancel", "askokcancel", "askquestion",
                                                               "askretrycancel")}
-ICONS = {   # kind -> (the badge's colour, its sign)
-    "info": (w.GOLD, "i"),
-    "question": (w.GOLD, "?"),
-    "warning": ("#e09a3c", "!"),
-    "error": ("#d85a4f", "×"),
-}
+KINDS = {"info": None, "question": None, "warning": "#e09a3c", "error": "#d85a4f"}   # None = the theme's gold
 WIDTH = 470                 # the text's width, in pixels
-MOST_LINES = 18             # a longer text scrolls
+PAD = 30                    # from the frame to the text
+MOST_HEIGHT = 360           # a taller text scrolls
 _HEADING = re.compile(r"^\s*#{1,6}\s+(.*)$")
 _POINT = re.compile(r"^(\s*)[-*]\s+(.*)$")
 
 
-def _parent_of(options):
-    parent = options.get("parent")
-    if parent is not None:
-        return parent
-    return tk._default_root
+def _rgb(colour):
+    colour = colour.lstrip("#")
+    return tuple(int(colour[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def _badge(parent, kind):
-    colour, sign = ICONS.get(kind, ICONS["info"])
-    size = 40
-    canvas = tk.Canvas(parent, width=size, height=size, bg=w.PANEL, highlightthickness=0)
-    canvas.create_oval(2, 2, size - 2, size - 2, outline=colour, width=2)
-    canvas.create_text(size / 2, size / 2 + 1, text=sign, fill=colour, font=(w.UI_FONT, 17, "bold"))
-    return canvas
+def mix(a, b, t):
+    """Colour a moved toward b by t (0..1), as #rrggbb (as launcher_crystal.mix)."""
+    return "#" + "".join(f"{int(round(x + (y - x) * t)):02x}" for x, y in zip(_rgb(a), _rgb(b)))
 
 
-def _fill(text, message):
-    """The message into a Text box: '## heading' lines in gold, '- point' lines as bullets."""
-    text.tag_configure("body", foreground=w.FG, font=(w.UI_FONT, 10))
-    text.tag_configure("heading", foreground=w.GOLD, font=(w.UI_FONT, 10, "bold"), spacing1=8, spacing3=3)
-    text.tag_configure("point", foreground=w.FG, font=(w.UI_FONT, 10), lmargin1=6, lmargin2=20, spacing3=2)
-    for line in str(message or "").split("\n"):
+class Art:
+    """The crystal pages' glass (launcher_crystal.glass), drawn with canvas shapes so it needs no Pillow: a colour fading
+    over the box's background from the left to the right, an optional edge, a line at the bottom, chamfered corners."""
+
+    STRIPS = 28
+
+    def __init__(self, base):
+        self.base = base
+
+    def draw(self, canvas, x, y, size, colour, a0, a1, edge=None, edge_alpha=0, bottom=None, chamfer=0):
+        width, height = size
+        items = []
+        if chamfer:
+            fill = mix(self.base, colour, (a0 + a1) / 510.0)
+            c = chamfer
+            points = (x + c, y, x + width, y, x + width, y + height - c, x + width - c, y + height, x, y + height, x, y + c)
+            outline = mix(fill, edge, edge_alpha / 255.0) if edge else ""
+            items.append(canvas.create_polygon(points, fill=fill, outline=outline))
+            # (the glass's sheen: the top half a touch lighter)
+            sheen = (x + c, y + 1, x + width - 1, y + 1, x + width - 1, y + height // 2, x + 1, y + height // 2, x + 1, y + c)
+            items.append(canvas.create_polygon(sheen, fill=mix(fill, "#ffffff", 0.06), outline=""))
+            return items
+        strips = max(1, min(self.STRIPS, width))
+        for i in range(strips):
+            left = x + width * i // strips
+            right = x + width * (i + 1) // strips
+            alpha = a0 + (a1 - a0) * i / max(1, strips - 1)
+            items.append(canvas.create_rectangle(left, y, right, y + height, outline="",
+                                                 fill=mix(self.base, colour, alpha / 255.0)))
+        if bottom is not None:
+            for i in range(strips):
+                left = x + width * i // strips
+                right = x + width * (i + 1) // strips
+                alpha = bottom[1] * (1 - i / max(1, strips - 1))
+                items.append(canvas.create_line(left, y + height - 1, right, y + height - 1,
+                                                fill=mix(self.base, bottom[0], alpha / 255.0)))
+        if edge is not None and edge_alpha:
+            items.append(canvas.create_rectangle(x, y, x + width - 1, y + height - 1,
+                                                 outline=mix(self.base, edge, edge_alpha / 255.0)))
+        return items
+
+
+def _font(widget, size, bold=False):
+    from tkinter import font as tkfont
+    return tkfont.Font(widget, family=w.UI_FONT, size=size, weight="bold" if bold else "normal")
+
+
+def _body(canvas, art, message, width, colours):
+    """The message onto canvas: '## heading' lines on a glass bar, '- point' lines with a gem, the rest as text.
+    Returns the height it takes."""
+    fg, dim, glow = colours
+    f_text, f_head = _font(canvas, 10), _font(canvas, 9, bold=True)
+    y, after_heading = 4, False
+    lines = str(message or "").split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    for line in lines:
         heading = _HEADING.match(line)
         point = _POINT.match(line)
+        if not line.strip():
+            if not after_heading:
+                y += 9
+            continue
+        after_heading = False
         if heading:
-            text.insert("end", heading.group(1).strip() + "\n", "heading")
+            y += 4
+            art.draw(canvas, 0, y, (width, 26), glow, 60, 0, bottom=(glow, 90))
+            canvas.create_text(10, y + 13, text=heading.group(1).strip().upper(), anchor="w", font=f_head,
+                               fill=mix(fg, glow, 0.25))
+            y += 34
+            after_heading = True
         elif point:
-            text.insert("end", "•  " + point.group(2) + "\n", "point")
+            item = canvas.create_text(24, y, text=point.group(2), anchor="nw", font=f_text, fill=fg, width=width - 28)
+            mid = y + f_text.metrics("linespace") // 2
+            canvas.create_polygon(12, mid - 4, 16, mid, 12, mid + 4, 8, mid, fill=glow, outline="")
+            y = canvas.bbox(item)[3] + 4
         else:
-            text.insert("end", line + "\n", "body")
-    text.delete("end-2c", "end-1c")      # (no empty line at the bottom)
-
-
-def _measure(widget, words, bold=False):
-    try:
-        from tkinter import font as tkfont
-        return max(1, tkfont.Font(widget, font=(w.UI_FONT, 10, "bold" if bold else "normal")).measure(words))
-    except tk.TclError:
-        return max(1, 7 * len(words))
-
-
-def _lines(widget, message):
-    """How many lines the message takes at WIDTH, wrapped as the Text box wraps it (a little room for headings)."""
-    count = 0
-    for line in str(message or "").split("\n"):
-        heading = _HEADING.match(line)
-        point = _POINT.match(line)
-        if heading:
-            count += 1 + (2 * _measure(widget, heading.group(1), bold=True)) // (WIDTH * 2) + 1
-        elif point:
-            count += 1 + _measure(widget, "\u2022  " + point.group(2)) // (WIDTH - 24)
-        else:
-            count += 1 + _measure(widget, line) // WIDTH
-    return max(1, count + count // 10)   # (the room the headings and points take between lines)
+            item = canvas.create_text(2, y, text=line, anchor="nw", font=f_text, fill=fg, width=width - 4)
+            y = canvas.bbox(item)[3] + 3
+    return y + 4
 
 
 def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=None, heading=None, note=None):
-    """A launcher-styled box. buttons: [(label, answer), ...], left to right; the last is the gold one unless default
-    names another answer. cancel: the answer for Escape and the window's close button. heading: a line in large serif
-    type above the message (the title when not given). note: a small framed line under it, such as a download size.
+    """A crystal-styled box. buttons: [(label, answer), ...], left to right; the last is the gold one unless default
+    names another answer. cancel: the answer for Escape and the window's close button. heading: the large line at the
+    top (the title when not given). note: a small framed line under it, such as a download size.
     Returns the answer of the button pressed."""
     master = parent if parent is not None else tk._default_root
     if master is None:
         raise tk.TclError("no window to show a box over")
+    bg, panel, fg, dim = w.BG, w.PANEL, w.FG, w.DIM
+    glow = KINDS.get(kind) or w.GOLD
+    core = "#ffffff"
     top = tk.Toplevel(master)
     top.withdraw()
     top.title(title or "XI: Forever Offline")
-    top.configure(bg=w.GOLD_DIM)
+    top.configure(bg=bg)
     top.resizable(False, False)
     try:
         top.transient(master.winfo_toplevel())
     except tk.TclError:
         pass
+    art = Art(bg)
     answer = {"value": cancel}
 
     def choose(value):
         answer["value"] = value
         top.destroy()
 
-    frame = tk.Frame(top, bg=w.PANEL)
-    frame.pack(fill="both", expand=True, padx=1, pady=1)
-    tk.Frame(frame, bg=ICONS.get(kind, ICONS["info"])[0], height=3).pack(fill="x")
-    head = tk.Frame(frame, bg=w.PANEL)
-    head.pack(fill="x", padx=20, pady=(16, 6))
-    _badge(head, kind).pack(side="left", anchor="n")
-    words = tk.Frame(head, bg=w.PANEL)
-    words.pack(side="left", fill="x", expand=True, padx=(14, 0))
-    tk.Label(words, text=heading or title or "", bg=w.PANEL, fg=w.PARCH, font=w.head_font(top, 15), anchor="w",
-             justify="left", wraplength=WIDTH - 60).pack(anchor="w")
+    full = WIDTH + 2 * PAD
+    cv = tk.Canvas(top, width=full, height=200, bg=bg, highlightthickness=0, bd=0)
+    cv.pack()
+    # the heading, with a gem in front
+    y = PAD + 2
+    f_title = _font(cv, 16)
+    item = cv.create_text(PAD + 22, y, text=heading or title or "", anchor="nw", font=f_title, fill=fg,
+                          width=WIDTH - 22)
+    gem = (PAD + 6, y + f_title.metrics("linespace") // 2)
+    cv.create_polygon(gem[0], gem[1] - 8, gem[0] + 6, gem[1], gem[0], gem[1] + 8, gem[0] - 6, gem[1], fill=glow,
+                      outline=core)
+    y = cv.bbox(item)[3] + 6
     if note:
-        w.chip(words, note, bg=w.PANEL).pack(anchor="w", pady=(6, 0))
+        f_note = _font(cv, 8)
+        nw = f_note.measure(note) + 18
+        cv.create_rectangle(PAD + 22, y, PAD + 22 + nw, y + 20, outline=mix(bg, glow, 0.55), fill=mix(bg, glow, 0.08))
+        cv.create_text(PAD + 22 + nw // 2, y + 10, text=note, font=f_note, fill=glow)
+        y += 28
+    y += 8
 
-    body = tk.Frame(frame, bg=w.PANEL)
-    body.pack(fill="both", expand=True, padx=(20, 14), pady=(4, 0))
-    text = tk.Text(body, bg=w.PANEL, fg=w.FG, font=(w.UI_FONT, 10), relief="flat", bd=0, highlightthickness=0, wrap="word",
-                   width=1, height=1, cursor="arrow", padx=0, pady=4, selectbackground=w.LINE, insertwidth=0)
-    _fill(text, message)
-    text.configure(width=WIDTH // _measure(top, "0"))
-    text.pack(side="left", fill="both", expand=True)
-    lines = _lines(top, message)
-    text.configure(height=max(1, min(lines, MOST_LINES)), state="disabled")
-    if lines > MOST_LINES:
-        bar = tk.Scrollbar(body, command=text.yview, bg=w.PANEL2, troughcolor=w.PANEL, activebackground=w.LINE,
-                           highlightthickness=0, bd=0, relief="flat", width=10)
-        text.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y", padx=(6, 0))
+    # the message: on its own canvas, so a long one scrolls
+    inner = WIDTH - 14
+    body = tk.Canvas(cv, width=inner, height=10, bg=bg, highlightthickness=0, bd=0)
+    tall = _body(body, art, message, inner, (fg, dim, glow))
+    shown = min(tall, MOST_HEIGHT)
+    body.configure(height=shown, scrollregion=(0, 0, inner, tall))
+    cv.create_window(PAD, y, window=body, anchor="nw")
+    if tall > shown:
+        track_x = PAD + WIDTH - 4
+        cv.create_line(track_x, y, track_x, y + shown, fill=mix(bg, glow, 0.18), width=2)
+        thumb = cv.create_line(track_x, y, track_x, y + 20, fill=glow, width=4, capstyle="round")
 
-    tk.Frame(frame, bg=w.BORDER, height=1).pack(fill="x", padx=20, pady=(12, 0))
-    bar = tk.Frame(frame, bg=w.PANEL)
-    bar.pack(fill="x", padx=20, pady=(10, 16))
+        def moved(first, last):
+            first, last = float(first), float(last)
+            cv.coords(thumb, track_x, y + 3 + first * (shown - 6), track_x, y + 3 + last * (shown - 6))
+
+        body.configure(yscrollcommand=moved)
+        moved(0, shown / tall)
+
+        def wheel(event):
+            step = -1 if (getattr(event, "num", 0) == 4 or getattr(event, "delta", 0) > 0) else 1
+            body.yview_scroll(step * 3, "units")
+
+        def drag(event):
+            body.yview_moveto(max(0.0, min(1.0, (event.y - y) / float(shown) - (shown / tall) / 2)))
+
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            top.bind(sequence, wheel)
+        cv.tag_bind(thumb, "<B1-Motion>", drag)
+        cv.tag_bind(thumb, "<Enter>", lambda e: cv.configure(cursor="hand2"))
+        cv.tag_bind(thumb, "<Leave>", lambda e: cv.configure(cursor=""))
+    y += shown + 16
+
+    # a light line, then the buttons, right to left
+    art.draw(cv, PAD, y, (WIDTH, 1), glow, 0, 150)
+    y += 16
+    f_button = _font(cv, 10, bold=True)
     primary = default if default is not None else buttons[-1][1]
-    first = None
+    right = PAD + WIDTH
     for label, value in reversed(buttons):
-        button = w.button(bar, label, lambda v=value: choose(v), primary=(value == primary))
-        button.configure(padx=20, pady=6, highlightthickness=0)
-        button.pack(side="right", padx=(8, 0))
-        if value == primary:
-            first = button
+        bw = max(86, f_button.measure(label) + 40)
+        lit = value == primary
+        tag = f"button{right}"
+        for state, (colour, a0, a1, edge_alpha) in (("rest", (mix(panel, glow, 0.45 if lit else 0.12), 245, 215, 200 if lit else 70)),
+                                                    ("hover", (mix(panel, glow, 0.65 if lit else 0.28), 250, 230, 230))):
+            for part in art.draw(cv, right - bw, y, (bw, 32), colour, a0, a1, edge=glow, edge_alpha=edge_alpha, chamfer=8):
+                cv.itemconfigure(part, tags=(tag, f"{tag}-{state}"), state="normal" if state == "rest" else "hidden")
+        cv.create_text(right - bw // 2, y + 16, text=label, font=f_button, fill=fg if lit else mix(fg, bg, 0.15),
+                       tags=(tag,))
+
+        def enter(_event, t=tag):
+            cv.itemconfigure(f"{t}-rest", state="hidden")
+            cv.itemconfigure(f"{t}-hover", state="normal")
+            cv.configure(cursor="hand2")
+
+        def leave(_event, t=tag):
+            cv.itemconfigure(f"{t}-hover", state="hidden")
+            cv.itemconfigure(f"{t}-rest", state="normal")
+            cv.configure(cursor="")
+
+        cv.tag_bind(tag, "<Enter>", enter)
+        cv.tag_bind(tag, "<Leave>", leave)
+        cv.tag_bind(tag, "<ButtonRelease-1>", lambda e, v=value: choose(v))
+        right -= bw + 10
+    height = y + 32 + PAD - 4
+
+    # the crystal frame: chamfered at the top left and bottom right, a glowing dot at each corner
+    x0, y0, x1, y1, c = 10, 10, full - 10, height - 10, 14
+    cv.create_line(x0 + c, y0, x1, y0, x1, y1 - c, x1 - c, y1, x0, y1, x0, y0 + c, x0 + c, y0,
+                   fill=mix(bg, glow, 0.45))
+    for x, yy in ((x0, y0 + 12), (x1, y0), (x1 - 12, y1), (x0, y1)):
+        cv.create_oval(x - 4, yy - 4, x + 4, yy + 4, fill=mix(bg, glow, 0.40), outline="")
+        cv.create_oval(x - 2, yy - 2, x + 2, yy + 2, fill=core, outline="")
+    cv.configure(height=height)
+
     top.protocol("WM_DELETE_WINDOW", lambda: choose(cancel))
     top.bind("<Escape>", lambda e: choose(cancel))
     top.bind("<Return>", lambda e: choose(primary))
     top.bind("<KP_Enter>", lambda e: choose(primary))
+
+    def copy(_event=None):
+        top.clipboard_clear()
+        top.clipboard_append(f"{heading or title or ''}\n\n{message or ''}".strip())
+
+    top.bind("<Control-c>", copy)
 
     top.update_idletasks()
     width, height = top.winfo_reqwidth(), top.winfo_reqheight()
@@ -171,15 +270,21 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         top.grab_set()
     except tk.TclError:
         pass                    # (another window holds the grab: the box still waits for its answer)
-    if first is not None:
-        first.focus_set()
+    top.focus_force()
     master.wait_window(top)
     return answer["value"]
 
 
+def _parent_of(options):
+    parent = options.get("parent")
+    if parent is not None:
+        return parent
+    return tk._default_root
+
+
 def _kind(options, fallback):
     icon = str(options.get("icon") or fallback)
-    return icon if icon in ICONS else fallback
+    return icon if icon in KINDS else fallback
 
 
 def _box(name, buttons, kind, cancel, answer=lambda got: got):
