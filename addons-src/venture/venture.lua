@@ -367,14 +367,15 @@ end
 -- the app's look (its Dark Fantasy colours) and words
 -----------------------------------------------------------------------
 local TH = {
-    ink = '#E9E2D0', dim = '#A89F8E', link = '#D9B66A', err = '#F08070', good = '#9BC78A',
-    back = 'rgba(10,6,18,0.96)', winBg = 'rgba(14,9,24,0.94)', paneBg = 'rgba(5,3,10,0.6)', paneEdge = '#5A4626',
-    rowLine = 'rgba(232,200,120,0.12)', rowPressed = 'rgba(138,106,46,0.28)', rowHover = 'rgba(138,106,46,0.12)', title = '#E8C878',
-    btn = { '#3A2350', '#2A1A3E', '#1A0F28' }, btnEdge = '#8A6A2E', btnText = '#E8C878',
-    primary = { '#E8C878', '#B8903E', '#7A5A1E' }, primaryEdge = '#F3DFA0', primaryText = '#1A0F06',
-    off = { '#241A2E', '#18101F' }, offText = '#6E6478',
-    on = '#B8903E', onEdge = '#F3DFA0', onText = '#1A0F06',
-    barBg = 'rgba(0,0,0,0.5)', barFill = '#B8903E',
+    ink = '#F0EDE2', dim = '#B5BFD2', link = '#F0CC83', err = '#F08070', good = '#9BC78A',
+    back = 'rgba(6,12,30,0.97)', winBg = 'rgba(12,20,45,0.96)', paneBg = 'rgba(4,9,28,0.64)', paneEdge = '#7184AB',
+    rowLine = 'rgba(175,195,231,0.18)', rowPressed = 'rgba(102,145,208,0.36)', rowHover = 'rgba(102,145,208,0.17)', title = '#F5D693',
+    btn = { '#41578E', '#273D73', '#182956' }, btnEdge = '#A3B2D5', btnText = '#F5D693',
+    primary = { '#F5D693', '#D6AE64', '#B38B48' }, primaryEdge = '#F3DFA0', primaryText = '#1A0F06',
+    off = { '#26314B', '#161F38' }, offText = '#9BA6BA',
+    on = '#D6AE64', onEdge = '#F3DFA0', onText = '#1A0F06',
+    barBg = 'rgba(0,0,0,0.5)', barFill = '#D6AE64',
+    silver = '#A8B4CF', gilt = '#E6C477', midnight = { '#263E69', '#091331' }, pearl = '#E9ECF7',
 };
 local RACE = { 'Hume', 'Hume', 'Elvaan', 'Elvaan', 'Tarutaru', 'Tarutaru', 'Mithra', 'Galka' };
 local JOBS = Stage.JOBS;
@@ -569,19 +570,25 @@ local function card(x, y, w, title, opts, draw)
     end
     if not gfx.dry and h > 0 then
         gfx.rect(x, y, x + w, y + h, gfx.col(TH.paneEdge), 8);
-        gfx.rect(x + 1, y + 1, x + w - 1, y + h - 1, gfx.col('#0E0918'), 7);
+        gfx.rect(x + 1, y + 1, x + w - 1, y + h - 1, gfx.col(TH.winBg), 7);
         if over then gfx.rect(x + 1, y + 1, x + w - 1, y + h - 1, gfx.col(TH.rowHover), 7); end
         if titleH > 0 then
+            gfx.vgrad(x + 2, y + 2, x + w - 2, y + titleH, TH.midnight, nil, 10);
+            local dx, dy = x + px(12), y + math.floor(titleH / 2);
+            for j = -3, 3 do
+                local r = 3 - math.abs(j);
+                gfx.rect(dx - r, dy + j, dx + r + 1, dy + j + 1, gfx.col(TH.title));
+            end
             local size = px(12.5);                 -- (the app's titles are in Cinzel, whose small letters are small capitals)
             title = title:upper();
-            local room = w - px(24);
+            local room = w - px(34);
             if opts.right then
                 local rw = gfx.width(opts.right, small());
                 gfx.text(x + w - px(10) - rw, y + (titleH - small()) / 2, gfx.col(TH.dim), opts.right, small());
                 room = room - rw - px(10);
             end
             if opts.close then room = room - px(26); end
-            gfx.text(x + px(12), y + (titleH - size) / 2, gfx.col(TH.title), gfx.fit(title, size, room, true), size, true);
+            gfx.text(x + px(22), y + (titleH - size) / 2, gfx.col(TH.title), gfx.fit(title, size, room, true), size, true);
             gfx.rect(x + 1, y + titleH, x + w - 1, y + titleH + 1, gfx.col(TH.rowLine));
         end
     end
@@ -602,22 +609,6 @@ local function card(x, y, w, title, opts, draw)
     local total = 1 + titleH + (titleH > 0 and 1 or 0) + pad + inner + pad + 1;
     if gfx.dry then U.heights[id] = total; end
     return total;
-end
-
--- the corners of a picture rounded off with the colour behind it
-local function roundOff(x0, y0, x1, y1, r, colour)
-    if gfx.dry then return; end
-    local c = gfx.col(colour);
-    for i = 0, r - 1 do
-        local dy = r - i - 0.5;
-        local cut = math.ceil(r - math.sqrt(math.max(0, r * r - dy * dy)));
-        if cut > 0 then
-            gfx.rect(x0, y0 + i, x0 + cut, y0 + i + 1, c);
-            gfx.rect(x1 - cut, y0 + i, x1, y0 + i + 1, c);
-            gfx.rect(x0, y1 - i - 1, x0 + cut, y1 - i, c);
-            gfx.rect(x1 - cut, y1 - i - 1, x1, y1 - i, c);
-        end
-    end
 end
 
 -- a small middle dot between two pieces of text (drawn: every font has a square)
@@ -707,29 +698,44 @@ local function report(x, y, w, v)
     };
     return card(x, y, w, 'Report: ' .. names(v.mates), { close = function() V.report = nil; end }, function(bx, by, bw)
         local at = by;
-        local gap = px(4);
-        local cw = math.floor((bw - gap) / 2);
-        local ch = 0;
-        for i, s in ipairs(stills) do
-            local sx = bx + ((i - 1) % 2) * (cw + gap);
-            local sy = at + math.floor((i - 1) / 2) * (ch + gap);
-            ch = scene(sx, sy, cw, v, { camps = camps, anyCamp = V.camps.first, events = events, sec = s[2], over = s[3] == 'home',
-                mates = v.mates, party = v.party, still = s[3], label = s[1] });
+        local res = v.results or { exp = {}, levels = {}, items = {} };
+        local exp, items = 0, 0;
+        for _, value in ipairs(res.exp or {}) do exp = exp + value; end
+        for _, item in ipairs(res.items or {}) do items = items + (item[2] or 1); end
+        local title = (camps[v.camp] and camps[v.camp].title) or v.camp or 'Venture';
+        local summary = { { '+' .. n(exp) .. ' total exp  /  ' .. n(res.gil or 0) .. ' gil  /  ' .. n(items) .. ' items', TH.pearl } };
+        local th = lineH(body()) + px(2);
+        local sh = th + flow(summary, small(), bw - px(20)).h + px(14);
+        if not gfx.dry then
+            gfx.vgrad(bx, at, bx + bw, at + sh, TH.midnight);
+            gfx.frame(bx, at, bx + bw, at + sh, gfx.col(TH.silver));
+            gfx.text(bx + px(10), at + px(7), gfx.col('#F4D795'), gfx.fit(title, body(), bw - px(20), true), body(), true);
+            para(bx + px(10), at + px(7) + th, bw - px(20), summary, small());
         end
-        at = at + 2 * ch + gap + px(8);
-
-        -- what happened
-        local story = v.story or {};
-        local sh = px(8);
-        for _, line in ipairs(story) do sh = sh + flow({ { line } }, body(), bw - px(16)).h + px(4); end
-        sh = sh + px(4);
-        pane(bx, at, bw, sh);
-        local ty = at + px(8);
-        for _, line in ipairs(story) do ty = ty + para(bx + px(8), ty, bw - px(16), { { line } }, body()) + px(4); end
-        at = at + sh;
+        at = at + sh + px(8);
+        -- Captions use the UI font, outside the picture, even at the smallest scene size.
+        local gap = px(6);
+        local cols = bw < px(250) and 1 or 2;
+        local cw = math.floor((bw - gap * (cols - 1)) / cols);
+        local captionH = lineH(small()) + px(8);
+        local ch = cw / Stage.W * Stage.H + captionH;
+        for i, s in ipairs(stills) do
+            local sx = bx + ((i - 1) % cols) * (cw + gap);
+            local sy = at + math.floor((i - 1) / cols) * (ch + gap);
+            local cy = sy + scene(sx, sy, cw, v, { camps = camps, anyCamp = V.camps.first, events = events, sec = s[2], over = s[3] == 'home',
+                mates = v.mates, party = v.party, still = s[3] });
+            if not gfx.dry then
+                gfx.rect(sx, cy, sx + cw, cy + captionH, gfx.col('#0D1D3D'));
+                local ty = cy + (captionH - small()) / 2;
+                local num = string.format('%02d', i);
+                local offset = px(14) + gfx.width(num, small(), true);
+                gfx.text(sx + px(7), ty, gfx.col(TH.gilt), num, small(), true);
+                gfx.text(sx + offset, ty, gfx.col(TH.pearl), gfx.fit(s[1], small(), cw - offset - px(5)), small());
+            end
+        end
+        at = at + (4 / cols) * (ch + gap) - gap;
 
         at = at + strip(bx, at, bw, 'What they brought home');
-        local res = v.results or { exp = {}, levels = {}, items = {} };
         local rows = {};
         for i, m in ipairs(v.mates) do
             local spans = { { m.name, nil, true }, { ': +' .. n(res.exp[i] or 0) .. ' exp' } };
@@ -742,8 +748,8 @@ local function report(x, y, w, v)
         for _, it in ipairs(res.items or {}) do
             rows[#rows + 1] = { item = it[1], spans = { { tostring(it[3] or ('item ' .. tostring(it[1]))) .. ((it[2] or 1) > 1 and (' x' .. tostring(it[2])) or '') } } };
         end
-        local last = v.applied and 'Already in your game: exp and gil to the squad and you, items in your delivery box.'
-            or 'Arrives in your game in a moment (the launcher hands it over while you play): exp and gil straight away, items in your delivery box.';
+        local last = v.applied and 'Already in your game (EXP and gil). Some items wait for the next PLAY, depending on your storage settings.'
+            or 'Arrives in your game through the launcher. Items may go to the Ephemeral Moogle, XITrove or the delivery box.';
         local icon = px(20);
         local ph = px(8);
         for _, r in ipairs(rows) do
@@ -751,7 +757,7 @@ local function report(x, y, w, v)
         end
         ph = ph + px(6) + flow({ { last, TH.dim } }, small(), bw - px(16)).h + px(8);
         pane(bx, at, bw, ph);
-        ty = at + px(8);
+        local ty = at + px(8);
         for _, r in ipairs(rows) do
             local off = r.item and (icon + px(6)) or 0;
             if r.item and not gfx.dry then
@@ -764,6 +770,17 @@ local function report(x, y, w, v)
         ty = ty + px(6);
         para(bx + px(8), ty, bw - px(16), { { last, TH.dim } }, small());
         at = at + ph + px(8);
+
+        local story = v.story or {};
+        if #story > 0 then
+            at = at + strip(bx, at, bw, 'Field notes');
+            local storyH = px(12);
+            for _, line in ipairs(story) do storyH = storyH + flow({ { line } }, body(), bw - px(16)).h + px(4); end
+            pane(bx, at, bw, storyH);
+            ty = at + px(8);
+            for _, line in ipairs(story) do ty = ty + para(bx + px(8), ty, bw - px(16), { { line } }, body()) + px(4); end
+            at = at + storyH + px(8);
+        end
 
         if button('reportback', 'Back', bx, at, nil, nil) then V.report = nil; end
         at = at + px(26);
@@ -839,7 +856,7 @@ local function screen(x, y, w)
 
     local intro = { { 'Send squad mates out to level at the real exp camps of the era while you do something else. They earn ' },
         { n(st.expPerHour or 3000) .. ' exp an hour', nil, true },
-        { ', plus whatever the camp drops. It all arrives in your game: exp and gil when you\'re logged in, items in your delivery box.' } };
+        { ', plus whatever the camp drops. It all arrives in your game: exp and gil when you\'re logged in, items according to your storage settings.' } };
 
     if #mine == 0 then
         at = at + card(x, at, w, 'Ventures', nil, function(bx, by, bw)
@@ -932,7 +949,7 @@ local function screen(x, y, w)
                 local tw = dottedWidth(tally, small());
                 if not gfx.dry then
                     gfx.text(ux, uy, gfx.col(TH.ink), gfx.fit(names(v.mates), body(), uw - tw - px(8), true), body(), true);
-                    dotted(ux + uw - tw, uy + (body() - small()) / 2, tally, small(), TH.ink);
+                    dotted(ux + uw - tw, uy + (body() - small()) / 2, tally, small(), TH.title);
                 end
                 uy = uy + lineH(body()) + px(4);
                 if V.confirm == v.id then
@@ -995,7 +1012,8 @@ local function screen(x, y, w)
             local y2 = by;
             if #home > 0 then
                 y2 = y2 + strip(bx, y2, bw, 'Who goes', 'one, or several together');
-                local rowH = px(30);
+                local badge = px(40);
+                local rowH = badge + px(12);
                 pane(bx, y2, bw, rowH * #home);
                 for i, m in ipairs(home) do
                     local ry = y2 + (i - 1) * rowH;
@@ -1011,16 +1029,26 @@ local function screen(x, y, w)
                         local s = px(16);
                         local tx, ty = bx + px(10), ry + (rowH - s) / 2;
                         gfx.rect(tx, ty, tx + s, ty + s, gfx.col(on and TH.onEdge or TH.dim), 4);
-                        gfx.rect(tx + 1.5, ty + 1.5, tx + s - 1.5, ty + s - 1.5, on and gfx.col(TH.on) or gfx.col('#0E0918'), 3);
+                        gfx.rect(tx + 1.5, ty + 1.5, tx + s - 1.5, ty + s - 1.5, on and gfx.col(TH.on) or gfx.col(TH.winBg), 3);
                         if on then                      -- a tick, drawn
                             local c = gfx.col(TH.onText);
                             for k = 0, px(3) do gfx.rect(tx + px(3.5) + k, ty + px(7.5) + k, tx + px(3.5) + k + 2, ty + px(7.5) + k + 2, c); end
                             for k = 0, px(6) do gfx.rect(tx + px(6.5) + k, ty + px(10.5) - k, tx + px(6.5) + k + 2, ty + px(10.5) - k + 2, c); end
                         end
-                        local info = { RACE[m.race] or '?', (JOBS[m.job] or '?') .. tostring(m.level) };
-                        local iw = dottedWidth(info, small());
-                        gfx.text(tx + s + px(10), ry + (rowH - body()) / 2, gfx.col(TH.ink), gfx.fit(m.name, body(), bw - s - iw - px(40), true), body(), true);
-                        dotted(bx + bw - px(10) - iw, ry + (rowH - small()) / 2, info, small(), TH.ink);
+                        local job = JOBS[m.job] or '?';
+                        local left, top = tx + s + px(10), ry + (rowH - badge) / 2;
+                        gfx.vgrad(left, top, left + badge, top + badge, TH.midnight, nil, 8);
+                        gfx.frame(left, top, left + badge, top + badge, gfx.col(on and TH.gilt or TH.silver));
+                        -- Only selected mates load a sprite. The texture cache can empty when nobody is picked.
+                        if not on or not Stage.portrait(left, top, badge, m) then
+                            local size = tiny();
+                            gfx.text(left + (badge - gfx.width(job, size, true)) / 2, top + (badge - size) / 2, gfx.col(TH.pearl), job, size, true);
+                        end
+                        local info = { RACE[m.race] or '?', job .. ' Lv.' .. tostring(m.level) };
+                        local nameX = left + badge + px(10);
+                        local nameY = ry + (rowH - lineH(body()) - lineH(small())) / 2;
+                        gfx.text(nameX, nameY, gfx.col(on and TH.title or TH.ink), gfx.fit(m.name, body(), bx + bw - nameX - px(8), true), body(), true);
+                        dotted(nameX, nameY + lineH(body()), info, small(), TH.dim);
                     end
                 end
                 y2 = y2 + rowH * #home + px(8);
@@ -1037,13 +1065,18 @@ local function screen(x, y, w)
                 y2 = y2 + strip(bx, y2, bw, solo and 'Where' or 'Which camp', solo and ('solo hunting below level ' .. tostring(partyFrom)) or nil);
                 -- the camps: a round box, the camp and where it is, its monsters under it
                 local heights, total = {}, 0;
-                local tw = bw - px(46);
+                local thumbW = bw >= px(270) and px(62) or 0;
+                local thumbH = px(36);
+                local textX = bx + px(36) + (thumbW > 0 and thumbW + px(10) or 0);
+                local tw = bx + bw - textX - px(10);
+                local thumbs = {};
+                local function detail(c) return string.format('%s, Lv %d-%d', c.spot, c.lo, c.hi); end
                 for i, c in ipairs(fits) do
                     local mobs = {};
                     for _, m in ipairs(c.mobs or {}) do mobs[#mobs + 1] = m.name; end
                     c._mobs = table.concat(mobs, ', ');
-                    heights[i] = px(8) + flow({ { c.title, nil, true }, { string.format(' (%s, Lv %d-%d)', c.spot, c.lo, c.hi) } }, body(), tw).h
-                        + flow({ { c._mobs, TH.dim } }, small(), tw, 2).h + px(8);
+                    heights[i] = px(16) + math.max(thumbH, flow({ { c.title, nil, true } }, body(), tw).h
+                        + flow({ { detail(c) } }, small(), tw).h + flow({ { c._mobs, TH.dim } }, small(), tw, 2).h);
                     total = total + heights[i];
                 end
                 pane(bx, y2, bw, total);
@@ -1061,12 +1094,16 @@ local function screen(x, y, w)
                         local s = px(16);
                         local tx, ty = bx + px(10), ry + (heights[i] - s) / 2;
                         gfx.rect(tx, ty, tx + s, ty + s, gfx.col(on and TH.onEdge or TH.dim), s / 2);
-                        gfx.rect(tx + 1.5, ty + 1.5, tx + s - 1.5, ty + s - 1.5, on and gfx.col(TH.on) or gfx.col('#0E0918'), s / 2);
+                        gfx.rect(tx + 1.5, ty + 1.5, tx + s - 1.5, ty + s - 1.5, on and gfx.col(TH.on) or gfx.col(TH.winBg), s / 2);
                         if on then gfx.rect(tx + s / 2 - px(3), ty + s / 2 - px(3), tx + s / 2 + px(3), ty + s / 2 + px(3), gfx.col(TH.onText), px(3)); end
+                        if thumbW > 0 and ART.scenes[c.scene] then
+                            thumbs[#thumbs + 1] = { scene = c.scene, y = ry + (heights[i] - thumbH) / 2, on = on };
+                        end
                     end
                     local ty2 = ry + px(8);
-                    ty2 = ty2 + para(bx + px(36), ty2, tw, { { c.title, nil, true }, { string.format(' (%s, Lv %d-%d)', c.spot, c.lo, c.hi) } }, body());
-                    para(bx + px(36), ty2, tw, { { c._mobs, TH.dim } }, small(), 2);
+                    ty2 = ty2 + para(textX, ty2, tw, { { c.title, on and TH.title or TH.ink, true } }, body());
+                    ty2 = ty2 + para(textX, ty2, tw, { { detail(c) } }, small());
+                    para(textX, ty2, tw, { { c._mobs, TH.dim } }, small(), 2);
                     ry = ry + heights[i];
                 end
                 y2 = y2 + total + px(8);
@@ -1074,9 +1111,14 @@ local function screen(x, y, w)
                 if pick then
                     local sh = scene(bx, y2, bw, nil, { camps = camps, anyCamp = V.camps.first,
                         events = { { t = 0, k = 'arrive', camp = pick.id }, { t = 999999, k = 'kill', c = pick.id, m = 0 } }, sec = 10, over = false,
-                        mates = chosen, party = {}, label = pick.title .. ': ' .. pick.spot });
-                    roundOff(bx, y2, bx + bw, y2 + sh, px(6), '#0E0918');
+                        mates = chosen, party = {}, label = pick.title });
                     y2 = y2 + sh + px(4);
+                end
+                -- Let the full preview use the per-frame texture budget before loading the other camps.
+                for _, thumb in ipairs(thumbs) do
+                    local left = bx + px(36);
+                    Stage.landscape(left, thumb.y, thumbW, thumbH, thumb.scene);
+                    gfx.frame(left, thumb.y, left + thumbW, thumb.y + thumbH, gfx.col(thumb.on and TH.gilt or TH.silver));
                 end
                 y2 = y2 + strip(bx, y2, bw, 'How long');
                 local hours = st.hours or { 1, 2, 4, 8, 12 };
