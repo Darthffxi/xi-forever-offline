@@ -803,6 +803,7 @@ P.MESSAGES = {
     db         = 'The server could not complete the transfer. Nothing was moved.',
     generation = 'This character has made too many transfers; ask the server owner.',
     badreq     = 'The server did not understand the request. Nothing was moved.',
+    hardcore   = 'Iron, Steel and Silver characters have no auction house. Nothing was listed.',
     noauction  = 'That item cannot be put up on the auction house (it is not sold there, or it carries data of its own). It stays in your trove.',
     price      = 'There is no price for that item yet. Nothing was put up.',
     toomany    = 'That is more than 99 listings at once. Nothing was put up.',
