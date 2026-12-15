@@ -51,6 +51,8 @@ def button_at(canvas, label):
 
 def click(root, label, typed=None):
     def act(canvas):
+        canvas = next((c for c in box_canvases(root) if any(
+            c.type(i) == "text" and c.itemcget(i, "text") == label for i in c.find_all())), canvas)
         if typed is not None:
             field = next(c for c in canvas.winfo_children() if isinstance(c, tk.Entry))
             field.delete(0, "end")
@@ -184,6 +186,23 @@ check(d.ask("Update available", "## What's new\n- a\n" + "- more\n" * 60, [("Not
       and not [c for c in root.winfo_children() if isinstance(c, tk.Frame)], "inside the window (Game Mode): answers, then is gone")
 check(wheel_turns == [], "the wheel over a box doesn't scroll the page under it")
 check({seq: root.bind(seq) for seq in before} == before, "inside the window: the launcher's own key bindings are as they were")
+
+# Game Mode: a box over a box; when the second is answered, the first has the keys again
+order = []
+
+
+def second_box(first):
+    def ask_second():
+        click(root, "OK")
+        order.append(d.ask("Saved", "Done.", [("OK", "ok")], parent=root, inside=True))
+        root.update()
+        root.focus_get().event_generate("<Escape>")       # (to the first box, now that it has the keys back)
+    root.after(10, ask_second)
+
+
+when_up(root, second_box)
+check(d.ask("Update available", "notes", [("Not now", False), ("Update now", True)], parent=root, inside=True,
+            cancel=False) is False and order == ["ok"], "Game Mode, a box over a box: the first gets its keys back")
 
 # odd cases
 hidden = tk.Toplevel(root)

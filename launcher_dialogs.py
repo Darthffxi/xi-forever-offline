@@ -164,19 +164,45 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     # changed (its keys and its page's wheel scrolling don't run while the box has them), and the tag goes with the box
     _COUNT["boxes"] += 1
     keys = f"CrystalBox{_COUNT['boxes']}"
+    try:        # (where the keys were: back there afterwards, such as another box this one was opened over)
+        focus_before = master.focus_get()
+    except (tk.TclError, KeyError):
+        focus_before = None
+    funcs = []
     try:
-        state = _draw(top, holder, keys, title, message, buttons, kind, default, cancel, heading, note, entry)
+        state = _draw(top, holder, keys, funcs, title, message, buttons, kind, default, cancel, heading, note, entry)
     except Exception:
-        _forget(top, keys)
+        _forget(top, keys, funcs)
         raise
+    try:
+        held = _show(top, master, inside, state, cancel)
+    except Exception:
+        _forget(top, keys, funcs)
+        raise
+    top.wait_variable(state["done"])
+    try:
+        if held is not None and held.winfo_exists():
+            held.grab_set()
+    except tk.TclError:
+        pass
+    try:
+        if focus_before is not None and focus_before.winfo_exists():
+            focus_before.focus_set()
+    except tk.TclError:
+        pass
+    return state["answer"]
+
+
+def _show(top, master, inside, state, cancel):
+    """The drawn box shown, its keys given their first widget. Returns the window that held the grab before, if any."""
     # (the launcher closing while a box is open: the box is gone, and the call returns its cancel answer)
     top.bind("<Destroy>", lambda e: e.widget is top and not state["done"].get() and state["done"].set(True), add="+")
     if inside:
         top.lift()
         try:
-            root.deiconify()
-            root.lift()
-            root.focus_force()
+            top.winfo_toplevel().deiconify()
+            top.winfo_toplevel().lift()
+            top.winfo_toplevel().focus_force()
         except tk.TclError:
             pass
         held = None
@@ -207,20 +233,16 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
             pass                    # (another window holds the grab: the box still waits for its answer)
         top.focus_force()
     state["focus"].focus_set()
-    top.wait_variable(state["done"])
-    try:
-        if held is not None and held.winfo_exists():
-            held.grab_set()
-    except tk.TclError:
-        pass
-    return state["answer"]
+    return held
 
 
-def _forget(top, keys):
-    """The box and its key tag taken away."""
+def _forget(top, keys, funcs=()):
+    """The box and its key tag taken away, with the Tcl commands its keys used."""
     try:
         for sequence in top.bind_class(keys):
             top.unbind_class(keys, sequence)
+        for name in funcs:
+            top._root().deletecommand(name)     # (bind_class keeps them on the root, as its own to clean up)
     except tk.TclError:
         pass
     try:
@@ -229,7 +251,7 @@ def _forget(top, keys):
         pass
 
 
-def _draw(top, holder, keys, title, message, buttons, kind, default, cancel, heading, note, entry):
+def _draw(top, holder, keys, funcs, title, message, buttons, kind, default, cancel, heading, note, entry):
     """Everything inside the box, its keys on the tag keys. Returns its state: done (a variable set once it is
     answered), answer, choose(answer), focus (the widget the keys start on)."""
     bg, panel, fg, dim = w.BG, w.PANEL, w.FG, w.DIM
@@ -240,7 +262,7 @@ def _draw(top, holder, keys, title, message, buttons, kind, default, cancel, hea
 
     def choose(value):
         state["answer"] = value
-        _forget(top, keys)
+        _forget(top, keys, funcs)
         state["done"].set(True)
 
     state["choose"] = choose
@@ -253,7 +275,7 @@ def _draw(top, holder, keys, title, message, buttons, kind, default, cancel, hea
         def run(event):
             handler(event)
             return "break" if stop else None
-        top.bind_class(keys, sequence, run)
+        funcs.append(top.bind_class(keys, sequence, run))
 
     full = WIDTH + 2 * PAD
     cv = tk.Canvas(holder, width=full, height=200, bg=bg, highlightthickness=0, bd=0, takefocus=1)
