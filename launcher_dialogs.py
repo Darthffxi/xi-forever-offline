@@ -7,8 +7,10 @@ install() puts them in place of tkinter.messagebox's functions, so every message
 showerror the launcher already has looks like the launcher, with nothing else to change. They take the same arguments
 and give the same answers. If a box can't be drawn (no window yet, Tk trouble), the desktop's own box is shown instead.
 
-Text in a box may use two bits of Markdown, as the release notes do: "## A heading" and "- a point". A long text
+Text in a box may use two bits of Markdown, as the release notes do: "## A heading" and "- a point" (or "* " or a
+bullet). A long text
 scrolls inside the box (wheel, or drag the gold bar) instead of making it taller than the screen. Ctrl+C copies it."""
+import os
 import re
 import tkinter as tk
 from tkinter import messagebox as _tk_messagebox
@@ -22,8 +24,8 @@ KINDS = {"info": None, "question": None, "warning": "#e09a3c", "error": "#d85a4f
 WIDTH = 470                 # the text's width, in pixels
 PAD = 30                    # from the frame to the text
 MOST_HEIGHT = 360           # a taller text scrolls
-_HEADING = re.compile(r"^\s*#{1,6}\s+(.*)$")
-_POINT = re.compile(r"^(\s*)[-*]\s+(.*)$")
+_HEADING = re.compile(r"^\s*#{2,6}\s+(.*)$")      # ('## ': a lone '# ' is often a comment in an error's text)
+_POINT = re.compile(r"^(\s*)[-*\u2022]\s+(.*)$")    # (PATCH-NOTES.md writes its points with a bullet)
 
 
 def _rgb(colour):
@@ -103,19 +105,25 @@ def _body(canvas, art, message, width, colours):
         if heading:
             y += 4
             art.draw(canvas, 0, y, (width, 26), glow, 60, 0, bottom=(glow, 90))
-            canvas.create_text(10, y + 13, text=heading.group(1).strip().upper(), anchor="w", font=f_head,
-                               fill=mix(fg, glow, 0.25))
-            y += 34
+            item = canvas.create_text(10, y + 13, text=heading.group(1).strip().upper(), anchor="w", font=f_head,
+                                      fill=mix(fg, glow, 0.25), width=width - 20)
+            y = max(y + 34, canvas.bbox(item)[3] + 8)
             after_heading = True
         elif point:
-            item = canvas.create_text(24, y, text=point.group(2), anchor="nw", font=f_text, fill=fg, width=width - 28)
+            indent = min(4, len(point.group(1).expandtabs(4)) // 2) * 14     # (a point under a point)
+            item = canvas.create_text(24 + indent, y, text=point.group(2), anchor="nw", font=f_text, fill=fg,
+                                      width=width - 28 - indent)
             mid = y + f_text.metrics("linespace") // 2
-            canvas.create_polygon(12, mid - 4, 16, mid, 12, mid + 4, 8, mid, fill=glow, outline="")
+            canvas.create_polygon(12 + indent, mid - 4, 16 + indent, mid, 12 + indent, mid + 4, 8 + indent, mid,
+                                  fill=glow, outline="")
             y = canvas.bbox(item)[3] + 4
         else:
             item = canvas.create_text(2, y, text=line, anchor="nw", font=f_text, fill=fg, width=width - 4)
             y = canvas.bbox(item)[3] + 3
     return y + 4
+
+
+_COUNT = {"boxes": 0}
 
 
 def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=None, heading=None, note=None,
@@ -127,55 +135,131 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     (None, why not)}; the gold button then answers what check gives, and a refusal is shown in the box.
     inside: drawn inside the launcher's own window instead of a window of its own (Game Mode on the Steam Deck shows one
     window at a time: launcher_linux.ask_in_window).
-    Left / Right (or Tab) move between the buttons, Enter presses the lit one, Escape cancels.
+    Left / Right (or Tab) move between the buttons, Enter presses the lit one, Escape cancels. The pointer only lights a
+    button while it is over it: Enter still presses the one the keys lit.
     Returns the answer of the button pressed."""
     master = parent if parent is not None else tk._default_root
     if master is None:
         raise tk.TclError("no window to show a box over")
-    bg, panel, fg, dim = w.BG, w.PANEL, w.FG, w.DIM
-    glow = KINDS.get(kind) or w.GOLD
-    core = "#ffffff"
     if inside:
         root = master.winfo_toplevel()
-        top = tk.Frame(root, bg=bg)                   # (a curtain over the whole window, the box in its middle)
+        top = tk.Frame(root, bg=w.BG)               # (a curtain over the whole window, the box in its middle)
         top.place(relx=0, rely=0, relwidth=1, relheight=1)
-        holder = tk.Frame(top, bg=bg)
+        holder = tk.Frame(top, bg=w.BG)
         holder.place(relx=0.5, rely=0.45, anchor="center")
-        keys = root
     else:
         top = tk.Toplevel(master)
         top.withdraw()
         top.title(title or "XI: Forever Offline")
-        top.configure(bg=bg)
+        top.configure(bg=w.BG)
         top.resizable(False, False)
         try:        # (a box made transient for a hidden window is hidden with it: a start-up error must still show)
             if master.winfo_toplevel().winfo_viewable():
                 top.transient(master.winfo_toplevel())
         except tk.TclError:
             pass
-        holder = keys = top
+        holder = top
     top._crystal_box = True
-    art = Art(bg)
-    answer = {"value": cancel}
-    done = tk.BooleanVar(master=top, value=False)
-    bound = []
+    # the box's keys and wheel are bound on a tag of its own, put first on its widgets: nothing of the launcher's is
+    # changed (its keys and its page's wheel scrolling don't run while the box has them), and the tag goes with the box
+    _COUNT["boxes"] += 1
+    keys = f"CrystalBox{_COUNT['boxes']}"
+    try:
+        state = _draw(top, holder, keys, title, message, buttons, kind, default, cancel, heading, note, entry)
+    except Exception:
+        _forget(top, keys)
+        raise
+    # (the launcher closing while a box is open: the box is gone, and the call returns its cancel answer)
+    top.bind("<Destroy>", lambda e: e.widget is top and not state["done"].get() and state["done"].set(True), add="+")
+    if inside:
+        top.lift()
+        try:
+            root.deiconify()
+            root.lift()
+            root.focus_force()
+        except tk.TclError:
+            pass
+        held = None
+    else:
+        top.protocol("WM_DELETE_WINDOW", lambda: state["choose"](cancel))
+        top.update_idletasks()
+        width, height = top.winfo_reqwidth(), top.winfo_reqheight()
+        try:
+            owner = master.winfo_toplevel()
+            if owner.winfo_viewable():
+                x = owner.winfo_rootx() + (owner.winfo_width() - width) // 2
+                y = owner.winfo_rooty() + (owner.winfo_height() - height) // 3
+            else:
+                x = (top.winfo_screenwidth() - width) // 2
+                y = (top.winfo_screenheight() - height) // 3
+            top.geometry(f"+{max(0, x)}+{max(0, y)}")
+        except tk.TclError:
+            pass
+        top.deiconify()
+        top.lift()
+        try:
+            held = top.grab_current()               # (a window of the launcher's own that was waiting: it gets it back)
+        except (tk.TclError, KeyError):
+            held = None
+        try:
+            top.grab_set()
+        except tk.TclError:
+            pass                    # (another window holds the grab: the box still waits for its answer)
+        top.focus_force()
+    state["focus"].focus_set()
+    top.wait_variable(state["done"])
+    try:
+        if held is not None and held.winfo_exists():
+            held.grab_set()
+    except tk.TclError:
+        pass
+    return state["answer"]
 
-    def bind(sequence, handler):
-        bound.append((sequence, keys.bind(sequence, handler, add="+" if inside else None)))
+
+def _forget(top, keys):
+    """The box and its key tag taken away."""
+    try:
+        for sequence in top.bind_class(keys):
+            top.unbind_class(keys, sequence)
+    except tk.TclError:
+        pass
+    try:
+        top.destroy()
+    except tk.TclError:
+        pass
+
+
+def _draw(top, holder, keys, title, message, buttons, kind, default, cancel, heading, note, entry):
+    """Everything inside the box, its keys on the tag keys. Returns its state: done (a variable set once it is
+    answered), answer, choose(answer), focus (the widget the keys start on)."""
+    bg, panel, fg, dim = w.BG, w.PANEL, w.FG, w.DIM
+    glow = KINDS.get(kind) or w.GOLD
+    core = "#ffffff"
+    art = Art(bg)
+    state = {"done": tk.BooleanVar(master=top, value=False), "answer": cancel}
 
     def choose(value):
-        answer["value"] = value
-        for sequence, funcid in bound:
-            try:
-                keys.unbind(sequence, funcid)
-            except tk.TclError:
-                pass
-        done.set(True)
-        top.destroy()
+        state["answer"] = value
+        _forget(top, keys)
+        state["done"].set(True)
+
+    state["choose"] = choose
+
+    def tagged(widget):
+        widget.bindtags((keys,) + tuple(t for t in widget.bindtags() if t != keys))
+
+    def bind(sequence, handler, stop=True):
+        """handler on the box's tag; stop: nothing of the launcher's (its own keys, its page's wheel) runs as well."""
+        def run(event):
+            handler(event)
+            return "break" if stop else None
+        top.bind_class(keys, sequence, run)
 
     full = WIDTH + 2 * PAD
-    cv = tk.Canvas(holder, width=full, height=200, bg=bg, highlightthickness=0, bd=0)
+    cv = tk.Canvas(holder, width=full, height=200, bg=bg, highlightthickness=0, bd=0, takefocus=1)
     cv.pack()
+    tagged(cv)
+    state["focus"] = cv
     # the heading, with a gem in front
     y = PAD + 2
     f_title = _font(cv, 16)
@@ -196,6 +280,7 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     # the message: on its own canvas, so a long one scrolls
     inner = WIDTH - 14
     body = tk.Canvas(cv, width=inner, height=10, bg=bg, highlightthickness=0, bd=0)
+    tagged(body)
     tall = _body(body, art, message, inner, (fg, dim, glow))
     shown = min(tall, MOST_HEIGHT)
     body.configure(height=shown, scrollregion=(0, 0, inner, tall))
@@ -227,6 +312,9 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         cv.tag_bind(thumb, "<B1-Motion>", drag)
         cv.tag_bind(thumb, "<Enter>", lambda e: cv.configure(cursor="hand2"))
         cv.tag_bind(thumb, "<Leave>", lambda e: cv.configure(cursor=""))
+    else:
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            bind(sequence, lambda e: None)          # (the page under the box stays still)
     y += shown + 12
 
     # a typing field (askstring, askinteger)
@@ -235,9 +323,12 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         field = tk.Entry(cv, bg=mix(bg, panel, 0.8), fg=fg, insertbackground=glow, relief="flat", bd=0,
                          highlightthickness=1, highlightbackground=mix(bg, glow, 0.35), highlightcolor=glow,
                          font=_font(cv, 11), show=entry.get("show") or "", selectbackground=mix(bg, glow, 0.4))
-        field.insert(0, str(entry.get("initial") or ""))
+        initial = entry.get("initial")
+        field.insert(0, "" if initial is None else str(initial))
         field.select_range(0, "end")
         cv.create_window(PAD, y, window=field, anchor="nw", width=WIDTH, height=32)
+        tagged(field)
+        state["focus"] = field
         y += 38
         refusal = cv.create_text(PAD, y, text="", anchor="nw", font=_font(cv, 9), fill=KINDS["error"], width=WIDTH)
         y += 18
@@ -247,7 +338,7 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
     y += 16
     f_button = _font(cv, 10, bold=True)
     answers = [value for _label, value in buttons]
-    primary = default if default is not None and default in answers else buttons[-1][1]    # (a default no button has: the last one, not a crash)
+    primary = default if default is not None and default in answers else buttons[-1][1]   # (one no button has: the last)
     right = PAD + WIDTH
     order = []                                         # [(tag, answer)], left to right
 
@@ -265,29 +356,37 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         bw = max(86, f_button.measure(label) + 40)
         lit = value == primary
         tag = f"button{right}"
-        for state, (colour, a0, a1, edge_alpha) in (("rest", (mix(panel, glow, 0.45 if lit else 0.12), 245, 215, 200 if lit else 70)),
-                                                    ("hover", (mix(panel, glow, 0.65 if lit else 0.28), 250, 230, 230))):
+        for look, (colour, a0, a1, edge_alpha) in (("rest", (mix(panel, glow, 0.45 if lit else 0.12), 245, 215, 200 if lit else 70)),
+                                                   ("hover", (mix(panel, glow, 0.65 if lit else 0.28), 250, 230, 230))):
             for part in art.draw(cv, right - bw, y, (bw, 32), colour, a0, a1, edge=glow, edge_alpha=edge_alpha, chamfer=8):
-                cv.itemconfigure(part, tags=(tag, f"{tag}-{state}"), state="normal" if state == "rest" else "hidden")
+                cv.itemconfigure(part, tags=(tag, f"{tag}-{look}"), state="normal" if look == "rest" else "hidden")
         cv.create_text(right - bw // 2, y + 16, text=label, font=f_button, fill=fg if lit else mix(fg, bg, 0.15),
                        tags=(tag,))
         order.insert(0, (tag, value))
         right -= bw + 10
-    selected = {"index": next(i for i, (_t, v) in enumerate(order) if v == primary)}
+    lit_by = {"keys": next(i for i, (_t, v) in enumerate(order) if v == primary), "pointer": None}
 
-    def light(index):
-        """The button at index shows lit (pointer or keys), the rest at rest."""
-        selected["index"] = index % len(order)
+    def show():
+        """A button shows lit while the keys have it or the pointer is over it."""
         for i, (t, _v) in enumerate(order):
-            on = i == selected["index"]
+            on = i in (lit_by["keys"], lit_by["pointer"])
             cv.itemconfigure(f"{t}-rest", state="hidden" if on else "normal")
             cv.itemconfigure(f"{t}-hover", state="normal" if on else "hidden")
 
+    def step(by):
+        lit_by["keys"] = (lit_by["keys"] + by) % len(order)
+        show()
+
+    def over(index):
+        lit_by["pointer"] = index
+        show()
+        cv.configure(cursor="hand2" if index is not None else "")
+
     for i, (tag, value) in enumerate(order):
-        cv.tag_bind(tag, "<Enter>", lambda e, i=i: (light(i), cv.configure(cursor="hand2")))
-        cv.tag_bind(tag, "<Leave>", lambda e: cv.configure(cursor=""))
+        cv.tag_bind(tag, "<Enter>", lambda e, i=i: over(i))
+        cv.tag_bind(tag, "<Leave>", lambda e: over(None))
         cv.tag_bind(tag, "<ButtonRelease-1>", lambda e, v=value: press(v))
-    light(selected["index"])
+    show()
     height = y + 32 + PAD - 4
 
     # the crystal frame: chamfered at the top left and bottom right, a glowing dot at each corner
@@ -299,84 +398,35 @@ def ask(title, message, buttons, kind="info", default=None, cancel=None, parent=
         cv.create_oval(x - 2, yy - 2, x + 2, yy + 2, fill=core, outline="")
     cv.configure(height=height)
 
-    if not inside:
-        top.protocol("WM_DELETE_WINDOW", lambda: choose(cancel))
     bind("<Escape>", lambda e: choose(cancel))
-    bind("<Return>", lambda e: press(order[selected["index"]][1]))
-    bind("<KP_Enter>", lambda e: press(order[selected["index"]][1]))
+    bind("<Return>", lambda e: press(order[lit_by["keys"]][1]))
+    bind("<KP_Enter>", lambda e: press(order[lit_by["keys"]][1]))
     if field is None:                                  # (in a typing field the arrows move the cursor)
-        bind("<Left>", lambda e: light(selected["index"] - 1))
-        bind("<Right>", lambda e: light(selected["index"] + 1))
-    bind("<Tab>", lambda e: (light(selected["index"] + 1), "break")[1])
+        bind("<Left>", lambda e: step(-1))
+        bind("<Right>", lambda e: step(1))
+    for sequence in ("<Tab>", "<Shift-Tab>", "<ISO_Left_Tab>"):
+        bind(sequence, lambda e, s=sequence: step(1 if s == "<Tab>" else -1))
+    for sequence in ("<Prior>", "<Next>", "<Home>", "<End>"):
+        bind(sequence, lambda e: None, stop=field is None)    # (the page under the box stays where it is)
 
     def copy(_event=None):
-        if field is not None and field.focus_get() is field:
-            return None
         top.clipboard_clear()
         top.clipboard_append(f"{heading or title or ''}\n\n{message or ''}".strip())
-        return None
 
-    bind("<Control-c>", copy)
-
-    if inside:
-        top.lift()
-        try:
-            root.deiconify()
-            root.lift()
-            root.focus_force()
-        except tk.TclError:
-            pass
-    else:
-        top.update_idletasks()
-        width, height = top.winfo_reqwidth(), top.winfo_reqheight()
-        try:
-            owner = master.winfo_toplevel()
-            if owner.winfo_viewable():
-                x = owner.winfo_rootx() + (owner.winfo_width() - width) // 2
-                y = owner.winfo_rooty() + (owner.winfo_height() - height) // 3
-            else:
-                x = (top.winfo_screenwidth() - width) // 2
-                y = (top.winfo_screenheight() - height) // 3
-            top.geometry(f"+{max(0, x)}+{max(0, y)}")
-        except tk.TclError:
-            pass
-        top.deiconify()
-        top.lift()
-        try:
-            held = top.grab_current()               # (a window of the launcher's own that was waiting: it gets it back)
-        except (tk.TclError, KeyError):
-            held = None
-        try:
-            top.grab_set()
-        except tk.TclError:
-            pass                    # (another window holds the grab: the box still waits for its answer)
-        top.focus_force()
-    if field is not None:
-        field.focus_set()
-    if inside:
-        top.wait_variable(done)
-    else:
-        master.wait_window(top)
-        try:
-            if held is not None and held.winfo_exists():
-                held.grab_set()
-        except tk.TclError:
-            pass
-    return answer["value"]
+    if field is None:                                  # (in a typing field Ctrl+C copies what is selected)
+        bind("<Control-c>", copy)
+    return state
 
 
-def _drop_unfinished(parent):
-    """After a fault while drawing: a half-made box of ours is taken away before the desktop's box asks instead."""
+def _game_mode():
+    """(Steam Deck Game Mode shows one window at a time: a box of its own would stay behind the launcher.)"""
+    if os.name == "nt":
+        return False
     try:
-        stack = [tk._default_root or parent]
-        while stack:
-            widget = stack.pop()
-            if getattr(widget, "_crystal_box", False):
-                widget.destroy()
-            else:
-                stack.extend(widget.winfo_children())
+        import launcher_linux
+        return launcher_linux.in_game_mode()
     except Exception:
-        pass
+        return False
 
 
 def _parent_of(options):
@@ -399,9 +449,8 @@ def _box(name, buttons, kind, cancel, answer=lambda got: got):
         text = message if not detail else f"{message}\n\n{detail}"
         try:
             got = ask(title, text, buttons, kind=_kind(options, kind), default=options.get("default"), cancel=cancel,
-                      parent=_parent_of(options))
+                      parent=_parent_of(options), inside=_game_mode())
         except Exception:       # (no window, Tk trouble, or a fault of ours: the question still gets asked)
-            _drop_unfinished(_parent_of(options))
             return ORIGINAL[name](title, message, **options)
         return answer(got)
     box.__name__ = name
@@ -441,10 +490,9 @@ def _typed(name, convert, what):
         initial = options.get("initialvalue")
         try:
             return ask(title, prompt, [("Cancel", None), ("OK", "ok")], kind="question", cancel=None,
-                       parent=_parent_of(options),
+                       parent=_parent_of(options), inside=_game_mode(),
                        entry={"initial": "" if initial is None else initial, "show": options.get("show"), "check": check})
         except Exception:
-            _drop_unfinished(_parent_of(options))
             return ORIGINAL_TYPED[name](title, prompt, **options)
     box.__name__ = name
     return box

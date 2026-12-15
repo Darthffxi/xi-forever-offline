@@ -3293,20 +3293,23 @@ class UpdatesTab(tk.Frame):
             size = ""
         text = (f"XI: Forever Offline {newest} is out." + (f" Download: {size}." if size else "") + f"\n\n{notes[:900]}\n\nUpdate now? "
                 "Your settings, characters and squad mates are kept, and your database is saved first.")
-        if linux is not None and linux.in_game_mode():      # (2026-12-04, mark devlin) Game Mode: asked in the launcher's window
+        game_mode = linux is not None and linux.in_game_mode()
+        if dialogs is not None:   # (2026-12-15) the version as the heading, the size on its own, all of the notes (they scroll)
+            try:
+                yes = dialogs.ask("Update available", f"{notes}\n\nYour settings, characters and squad mates are kept, and "
+                                  "your database is saved first.", [("Not now", False), ("Update now", True)],
+                                  kind="question", cancel=False, parent=self, heading=f"XI: Forever Offline {newest} is out",
+                                  note=f"Download: {size}" if size else None, inside=game_mode)
+            except Exception:
+                yes = None                         # (the box could not be drawn: asked the usual way below)
+            if yes is not None:
+                if yes:
+                    self.player_update()
+                return
+        if game_mode:      # (2026-12-04, mark devlin) Game Mode: asked in the launcher's window
             if linux.ask_in_window(self.winfo_toplevel(), "Update available", text[:700]):
                 self.player_update()
             return
-        if dialogs is not None:   # (2026-12-15) the version as the heading, the size on its own, all of the notes (they scroll)
-            try:
-                if dialogs.ask("Update available", f"{notes}\n\nYour settings, characters and squad mates are kept, and your "
-                               "database is saved first.", [("Not now", False), ("Update now", True)], kind="question",
-                               cancel=False, parent=self, heading=f"XI: Forever Offline {newest} is out",
-                               note=f"Download: {size}" if size else None):
-                    self.player_update()
-                return
-            except tk.TclError:
-                pass
         if messagebox.askyesno("Update available", text, parent=self):
             self.player_update()
 
