@@ -5,8 +5,10 @@ CREDITS.md). We never host its zip (dgVoodoo's readme forbids bundling inside la
 downloaded from its GitHub release at install time and its binaries are checked against the hashes the
 project itself pins (tools/known-good.json).
 
-NVIDIA's two runtimes are never shipped: the player picks them. Which nvngx_dlssnr.dll is right depends
-on the card:
+NVIDIA's two runtimes are not in the kit. Left unpicked, Install fetches them, pinned by hash (2026-12-14, Hurami:
+"we want the launcher to fetch them (on Windows too)"): nvngx_dlss.dll from NVIDIA's own GitHub repository (DLSS_URL)
+and, after the player says yes, nvngx_dlssnr.dll from a public collection (DLSSNR_HOST). The player can still pick
+their own files instead. Which nvngx_dlssnr.dll is right depends on the card:
   * RTX 50: NVIDIA's original signed build (or the modified one).
   * RTX 20/30/40: the modified build from the RenoDX Discord. NVIDIA's original fails silently there
     (DLAA only).

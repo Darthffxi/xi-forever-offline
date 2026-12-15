@@ -39,7 +39,7 @@ or newer is best. Tested on an RTX 4070 SUPER with GE-Proton11-15 and NVIDIA's 6
 - What the launcher changes for it, and puts back with **Remove**: in its own copy of Proton, Wine's name is hidden
   from dgVoodoo in 21 files (dgVoodoo crashes under Wine otherwise); Microsoft's shader compiler
   (`d3dcompiler_47.dll`) goes into the game's Proton prefix; and Clarity's feeder is replaced by a build with a fix
-  for Proton ([Zadagast/DLSS5-Feeder](https://github.com/Zadagast/DLSS5-Feeder)). A Proton update is prepared again
+  for Proton ([Hurami89/DLSS5-Feeder](https://github.com/Hurami89/DLSS5-Feeder)). A Proton update is prepared again
   at the next PLAY.
 - Clarity's own settings menu (Ctrl+F9, then F6) does not open under Proton; `/dlss5` and the launcher's page are
   the way to its settings here.

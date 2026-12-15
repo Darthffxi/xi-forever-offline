@@ -667,12 +667,14 @@ def restore_compiler(prefix, proton):
 
 
 # DLSS5-Feeder 1.17.0 + pull request 162, built by the fork's GitHub workflow from tag FEEDER_TAG (its release).
-FEEDER_REPO = "Zadagast/DLSS5-Feeder"
+# (2026-12-14, Hurami) the project's own fork and its build of the tag; feeder changes go there as pull requests, and a
+# new xifo-* tag builds and publishes the release.
+FEEDER_REPO = "Hurami89/DLSS5-Feeder"
 FEEDER_TAG = "xifo-1.17.0-wine3"       # wine2: + a host restart from outside (dlss5-feed.restart; the /dlss5 window's "Apply now");
                                         # wine3: the CPU sync survives that restart (the old host's done block was kept)
 FEEDER_FILES = {      # release file: (where it goes in the bootloader folder, SHA-256)
-    "dlss5-feed.addon32": ("dlss5-feed.addon32", "9152112E1765D913BB3B4CBAE1A1EE7E8C6AFDCE04AE4B674CD7CE6E561CC475"),
-    "dlss5-feed-host64.exe": ("host64/dlss5-feed-host64.exe", "6A95356B70B464F35572BA6BC7205344575A3B3B0EE57D26F0D25EBDC8A630D2"),
+    "dlss5-feed.addon32": ("dlss5-feed.addon32", "D35BB78A7F5646B443C97BB8FAE9C9523B5915381CBD8455816239AE768C582E"),
+    "dlss5-feed-host64.exe": ("host64/dlss5-feed-host64.exe", "E34EB4CF7741E61BD8C4BAA7570B23CC8DADD4DBBBF54C0EC0D56D06A45B719A"),
 }
 CPU_SYNC = "wine_cpu_sync=1"       # the feeder finds Wine by wine_get_version, which hide_wine_names hides: say it outright
 
