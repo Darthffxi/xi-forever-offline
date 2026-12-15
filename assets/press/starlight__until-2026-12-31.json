@@ -1,0 +1,26 @@
+{
+  "name": "Starlight",
+  "about": "A limited-time look for the Starlight Celebration (see launcher_theme.py and README.txt in this folder), used up to and including the date in the file name: the Windurst storybook dressed for winter, with frames of evergreen pine, a band of Starlight red, gold stars and a snowy page, and night-sky banners. Its buttons are the pictures in the starlight-ui folder and its banners the starlight_*__theme-starlight pictures (art-src\\scripts\\star_art.py draws both, from the Windurst scripts with the colours swapped). Its song is \"A Starlight to Remember\" by J-NULL × NOX (JØ's Starlight Launcher handoff, 2026-12-14), also in VanaSync under Launcher Themes.",
+  "colours": {
+    "BG": "#0f1830",
+    "PANEL": "#172446",
+    "PANEL2": "#203159",
+    "FG": "#f3f6ff",
+    "DIM": "#b4c0dc",
+    "BORDER": "#9a2a36",
+    "LINE": "#2f4372",
+    "OFF": "#6c7896",
+    "GOLD": "#e6bd52",
+    "GOLD_LIT": "#ffe08c",
+    "GOLD_DIM": "#86733a",
+    "PARCH": "#eef3ff",
+    "ACCENT": "#c8323f",
+    "GREEN": "#4fa864",
+    "RED": "#d4573f",
+    "GREY": "#8a93a8"
+  },
+  "art": {
+    "folder": "starlight-ui"
+  },
+  "sound": "starlight_a_starlight_to_remember.mp3"
+}

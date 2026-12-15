@@ -73,9 +73,12 @@ test("the footer names this version (it said 0.6.0 until 0.10.0)", () => {
   assert.match(html, new RegExp("<footer>VanaSync · " + pkg.version.replace(/\\./g, "\\.") + " <span>"));
 });
 
-test("the Battle music menu offers both VanaSync sets, the game's own and none", () => {
+test("the Battle music menu offers the six Melodies of Forever sets, the game's own and none (0.13.0)", () => {
   const html = readFileSync(new URL("../app/index.html", import.meta.url), "utf8");
   const menu = html.match(/<select id="mode"[^>]*>(.*?)<\/select>/)[1];
   assert.deepEqual([...menu.matchAll(/<option value="([^"]+)">([^<]+)</g)].map(m => m[1] + "=" + m[2]),
-    ["Resonance=VanaSync Battle Themes", "Resonance:alt=VanaSync Battle Themes (Alt)", "Vanilla=The game’s own", "Off=None"]);
+    ["Resonance=Melodies of Forever Battle Themes Vol. 1", "Resonance:alt=Melodies of Forever Battle Themes Vol. 2",
+     "Resonance:v3=Melodies of Forever Battle Themes Vol. 3", "Resonance:v4=Melodies of Forever Battle Themes Vol. 4",
+     "Resonance:v5=Melodies of Forever Battle Themes Vol. 5", "Resonance:vxx=Melodies of Forever Battle Themes Vol. XX",
+     "Vanilla=The game’s own", "Off=None"]);
 });

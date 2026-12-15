@@ -1519,7 +1519,7 @@ function renderSettings() {
   for (const id of ["mode", "override", "grace", "fade", "scale", "transparency"])
     $(id).value = prefs[id];
   // (0.10.0) the Battle music menu: VanaSync Battle Themes, VanaSync Battle Themes (Alt), the game's own, none
-  $("mode").value = prefs.mode === "Resonance" && prefs.battleSet === "alt" ? "Resonance:alt" : prefs.mode;
+  $("mode").value = prefs.mode === "Resonance" && prefs.battleSet && prefs.battleSet !== "main" ? "Resonance:" + prefs.battleSet : prefs.mode;
   renderBattleSetNote();
   for (const id of ["locked", "sync", "interrupt", "repeat"]) $(id).checked = prefs[id];
   $("now-playing").checked = prefs.nowPlaying;
@@ -2185,16 +2185,16 @@ for (const action of Object.keys(KEYS)) {
 $("mode").addEventListener("change", () => {
   checkpoint();
   const [mode, set] = $("mode").value.split(":");
-  prefs = settings({ ...prefs, mode, ...(mode === "Resonance" ? { battleSet: set === "alt" ? "alt" : "main" } : {}) });
+  prefs = settings({ ...prefs, mode, ...(mode === "Resonance" ? { battleSet: set || "main" } : {}) });
   apply(false);
 });
 // a size the Alt set has no theme for is named under the menu (that size plays its own theme instead)
 function renderBattleSetNote() {
   const note = $("battle-set-note");
   if (!note) return;
-  const gaps = prefs.mode === "Resonance" && prefs.battleSet === "alt" ? altBattleGaps(library) : [];
+  const gaps = prefs.mode === "Resonance" ? altBattleGaps(library, prefs.battleSet || "main") : [];
   note.hidden = !gaps.length;
-  note.textContent = gaps.length ? "No Alt theme for " + gaps.map(k => k[0].toUpperCase() + k.slice(1)).join(", ")
+  note.textContent = gaps.length ? "No theme in this set for " + gaps.map(k => k[0].toUpperCase() + k.slice(1)).join(", ")
     + " on this install: that plays its own battle theme." : "";
 }
 
