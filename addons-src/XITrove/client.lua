@@ -83,7 +83,7 @@ end
 -- a record read back from disk is checked like any other input
 local function valid_record(r, char, scope)
     if type(r) ~= 'table' or r.v ~= 2 or r.char ~= char or type(scope) ~= 'string' or r.scope ~= scope or type(r.reqid) ~= 'string' or not string.match(r.reqid, '^[%w_%-]+$')
-        or #r.reqid > 32 or (r.op ~= 'put' and r.op ~= 'take' and r.op ~= 'merge' and r.op ~= 'move') or type(r.args) ~= 'table'
+        or #r.reqid > 32 or (r.op ~= 'put' and r.op ~= 'take' and r.op ~= 'merge' and r.op ~= 'move' and r.op ~= 'list') or type(r.args) ~= 'table'
         or (r.op == 'merge' and #r.args ~= 1) or (r.op == 'move' and #r.args ~= 6)
         or (r.op ~= 'merge' and r.op ~= 'move' and (#r.args < 4 or #r.args > 6)) then
         return false
@@ -689,7 +689,7 @@ function C.new(deps)
         end
 
         local rows = S.cat.rows
-        if p.op == 'take' then
+        if p.op == 'take' or p.op == 'list' then
             for i, row in ipairs(rows) do
                 if row.id == r.row then
                     if (r.left or 0) > 0 then
@@ -845,7 +845,7 @@ function C.new(deps)
         local p = S.pending
         clear_pending()
         S.sel, S.confirm = nil, nil
-        if S.batch ~= nil and p.op == (S.batch.take and 'take' or 'put') then
+        if S.batch ~= nil and p.op == (S.batch.ah and 'list' or (S.batch.take and 'take' or 'put')) then
             S.batch.stored, S.batch.qty = S.batch.stored + 1, S.batch.qty + (p.qty or 0) -- (Store all / Withdraw all: the next one follows on the next tick)
         end
         if p.op == 'merge' then
@@ -856,7 +856,8 @@ function C.new(deps)
                 or 'Merged.') .. (confirmedLater and ' (confirmed by the server)' or ''), 'ok')
             M.D.merges = (M.D.merges or 0) + 1
         else
-            say(describe(p, p.op == 'put' and 'Stored' or (p.op == 'move' and 'Moved' or 'Withdrew')) .. (confirmedLater and ' (confirmed by the server)' or ''), 'ok')
+            say(describe(p, p.op == 'put' and 'Stored' or (p.op == 'move' and 'Moved' or (p.op == 'list' and 'Put up on the auction house:' or 'Withdrew')))
+                .. (confirmedLater and ' (confirmed by the server)' or ''), 'ok')
         end
 
         if p.op == 'move' or (p.bag or 0) ~= 0 then
@@ -1036,7 +1037,7 @@ function C.new(deps)
         if record.op == 'merge' then
             say('Merging stacks...', 'muted')
         else
-            say((record.op == 'put' and 'Storing ' or (record.op == 'move' and 'Moving ' or 'Withdrawing ')) .. record.qty .. ' x ' .. name_of(record.itemId) .. '...', 'muted')
+            say((record.op == 'put' and 'Storing ' or (record.op == 'move' and 'Moving ' or (record.op == 'list' and 'Putting up ' or 'Withdrawing '))) .. record.qty .. ' x ' .. name_of(record.itemId) .. '...', 'muted')
         end
         send_transfer()
         return true
@@ -1052,7 +1053,8 @@ function C.new(deps)
         elseif S.pending ~= nil and not ignorePending then
             return 'A transfer is still being checked.'
         elseif (S.batch ~= nil or S.mergeAfter ~= nil) and not ignoreBatch then
-            return (S.batch ~= nil and S.batch.take) and 'Withdraw all is under way.' or 'Store all is under way.'
+            return (S.batch ~= nil and S.batch.ah) and 'Putting items up on the auction house...'
+                or ((S.batch ~= nil and S.batch.take) and 'Withdraw all is under way.' or 'Store all is under way.')
         elseif S.info == nil or not S.scopeFresh then
             return 'Waiting for the server...' -- (it has not said yet which world and character this is)
         elseif S.info.locked ~= '' then
@@ -1219,7 +1221,7 @@ function C.new(deps)
     end
 
     function M.select_row(row)
-        S.confirm, S.armed, S.mergeAsk = nil, nil, nil
+        S.confirm, S.armed, S.mergeAsk, S.ahAsk, S.ahWait = nil, nil, nil, nil, nil
         if type(row) ~= 'table' or type(row.id) ~= 'number' then
             S.sel = nil
             return
@@ -1295,7 +1297,7 @@ function C.new(deps)
     end
 
     function M.clear_selection()
-        S.sel, S.confirm, S.armed = nil, nil, nil
+        S.sel, S.confirm, S.armed, S.ahAsk, S.ahWait = nil, nil, nil, nil, nil
         drop_selection_reads(nil)
     end
 
@@ -1958,7 +1960,7 @@ function C.new(deps)
     end
 
     local function batch_text(b)
-        local text = string.format('%s %d of %d stack%s (%d x %s)', b.take and 'Withdrew' or 'Stored', b.stored, #b.slots, #b.slots == 1 and '' or 's',
+        local text = string.format('%s %d of %d stack%s (%d x %s)', b.ah and 'Put up' or (b.take and 'Withdrew' or 'Stored'), b.stored, #b.slots, #b.slots == 1 and '' or 's',
             b.qty, b.itemId and name_of(b.itemId) or 'items')
         if b.itemId == nil then
             text = string.format('Stored %d of %d stack%s', b.stored, #b.slots, #b.slots == 1 and '' or 's')
@@ -1975,7 +1977,7 @@ function C.new(deps)
         local b = S.batch
         S.batch = nil
         if b ~= nil then
-            say((b.take and 'Withdraw all' or 'Store all') .. ' stopped. ' .. batch_text(b) .. (reason and (' ' .. reason) or ''), 'bad')
+            say((b.ah and 'Auction listing' or (b.take and 'Withdraw all' or 'Store all')) .. ' stopped. ' .. batch_text(b) .. (reason and (' ' .. reason) or ''), 'bad')
         end
     end
 
@@ -1997,6 +1999,26 @@ function C.new(deps)
 
         -- (2026-12-14, Hasuko / silenthill27 / Dugahst: "withdraw multiple stacks") Withdraw all: the item's trove rows,
         -- one take after the other, each exactly as a single Withdraw of that row would go
+        -- (2026-12-14, silenthill27 / Hurami: "auction house listing, cover any item") every row of the item goes up on
+        -- the auction house, one request per row, at the prices the player confirmed
+        if b.ah then
+            if b.next <= #b.slots then
+                local row = b.slots[b.next]
+                b.next = b.next + 1
+                local id = new_reqid()
+                if begin_transfer({ reqid = id, op = 'list', itemId = b.itemId, qty = row.count, row = row.row, slot = 0, bag = 0,
+                                    args = { id, row.row, b.itemId, row.count, b.single, b.stack } }) then
+                    return
+                end
+
+                return batch_stop()
+            end
+
+            S.batch, S.sel = nil, nil
+            say(batch_text(b) .. ' They sell as your own listings; the gil comes when they do.', 'ok')
+            return
+        end
+
         if b.take then
             if b.next <= #b.slots then
                 local row = b.slots[b.next]
@@ -2151,6 +2173,190 @@ function C.new(deps)
         S.confirm, S.armed = nil, nil
         S.batch = { take = true, itemId = plan.itemId, slots = plan.slots, next = 1, stored = 0, qty = 0, skipped = plan.skipped,
                     bag = S.bag, merge = false }
+        step_batch()
+        return true
+    end
+
+    -- (2026-12-14) Sell on the AH: every plain row of the selected trove item, after one question with the prices.
+    -- The server suggests them (its last sales, less a tenth); the player may change them before saying yes.
+    function M.ah_plan()
+        local sel = S.sel
+        local cat = S.cat
+        if sel == nil or sel.side ~= 'trove' or (S.bag or 0) ~= 0 then
+            return nil
+        end
+
+        if not (cat.on and cat.loaded and not cat.loading and not cat.failed and cat.build == nil) or busy_with('cat') then
+            return nil
+        end
+
+        local plan = { itemId = sel.itemId, slots = {}, total = 0, skipped = 0 }
+        for _, row in ipairs(cat.rows) do
+            if row.itemId == sel.itemId then
+                if row.signed or row.extra or row.unknown or row.corrupt then
+                    plan.skipped = plan.skipped + 1
+                else
+                    plan.slots[#plan.slots + 1] = { row = row.id, count = row.qty }
+                    plan.total = plan.total + (row.qty or 0)
+                end
+            end
+        end
+
+        return plan
+    end
+
+    function M.check_ah()
+        local sel = S.sel
+        if sel == nil or sel.side ~= 'trove' then
+            return 'off'
+        elseif (S.bag or 0) ~= 0 then
+            return 'off' -- (the trove only, not a squad bag)
+        elseif S.batch ~= nil then
+            return 'busy', 'A batch is under way.'
+        elseif S.ahOff ~= nil then
+            return 'off'
+        elseif S.ahAsk ~= nil or S.ahWait ~= nil then
+            return 'ask'
+        end
+
+        local plan = M.ah_plan()
+        if plan == nil then
+            return 'none', 'The trove list is still being read.'
+        elseif #plan.slots == 0 then
+            return 'none', P.message('noauction'), plan
+        end
+
+        return 'ok', nil, plan
+    end
+
+    function M.ah()
+        local why = blocked()
+        if why then
+            say(why, 'bad')
+            return false
+        end
+
+        local verdict, text, plan = M.check_ah()
+        if verdict ~= 'ok' then
+            if text then
+                say(text, 'muted')
+            end
+
+            return false
+        end
+
+        S.confirm, S.armed, S.mergeAsk, S.allAsk, S.takeAsk = nil, nil, nil, nil, nil
+        S.ahWait = plan
+        say('Asking the server for prices...', 'muted')
+        enqueue('aprice', { plan.itemId }, 'read', function(r)
+            if S.ahWait ~= plan then
+                return
+            end
+
+            S.ahWait = nil
+            if not r.ok then
+                if r.code == 'badreq' then
+                    S.ahOff = true -- (a server from before this: not offered again this session)
+                    say('This server cannot put items up on the auction house from the trove yet.', 'bad')
+                else
+                    say(P.message(r.code), 'bad')
+                end
+
+                return
+            end
+
+            if not r.listable then
+                say(P.message('noauction'), 'bad')
+                return
+            end
+
+            plan.single, plan.stack, plan.size = r.single, r.stack, math.max(1, r.size)
+            plan.suggestSingle, plan.suggestStack = r.single, r.stack
+            S.ahAsk = plan
+        end, function()
+            if S.ahWait == plan then
+                S.ahWait = nil
+                say('No answer from the server about prices. Nothing was put up.', 'bad')
+            end
+        end)
+        return true
+    end
+
+    -- how the plan splits into listings at the prices now set: full stacks at the stack price, the rest one by one
+    function M.ah_split(plan)
+        plan = plan or S.ahAsk
+        if plan == nil then
+            return 0, 0
+        end
+
+        local stacks, singles = 0, 0
+        for _, row in ipairs(plan.slots) do
+            local n = (plan.size > 1 and (plan.stack or 0) > 0) and math.floor(row.count / plan.size) or 0
+            stacks, singles = stacks + n, singles + (row.count - n * plan.size)
+        end
+
+        return stacks, singles
+    end
+
+    function M.set_ah_price(which, value)
+        local plan = S.ahAsk
+        value = math.floor(tonumber(value) or 0)
+        if plan == nil then
+            return
+        end
+
+        value = math.max(0, math.min(999999999, value))
+        if which == 'stack' then
+            plan.stack = value
+        else
+            plan.single = value
+        end
+    end
+
+    function M.ah_ready()
+        local plan = S.ahAsk
+        if plan == nil then
+            return false, nil
+        end
+
+        local stacks, singles = M.ah_split(plan)
+        if singles > 0 and (plan.single or 0) < 1 then
+            return false, 'Set a price for single items.'
+        elseif stacks + singles == 0 then
+            return false, 'Nothing to put up.'
+        end
+
+        for _, row in ipairs(plan.slots) do
+            local n = (plan.size > 1 and (plan.stack or 0) > 0) and math.floor(row.count / plan.size) or 0
+            if n + (row.count - n * plan.size) > 99 then
+                return false, P.message('toomany')
+            end
+        end
+
+        return true, nil
+    end
+
+    function M.cancel_ah()
+        S.ahAsk, S.ahWait = nil, nil
+    end
+
+    function M.confirm_ah()
+        local plan = S.ahAsk
+        local ok = M.ah_ready()
+        if plan == nil or not ok then
+            return false
+        end
+
+        S.ahAsk = nil
+        local why = blocked()
+        if why then
+            say(why, 'bad')
+            return false
+        end
+
+        S.confirm, S.armed = nil, nil
+        S.batch = { ah = true, itemId = plan.itemId, slots = plan.slots, next = 1, stored = 0, qty = 0, skipped = plan.skipped,
+                    bag = S.bag, merge = false, single = plan.single or 0, stack = (plan.size > 1) and (plan.stack or 0) or 0 }
         step_batch()
         return true
     end
