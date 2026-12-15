@@ -2,6 +2,51 @@
 
 Newest first. The launcher shows this file on SYSTEM > Patch notes; the same notes go to #patch-notes on Discord.
 
+## v0.4.28 · 15 December 2026
+
+### New
+• Hardcore: a job that reaches level 75 is safe. A knock-out on that job costs Steel no levels and Silver or Randomized permadeath no life. Each job has to reach 75 on its own.
+• Randomized: the random squad now fills all 18 slots, and a character with empty slots gets them filled once at its next log in.
+• Crystal Boy: the Crystal Boy and its game cartridges count in any bag (Mog Safe, Storage, Locker, Satchel, Sack, Case and the wardrobes), in game and in the XIFO app. Outside your inventory, open it with /cb.
+• New squad mates are citizens of your nation, not always San d'Oria, and new mates are made with your nation. Thanks Mechachu.
+• XIFO app: change your own gear and your squad mates' gear from the Me tab (with the next app update; the launcher passes the change on at PLAY).
+
+### Fixes
+• With the Profile open, part of a squad mate's stats no longer prints to the chat every 5 seconds. Thanks Jaymz.
+• Hardcore: New squad mates that had learned spells without the scrolls (before v0.4.27) lose them once, until the squad learns the scroll. Thanks Zerikferil.
+• Dynamis: New squad mates follow you in with your time instead of being sent back to the city mid-fight. Thanks Syfin.
+• XITrove: works while you rest, and in a party fight it only waits while you are engaged or a monster is going for you (thanks Jaymz). Iron, Steel and Silver can no longer list on the auction house from the trove (thanks Zerikferil).
+• Squads menu: the Light Crossbow and the level-1 bolts can be given to mates of every job. Thanks Zerikferil.
+• Squad food: Pear Crepe is a mage food, and Roast Mushroom joins the healer foods. Thanks Jaymz.
+• Auto-equip weighs a nuker's enmity less than its INT, so a Black Mage takes the Baron's Chapeau at 20. Thanks Jaymz.
+• Randomized: a monster claimed by a bot player in your party drops random loot too.
+• Horro's Visit: bot players in your party are gooed up with you, so they can catch slimes.
+• Dynamis - Xarcabard: the Satellites no longer drop Goads. Thanks shamwow_guy.
+• Auction house: Puppetmaster attachments sell at HorizonXI's prices, not the NPC shop's.
+
+## v0.4.27 · 14 December 2026
+
+### New
+• Starlight Celebration theme with JØ's song A Starlight to Remember, on for everyone until 31 December, then your own theme comes back. A Starlight moogle loading screen too.
+• Gear swaps for New squad mates by wildcabbagepatch: name one of your gear sets in a rule, or for In a fight, Out of a fight or Resting. A faster Gear page in Squads menu 1.81.
+• Squad perks one by one: a launcher switch for each perk.
+• Level Sync gear scaling: gear scales to the synced level and keeps its effects (a switch, off by default).
+• XITrove 0.5.7: Withdraw all, Store everything, and Sell on AH straight from the trove.
+• Mods page in the launcher: install and update mods from GitHub, with backups and undo.
+• DLSS 5 on Linux (Zadagast and Roachclip): one Install button, and the look in game with /dlss5.
+• VanaSync 0.13.0 by JØ: six Melodies of Forever battle sets, Chains of Creation complete (8 of 8).
+• Crystal Boy: Forever Folk (Part IV), Flappy Moogle (Part III), Forever XI Duel build 15, and saves shared with the XIFO app.
+• Skills view in the Squads menu Profile (MQ1995), and a Rules switch for the era's defensive skill-ups.
+
+### Fixes
+• Squadmates V2 by wildcabbagepatch: Yellow Liquid, food, a mate dismissed while knocked out, Thief abilities, pullers, Hardcore trades, and a cast on a mate's pet now ends. Thanks Jaymz and Quaiton.
+• Max MP merits count on every job again.
+• Ventures: mates stop at your limit-break cap (thanks Yurial), and their exp goes to the job they went out on (thanks blitz).
+• Crossbow Bolts for every job again (thanks JazzyJ), and two identical rings both equip (thanks Zerikferil).
+• Long NPC lines wrap instead of being cut off. Thanks Hexblood.
+• Auction house: later gear stays out with out-of-era off (thanks tealeah_); crafting torques count as tool gear (thanks Pochy).
+• Hardcore and Randomized keep your own squad chat choice. Thanks CoronaCyrus.
+
 ## v0.4.26 · 14 December 2026
 
 ### New
