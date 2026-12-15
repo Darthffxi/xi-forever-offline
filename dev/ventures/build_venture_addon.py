@@ -7,10 +7,8 @@ What it does to the app's files (the game draws them through Direct3D 8 with smo
   * every picture sits in a canvas whose sides are powers of two (1024 x 512 ...), so Direct3D never resizes it
   * sprite sheets get a little empty space between frames where the canvas has room, and the see-through pixels next
     to a figure take the figure's colour (still see-through): no dark rim and no neighbour frame showing when scaled
-  * the squad mates' big sheets (3 x) are stored at 1.25 x in 5 columns, 256 colours: about as big as the window
-    draws them, a quarter of the memory in the game and half the download. (They stay ordinary 32-bit PNG files, the
-    only kind the kit's add-ons have ever shown in the game; with a palette they would be a third the size, but nobody
-    has seen Direct3D 8 read a see-through palette PNG here.)
+  * squad sheets use exactly one texel per logical sprite pixel. These 32-bit PNGs have
+    transparent gutters, so adjoining frames stay isolated on Direct3D 8.
   * backdrops keep their last row and column repeated into the spare space of the canvas
 
 Needs Pillow, numpy and scipy. art.lua lists what exists and where each frame is; the add-on reads nothing else.
@@ -34,8 +32,7 @@ ZOOM = 4                         # the app's pixel art is drawn at 4 x
 SCENE = (240, 126)
 MOB, MOBT, PARTY = 32, 40, 32    # one frame, in grid pixels
 GEN = {"fw": 144, "fh": 100, "cx": 56, "foot": 84, "tall": 56, "cols": 6, "rows": 2, "zoom": 3}
-GEN_OUT = {"zoom": 1.25, "cols": 5, "rows": 3, "gutter": 2}
-ALPHA_STEPS = 5                  # how many levels of see-through a mate sheet keeps (0, 64, 128, 191, 255)
+GEN_OUT = {"zoom": 1, "cols": 5, "rows": 3, "gutter": 2}
 BLEED = 3                        # how far a figure's colour runs into the see-through pixels around it
 SOUNDS = ["depart", "home", "levelup", "select", "miss"]
 
@@ -99,7 +96,7 @@ def strip(src, dst, frame, count, gutter):
 
 
 def mate_sheet(src, dst):
-    """A squad mate's sheet: 12 frames at 3 x in 6 columns -> the same frames at 1.25 x in 5 columns, a gutter round each."""
+    """A squad mate's sheet: 12 frames at 3 x in 6 columns -> the same frames at 1 x in 5 columns, a gutter round each."""
     im = Image.open(src).convert("RGBA")
     z = GEN["zoom"]
     fw, fh = GEN["fw"] * z, GEN["fh"] * z
@@ -110,28 +107,12 @@ def mate_sheet(src, dst):
     canvas = Image.new("RGBA", (pot(cw * GEN_OUT["cols"]), pot(ch * GEN_OUT["rows"])), (0, 0, 0, 0))
     for i in range(GEN["cols"] * GEN["rows"]):
         x, y = (i % GEN["cols"]) * fw, (i // GEN["cols"]) * fh
-        # (resized with the colours weighted by how solid they are: no dark rim from the see-through pixels)
-        small = im.crop((x, y, x + fw, y + fh)).convert("RGBa").resize((ow, oh), Image.LANCZOS).convert("RGBA")
+        # Each source texel is a solid 3 x 3 block. Keep its actual palette index color
+        # and silhouette instead of blurring the edge into neighboring pixels.
+        small = im.crop((x, y, x + fw, y + fh)).resize((ow, oh), Image.Resampling.NEAREST)
         canvas.paste(small, ((i % GEN_OUT["cols"]) * cw + g, (i // GEN_OUT["cols"]) * ch + g))
-    save(bleed(fewer_colours(canvas)), dst)
+    save(bleed(canvas), dst)
     return canvas.size
-
-
-def fewer_colours(im, colours=256):
-    """The same picture with its colours brought down to 256 and five levels of see-through. The app's sheets have 255
-    colours; shrinking them makes thousands of in-between ones, which only make the file big."""
-    a = np.array(im)
-    step = 255.0 / (ALPHA_STEPS - 1)
-    a[..., 3] = np.round(np.round(a[..., 3] / step) * step).astype(np.uint8)
-    solid = a[..., 3] > 0
-    if not solid.any():
-        return im
-    rgb = a[..., :3].copy()
-    rgb[~solid] = rgb[solid][0]                        # (nothing see-through may take a place in the palette)
-    q = Image.fromarray(rgb, "RGB").quantize(colors=colours, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
-    a[..., :3] = np.array(q.convert("RGB"))
-    a[~solid] = 0
-    return Image.fromarray(a, "RGBA")
 
 
 def lua_list(names):

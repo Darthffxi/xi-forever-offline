@@ -87,7 +87,9 @@ export function settings(raw = {}) {
     mode: ["Vanilla", "Resonance", "Off"].includes(raw.mode) ? raw.mode : "Vanilla",
     // (0.10.0, J's Alternate Battle Theme Selection handoff) which VanaSync battle set plays: "main" (VanaSync Battle
     // Themes, everyone's setting so far) or "alt" (VanaSync Battle Themes (Alt)). Kept across restarts.
-    battleSet: raw.battleSet === "alt" ? "alt" : "main",
+    // (0.13.0, J's Melodies of Forever Six Battle Profiles handoff) six sets: Vol. 1 ("main"), Vol. 2 ("alt", the
+    // value kept from 0.10.0 so an existing pick stays the same music), Vol. 3, 4, 5 and Vol. XX
+    battleSet: BATTLE_SETS.includes(raw.battleSet) ? raw.battleSet : "main",
     override: ARRANGEMENTS.includes(raw.override) ? raw.override : "auto",
     grace: number(raw.grace, 5, 0, 30), fade: number(raw.fade, 0.8, 0, 4),
     sync: raw.sync === true, slots, album, cursor,
@@ -458,31 +460,45 @@ export function remapReplaced(prefs, library) {
 export const BATTLE_MODES = ["Solo", "Party", "Alliance"];
 export function battleLabel(track) {
   if (!track || !BATTLE_MODES.includes(track.mode)) return "";
-  const role = track.variant ? "Alternative " + String(track.variant).padStart(2, "0") : "Default";
+  // (0.13.0) the volume the theme belongs to: "Vol. 1" for the defaults, "Vol. 2" ... "Vol. XX"
+  const role = BATTLE_SET_NAMES[BATTLE_SETS[track.variant || 0]]?.replace("Melodies of Forever Battle Themes ", "")
+    ?? "Alternative " + String(track.variant).padStart(2, "0");
   return [track.mode, role, track.song || track.title].join(" — ") + (track.artist ? " — " + track.artist : "");
 }
 
-// (0.10.0, J's Alternate Battle Theme Selection handoff) the Alt set's theme for a group size: that mode's
-// Alternative 01 (Solo One Blade Drawn, Party Crossing Blades, Alliance All Banners Rise), or "" when this install
-// has none playable for it
-export function altBattleTrack(library, kind) {
+// (0.13.0, J's Melodies of Forever Six Battle Profiles handoff) the battle sets in menu order. A set's place in this
+// list is its tracks' variant in the catalog: Vol. 1 = variant 0 (the slots' own defaults), Vol. 2 = variant 1 (the
+// 0.10.0 "Alt" set), Vol. 3 = 2, Vol. 4 = 3, Vol. 5 = 4, Vol. XX = 5.
+export const BATTLE_SETS = ["main", "alt", "v3", "v4", "v5", "vxx"];
+export const BATTLE_SET_NAMES = {
+  main: "Melodies of Forever Battle Themes Vol. 1", alt: "Melodies of Forever Battle Themes Vol. 2",
+  v3: "Melodies of Forever Battle Themes Vol. 3", v4: "Melodies of Forever Battle Themes Vol. 4",
+  v5: "Melodies of Forever Battle Themes Vol. 5", vxx: "Melodies of Forever Battle Themes Vol. XX" };
+// A set's theme for a group size: that mode's track of the set's variant, or "" when this install has none playable
+// for it. (0.10.0's altBattleTrack is the Vol. 2 case.)
+export function setBattleTrack(library, kind, set) {
+  const variant = BATTLE_SETS.indexOf(set);
   const mode = BATTLE_MODES.find(m => m.toLowerCase() === kind);
-  if (!mode) return "";
-  const found = Object.entries(library?.tracks ?? {}).filter(([id, t]) => t.mode === mode && t.variant === 1
+  if (!mode || variant < 0) return "";
+  const found = Object.entries(library?.tracks ?? {}).filter(([id, t]) => t.mode === mode && t.variant === variant
     && !isRemoved(library, id)).sort(([a], [b]) => a < b ? -1 : 1);
   return found.length ? found[0][0] : "";
 }
-// the group sizes the Alt set has no theme for: the player says so next to the menu (they play the main set's
-// theme for that size instead, never a guess)
-export function altBattleGaps(library) {
-  return ARRANGEMENTS.filter(kind => !altBattleTrack(library, kind));
+export function altBattleTrack(library, kind) {
+  return setBattleTrack(library, kind, "alt");
+}
+// the group sizes a chosen set has no theme for: the player says so next to the menu (they play the slot's own
+// theme for that size instead, never a guess). Vol. 1 is the slots' own themes, so it has no gaps.
+export function altBattleGaps(library, set = "alt") {
+  if (set === "main") return [];
+  return ARRANGEMENTS.filter(kind => !setBattleTrack(library, kind, set));
 }
 // The battle theme that plays for a group size: with the Alt set chosen, that size's Alt theme (picking the set is the
 // player's own choice, so the sound profile does not skip it); otherwise, or when the Alt set has no theme for that
 // size, the slot's own theme exactly as before
 export function battleTheme(prefs, kind, ctx = {}) {
-  if (prefs.battleSet === "alt") {
-    const id = altBattleTrack(ctx.library, kind);
+  if (prefs.battleSet && prefs.battleSet !== "main") {
+    const id = setBattleTrack(ctx.library, kind, prefs.battleSet);
     if (id) return id;
   }
   return profileTrack(prefs, kind, ctx);

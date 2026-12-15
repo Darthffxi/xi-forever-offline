@@ -1,21 +1,17 @@
 # Mini games for the Crystal Boy
 
-Free Game Boy Color games that come with XI: Forever Offline. The Legend of Jueno parts are our own work; the
-Dragonland parts were supplied by the project owner.
+Game Boy Color games that come with XI: Forever Offline, one per Recollection that Bluffnix mends (the Gobbiebag
+quests in Lower Jeuno).
 
-| Game | Author | License | Source |
-| --- | --- | --- | --- |
-| Legend of Jueno (adventure, part 1) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
-| Legend of Jueno 2 (adventure, part 2) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
-| Legend of Jueno 3 (adventure, part 3) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
-| Legend of Jueno 4 (adventure, part 4) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
-| Dragonland I (adventure, part 1) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
-| Dragonland II (adventure, part 2) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
-| Dragonland III (adventure, part 3) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
-| Dragonland IV (adventure, part 4) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
-| Dragonland V (adventure, part 5) | provided by the project owner | included with the owner's permission | supplied to the kit as `Dragonland_ROM_Collection` |
-| Forever XI Duel (fighting game) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
+| Recollection | Game | Author | License | Source |
+| --- | --- | --- | --- | --- |
+| Duel Recollection (8110, Part II) | Forever XI Duel (fighting game, Prism IV build 15) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
+| Moogle Recollection (8111, Part III) | Flappy Moogle (arcade flyer, v1.0) | written for XI: Forever Offline | included with the author's permission | this kit (`crystalboy-games/`) |
+| Folk Recollection (8112, Part IV) | Forever Folk: The Lantern Tide (farming, v1.1) | Hurami's father-in-law, built on Harvest Moon GB | shipped with the author's permission and, per Hurami (2026-12-14), Marvelous's | this kit (`crystalboy-games/`) |
 
-Legend of Jueno 1-4 are our own games and ship here with the author's permission. Dragonland I-V were handed to us
-for the kit; their five copies here were retitled (`DRAGONLAND 1`-`5`) so the addon can tell them apart, which is the
-only change made to them.
+(2026-12-14, Hurami: "keep Forever XI Duel, take out the rest") Legend of Jueno 1-4 and Dragonland I-V no longer ship.
+The launcher removes the copies it put in players' `roms` folders (FREE-GAMES-MANIFEST.txt); their items stay.
+
+Forever Folk builds on Harvest Moon GB (Victor Interactive / Natsume; the rights are Marvelous's). Hurami confirmed
+on 2026-12-14 that its author and Marvelous allow it to ship with XI: Forever Offline. Keep that permission on file.
+Original game credits: Harvest Moon GB by Victor Interactive Software and Natsume.

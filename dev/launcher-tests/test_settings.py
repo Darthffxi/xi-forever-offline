@@ -45,7 +45,9 @@ def make(rates, player=False, with_pages=True):
     app = types.SimpleNamespace(rates_tab=tab, cfg={"mariadb_dir": "x"} if player else {}, squad_tab=None, _images=[])
     made = {}
     if with_pages:
-        made["world"], made["rules"] = pages.WorldPage(root, app), pages.RulesPage(root, app)
+        # The crystal pages wrap the original controls. Exercise those controls directly below.
+        for key, page in (("world", pages.WorldPage), ("rules", pages.RulesPage)):
+            made[key] = (getattr(page, "LOGIC", None) or page)(root, app)
         if not player:
             made["era"] = pages.EraPage(root, app)
     root.update()
@@ -78,6 +80,21 @@ for player in (False, True):
             ok(key in collected, f"launcher_settings.py names {key}, which the Rates tab does not save")
     for master in st.MASTERS.values():
         ok(isinstance(getattr(tab, master), tk.BooleanVar), f"section switch {master} is not an on/off value of the Rates tab")
+    # Build the same Rules page as startup. A missing variable sends the entire launcher back to classic.
+    app = types.SimpleNamespace(rates_tab=tab, cfg={"mariadb_dir": "x"} if player else {}, squad_tab=None,
+                                _images=[], bind=tab.bind)
+    page = pages.RulesPage(root, app)
+    key = "defense_skillups_always"
+    ok(tab.collect()[key] is False, "era defensive skill-ups by default")
+    if hasattr(page, "categories"):
+        ok(any(e["key"] == key for name, _, parts in page.categories if name == "Skills & crafting"
+               for part in parts for e in part["entries"]), "defensive switch in Skills & crafting")
+    getattr(page, "logic", page).controls[key].toggle()
+    ok(tab.collect()[key] is True, "defensive switch saved")
+    tab.apply_values({key: False})
+    ok(tab.collect()[key] is False, "profile restores defensive switch")
+    settle()
+    page.destroy()
     tab.destroy()
 ids = {f[0] for f in core.RATE_FIELDS}
 ok(ids <= st.covered_keys(), f"rate fields with no place: {sorted(ids - st.covered_keys())}")
@@ -134,8 +151,9 @@ ok(tab.collect()["main.NM_LOTTERY_CHANCE"] == -1 and nm.shown.get() == "always",
 nm.nudge(1)
 ok(tab.collect()["main.NM_LOTTERY_CHANCE"] == 0, "NM chance: up from 'always' is 0")
 speed = rules.controls["map.BASE_SPEED"]
+speed_start = tab.collect()["map.BASE_SPEED"]
 speed.nudge(1)
-ok(tab.collect()["map.BASE_SPEED"] == 45 and isinstance(tab.collect()["map.BASE_SPEED"], int), "run speed +5, a whole number")   # 40 = the era since 2026-11-28
+ok(tab.collect()["map.BASE_SPEED"] == speed_start + 5 and isinstance(tab.collect()["map.BASE_SPEED"], int), "run speed +5, a whole number")
 cop = rules.controls["main.ENABLE_COP"]
 cop.toggle()
 ok(tab.collect()["main.ENABLE_COP"] == 0, "Chains of Promathia off")

@@ -488,6 +488,29 @@
       "check": "polplugins/pivot.dll"
     },
     {
+      "id": "headsup",
+      "name": "HeadsUp",
+      "author": "Subligar (Tanyrus)",
+      "license": "GPL-3.0",
+      "homepage": "https://github.com/Subligar/HeadsUp",
+      "into": "ashita",
+      "note": "Outlines monsters by whether they will attack you, clearer nameplates (con, detection, weaknesses, placeholders), and a panel across the top of the screen (weather, world info, target details). Suggested by Torvo (2026-12-14). A plugin: install it on OPTIONS > Plugins, then tick it to load it; /hu opens its settings. Not installed unless you press Install. It replaces the game's nameplates, so don't load it together with Nameplate.",
+      "source": {
+        "type": "github_release",
+        "repo": "Subligar/HeadsUp",
+        "tag": "v0.6.6",
+        "asset": "^HeadsUp\\.dll$",
+        "sha256": "a78597adc481bf6c1a7f7eebb0c823a9c730bec541309b1e2fb8e66af15722a2"
+      },
+      "files": [
+        [
+          "HeadsUp.dll",
+          "plugins/HeadsUp.dll"
+        ]
+      ],
+      "check": "plugins/HeadsUp.dll"
+    },
+    {
       "id": "truefps",
       "name": "TrueFPS",
       "author": "SQLCommit",

@@ -1,0 +1,24 @@
+{
+  "name": "Starlight",
+  "about": "The Starlight Celebration through the date in this file's name. Six views of the three nations, a gift courier and a music box rotate on the Play page. Rebuild the pictures and starlight-ui with art-src/scripts/star_art.py. The theme song is \"A Starlight to Remember\" by J-NULL × NOX, also available in VanaSync under Launcher Themes.",
+  "colours": {
+    "BG": "#0b142e",
+    "PANEL": "#122347",
+    "PANEL2": "#203660",
+    "FG": "#fff9eb",
+    "DIM": "#bbcfeb",
+    "BORDER": "#496497",
+    "LINE": "#354e7a",
+    "OFF": "#7787a8",
+    "GOLD": "#ffd373",
+    "GOLD_LIT": "#fff0ac",
+    "GOLD_DIM": "#997549",
+    "PARCH": "#fff3d7",
+    "ACCENT": "#ffcd66",
+    "GREEN": "#69dfb3",
+    "RED": "#ff7f85",
+    "GREY": "#9aaac6"
+  },
+  "art": {"folder": "starlight-ui"},
+  "sound": "starlight_a_starlight_to_remember.mp3"
+}

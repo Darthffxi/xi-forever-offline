@@ -1,5 +1,6 @@
 import http.client
 import io
+import re
 import subprocess
 import sys
 import tempfile
@@ -100,6 +101,10 @@ class CatalogTest(unittest.TestCase):
         # (0.6.0) and the VSR album's first track, read from the launcher's own file (seeded when the kit has it)
         # (0.9.0) Battle Themes 2 (Alternative 01 per mode) and Resonance of Vana'diel 01-06 + bonus: extras, no slot
         # (0.10.0) Resonance 07 and 08 too
+        # (0.13.0) Melodies of Forever Vol. 3-5 and XX, Chains of Creation 02-08 and the Starlight song: extras, no slot
+        new0130 = [e for e in extra if re.match(r"(Melodies Vol |DISSONANCE 0[2-8] |Launcher Themes - )", e)]
+        self.assertEqual(len(new0130), 12 + 7 + 1)
+        extra = [e for e in extra if e not in new0130]
         self.assertEqual([e for e in extra if not e.lower().startswith("vsr")],
                          ["Alliance - Alternative 01 - All Banners Rise.mp3",
                           "Choose to Fight (Special Battle Theme XIFO Exclusive).mp3",
@@ -260,7 +265,7 @@ class SharedCatalogTest(unittest.TestCase):
                   [e["sha256"][:32] for e in manifest["extras"]]
         self.assertEqual(sorted(bundled), sorted(shared))
         self.assertEqual([s["id"] for s in sets], ["G001", "G002", "G003", "G004", "G005", "G006", "A001", "A002", "A003",
-                                                   "P001"])
+                                                   "A004", "P001"])
         # gameplay sets hold gameplay tracks; (0.6.0) the VSR album (A002) holds listening music only
         # (0.12.0) a podcast series (P###) holds episodes only
         kinds = {"A": "album", "P": "podcast"}

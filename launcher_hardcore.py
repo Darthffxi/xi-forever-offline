@@ -55,7 +55,11 @@ CHAR_KEYS = ("map.EXP_RATE", "map.DROP_RATE_MULTIPLIER", "map.MOB_GIL_MULTIPLIER
 OWN_CHOICES = ("bots", "bots_roster", "bots_online", "bots_growth", "bots_pass_loot", "bot_social", "bot_memory", "bot_story",
                "bot_gates", "bot_signet", "crowds", "crowds_per_zone", "crowds_chat", "crowds_chat_amount", "crowds_chat_ai", "crowds_field",
                "crowds_field_parties", "crowd_gates", "crowd_meet", "events", "event_harvest", "event_starlight",
-               "event_egg_hunt", "event_horro", "event_doll")
+               "event_egg_hunt", "event_horro", "event_doll",
+               # (2026-12-14, CoronaCyrus ticket: an Iron character froze on every kill, his own one didn't) the profiles
+               # were built with squad chat on, so PLAY HARDCORE switched the AI squad chat on over a player's "off",
+               # and the local model took the graphics card's memory from the game
+               "squad_chat", "squad_chat_written")
 # (2026-11-30, Discord Altair) rules of a mode that go with the CHARACTER, never the world: hardcore_profiles.lua carries them
 # per mode (custom/late/hardcore.lua xi.hardcore.squadScrolls), and the world keeps your own value, so a normal character
 # in a world a Hardcore character started is not given the Hardcore squad's "Spells from scrolls"
@@ -74,7 +78,8 @@ SESSION_EXTRAS = {
             # (2026-12-14) the squad's perks, one switch each now: all on in every mode, as before ("comforts")
             **{"squad_perk_" + name: True for name in (
                 "supplies", "spells", "maxSkills", "keepLevel", "callBack", "fastRest", "noShare", "ownerMerits",
-                "ownerProgress", "jobAnywhere", "levelLimit", "noAfflictor")}},
+                "ownerProgress", "jobAnywhere", "levelLimit", "noAfflictor")},
+            "defense_skillups_always": False},          # (2026-12-14) the era's defensive skill-ups in every mode
     1: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 0, "dyna_currency_ah": False},
     2: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1, "dyna_currency_ah": False},
     3: {"main.SQUAD_FALLEN_RECALL": 0, "main.AF_UPGRADE_MIDNIGHT": 1, "dyna_currency_ah": False},

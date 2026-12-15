@@ -1111,6 +1111,7 @@ RATE_DEFAULTS.update({"weddings": True})   # (2026-11-27) the 2009 wedding servi
 RATE_DEFAULTS.update({"pankration": True})   # (2026-12-12) Pankration (modules/pankration, Sept 2007, in era); Rules > Expansions
 RATE_DEFAULTS.update({"short_quest_waits": True})   # Chocobo's Wounds 1 minute, Forge Your Destiny 1 hour (late/quest_waits.lua)
 RATE_DEFAULTS.update({"dyna_currency_ah": False})   # (2026-12-08, Torvo) on = Dynamis currency can go on the auction house (dyna_ah.py clears NoAuction in the game's item file)
+RATE_DEFAULTS.update({"defense_skillups_always": False})   # (2026-12-14, Darkroot) on = parry, shield and guard skill up on every hit (map.DEFENSIVE_OLD_SKILLUP_STYLE false); off = the era: only when it happens
 RATE_DEFAULTS.update({"gear_scaling_sync": False})   # (2026-12-07, UnNamedKiller) on = gear above your synced level stays on, its stats scaled down (map.DISABLE_GEAR_SCALING false)
 RATE_DEFAULTS.update({"event_harvest": True, "event_starlight": True, "event_egg_hunt": True, "event_horro": True, "event_doll": True})   # one switch per seasonal event (events_mode.lua)
 RATE_DEFAULTS.update({"events": "date"})   # seasonal events: "date" (their own dates), "on" (all year), "off" (events_mode.lua)
@@ -1233,6 +1234,18 @@ for _name in _presets.NAMES:
     RATE_PRESETS[_name] = _presets.preset(_name)
 RATE_PRESETS["Era default"] = {}                       # (the old name: the defaults, which are Era+ now)
 PLAYER_RATE_PRESETS = list(_presets.NAMES)
+# (2026-12-14, 35Mill_: Guardian used to edit this file to add its profiles) mods that are on bring their own rate profiles
+# and can show settings the player launcher hides (their mod.json "presets" and "show_rates", launcher_mods.py). Read once,
+# when the launcher starts; a mod's profile never replaces one of ours, and only known settings are taken.
+try:
+    import launcher_mods as _mods
+    for _name, _rates in _mods.extra_presets(KIT_DIR).items():
+        if _name not in RATE_PRESETS:
+            RATE_PRESETS[_name] = {k: v for k, v in _rates.items() if k in RATE_DEFAULTS}
+            PLAYER_RATE_PRESETS.append(_name)
+    PLAYER_HIDDEN_RATES = PLAYER_HIDDEN_RATES - _mods.extra_shown_rates(KIT_DIR)
+except Exception as _problem:      # never let a mod stop the launcher
+    print("Mods' rate profiles not loaded:", _problem)
 
 
 def lock_player_rates(rates):
@@ -1488,6 +1501,8 @@ def load_rates(here):
             rates["dyna_currency_ah"] = bool(saved["dyna_currency_ah"])
         if "gear_scaling_sync" in saved:
             rates["gear_scaling_sync"] = bool(saved["gear_scaling_sync"])
+        if "defense_skillups_always" in saved:
+            rates["defense_skillups_always"] = bool(saved["defense_skillups_always"])
         if "weddings" in saved:
             rates["weddings"] = bool(saved["weddings"])
         if "pankration" in saved:
@@ -1605,7 +1620,7 @@ def apply_preset(rates, name):
                          ("squad_call_cooldown", 5), ("full_bags", True), ("modern_stacks", True), ("spell_scrolls", False), ("squad_keep_gear", False), ("training_dummies", False), ("training_dummies_explicit", False), ("bots_pass_loot", True), ("squad_all_gear", False),
                          ("xitrove", False),      # (a preset never switches XITrove on or off: it keeps what this PC has)
                          ("xitrove_squad_bags", False),
-                         ("short_quest_waits", True), ("gear_scaling_sync", False), ("dyna_currency_ah", False), ("weddings", True), ("pankration", True), ("events", "date"), ("event_harvest", True), ("event_starlight", True), ("event_egg_hunt", True), ("event_horro", True), ("event_doll", True)):
+                         ("short_quest_waits", True), ("gear_scaling_sync", False), ("defense_skillups_always", False), ("dyna_currency_ah", False), ("weddings", True), ("pankration", True), ("events", "date"), ("event_harvest", True), ("event_starlight", True), ("event_egg_hunt", True), ("event_horro", True), ("event_doll", True)):
         out[key] = rates.get(key, default)
     out["crowds_per_zone"] = rates.get("crowds_per_zone", 15)
     if out["buff_range"] not in BUFF_RANGES:
@@ -1816,6 +1831,9 @@ def apply_rates(server_dir, rates):
     wanted["map.lua"].append(("FISHING_ENABLE", True, "bool"))
     # (2026-12-07, UnNamedKiller) RULES > Comforts "Gear scaling under level sync": off = gear above your synced or capped level comes off (as Phoenix)
     wanted["map.lua"].append(("DISABLE_GEAR_SCALING", not rates.get("gear_scaling_sync", False), "bool"))
+    # (2026-12-14, Darkroot) RULES > Skills and crafting "Defensive skill-ups on every hit": off = the era (the server's
+    # "old style": parry, shield and guard skill up only when you parry, block or guard)
+    wanted["map.lua"].append(("DEFENSIVE_OLD_SKILLUP_STYLE", not rates.get("defense_skillups_always", False), "bool"))
     # (2026-11-22, Poptart) "TP gain: you, your squad and pets" is one rule: squad mates (the server's trusts), pets and
     # an adventuring fellow follow your own multiplier
     try:
