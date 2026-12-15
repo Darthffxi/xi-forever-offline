@@ -255,9 +255,13 @@ class Item:
 # (2026-11-27, the user: "prices should be era-ish accurate or comparable to Horizon ... some items sold cheap from npcs
 # were selling a lot on the ah, we need to fix that")
 NPC_PRICE_FILE = "ah_npc_prices.json"         # dev/ah/make_npc_prices.py: the lowest NPC shop price per item
+# (2026-12-14, Hurami: "for pup attachments the prices were super low, let's match Horizon") auction house categories
+# whose HorizonXI market price stands even where an NPC shop sells the item for less: 61 = Others > Automaton (the
+# Puppetmaster attachments). The shop cap below still holds when Horizon has no price for one.
+MARKET_OVER_NPC_AH = (61,)
 FAMOUS_PRICE_FILE = "ah_famous_prices.json"   # famous era items Horizon's market has no price for (edit freely); its "instead" part: hand prices used instead of the market's
 CRAFT_PRICE_FILE = "ah_craft_prices.json"     # dev/ah/make_craft_prices.py: prices that close the gap where a recipe's result sold for far more than its materials
-PRICE_RULES = "npc2+dyna10k+hqera+cursed+stacks+hqall+craft+herald+nmgear+hqrecipe"   # part of the price stamp: a change restocks at the new prices (dyna10k: the 10,000 pieces, ah_famous_prices.json; herald, nmgear: Herald's Gaiters and other rare NM drops priced by hand, same file; cursed, hqall, hqrecipe: hq_floor; stacks: market_pair; craft: ah_craft_prices.json)
+PRICE_RULES = "npc2+dyna10k+hqera+cursed+stacks+hqall+craft+herald+nmgear+hqrecipe+pupmarket"   # part of the price stamp: a change restocks at the new prices (dyna10k: the 10,000 pieces, ah_famous_prices.json; herald, nmgear: Herald's Gaiters and other rare NM drops priced by hand, same file; cursed, hqall, hqrecipe: hq_floor; stacks: market_pair; craft: ah_craft_prices.json)
 
 
 def load_id_prices(name, here=HERE):
@@ -536,6 +540,8 @@ def eligible_items(conn, settings, price_data=None):
     ratios = calibrate([(i, b, e, l) for i, _n, _s, b, e, l in era_rows], market, settings["prices"]) if market else {}
     rate = price_rate()
     npc, famous = load_id_prices(NPC_PRICE_FILE), load_id_prices(FAMOUS_PRICE_FILE)
+    market_over_npc = frozenset(int(r[0]) for r in query(conn, "SELECT itemid FROM item_basic WHERE aH IN (%s)" %
+                                                          ",".join(str(int(a)) for a in MARKET_OVER_NPC_AH)))
     # (2026-12-04) "instead": a hand price that stands in for the market's (Phenomffxi: Hagun at 4,900, its HorizonXI
     # price); craft: see CRAFT_PRICE_FILE (a hand price is never moved by it)
     instead, craft = load_id_prices(FAMOUS_PRICE_FILE + "#instead"), load_id_prices(CRAFT_PRICE_FILE)
@@ -575,6 +581,8 @@ def eligible_items(conn, settings, price_data=None):
         # an item an NPC sells: never above the shop's price, whatever the market file or the price rate says (the
         # shop's price is only trusted when it is above what an NPC pays for the item)
         cap = npc.get(itemid)
+        if itemid in market_over_npc and source == "horizon":
+            cap = None                           # (2026-12-14) the market's price, not the shop's
         if cap is not None and cap > basesell:
             if fair > cap:
                 fair, source = cap, "npc"

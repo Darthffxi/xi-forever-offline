@@ -78,18 +78,20 @@ rows = [
     (17440, "kraken_club", 1, 2000, 1),       # no Horizon price, no NPC: a famous item
     (4112, "potion", 12, 70, 1),              # an NPC sells it for 910, Horizon 600: Horizon stands
     (5000, "odd_thing", 1, 400, 1),           # a "shop price" below what an NPC pays: not trusted
+    (2238, "strobe", 1, 585, 61),             # (2026-12-14) a PUP attachment: an NPC sells it for 19890, Horizon 33000
+    (2299, "odd_attachment", 1, 585, 61),     # an attachment Horizon has no price for: the shop still caps it
 ]
 for r in rows:
     conn.db.execute("INSERT INTO item_basic VALUES (?, ?, ?, ?, ?)", r)
 for itemid, level in ((16640, 1), (17440, 70)):
     conn.db.execute("INSERT INTO item_equipment VALUES (?, ?, 0, 0)", (itemid, level))
 conn.db.commit()
-market = {"items": {16640: [2000, None], 17319: [1300, 9900], 4112: [600, None], 5000: [3000, None]}}
+market = {"items": {16640: [2000, None], 17319: [1300, 9900], 4112: [600, None], 5000: [3000, None], 2238: [33000, None]}}
 settings = json.loads(json.dumps(ah_sim.DEFAULTS))
 settings["era"]["stock_all_visible"] = True
 
 print("== prices")
-files({16640: 316, 17319: 5, 4112: 910, 5000: 100}, {17440: 5000000})
+files({16640: 316, 17319: 5, 4112: 910, 5000: 100, 2238: 19890, 2299: 700}, {17440: 5000000})
 items = ah_sim.eligible_items(conn, settings, market)
 axe, arrow, club, potion, odd = (items[i] for i in (16640, 17319, 17440, 4112, 5000))
 check(axe.fair == 316 and axe.source == "npc" and axe.cap == 316, f"bronze axe: the shop's 316, not Horizon's 2000 ({axe.fair})")
@@ -97,6 +99,9 @@ check(arrow.fair == 5 and arrow.stack_fair == 5 * 99, f"bone arrows: 5 each, a s
 check(club.fair == 5000000 and club.source == "famous", f"Kraken Club: the famous price ({club.fair})")
 check(potion.fair == 600 and potion.source == "horizon" and potion.cap == 910, "potion: Horizon's lower price stands, the shop's is the cap")
 check(odd.cap is None and odd.fair == 3000, "a shop price below the vendor's buy price is not trusted")
+strobe, other = items[2238], items[2299]
+check(strobe.fair == 33000 and strobe.source == "horizon" and strobe.cap is None, f"a PUP attachment keeps Horizon's 33000 over the shop's 19890 ({strobe.fair})")
+check(other.cap == 700 and other.fair <= 700, f"an attachment with no Horizon price: the shop's 700 still caps it ({other.fair})")
 
 print("== listings never above the shop")
 rng = random.Random(4)
