@@ -4462,13 +4462,13 @@ function X.recruitLine(payload)
 end
 
 -- (1.72, Squadmates V2 step 5) the world's perks, one line under the recruits' count (an older server sends none)
-X.PERK_TITLES = { comforts = 'Squadmate comforts', normal = 'Normal rules', mixed = 'set by a GM' };
+X.PERK_TITLES = { comforts = 'all on', normal = 'all off', mixed = 'some on' };   -- (2026-12-14) the launcher has a switch per perk
 function X.recruitPerksText()
     local p = X.recruits.perks;
     if p == nil or X.PERK_TITLES[p.preset] == nil then return nil; end
     if p.preset == 'mixed' then
-        return string.format('Perks: %s (on: %s). The launcher\'s Rules page chooses the preset; !recruit perks lists them.',
-            X.PERK_TITLES.mixed, p.on ~= '' and p.on:gsub(',', ', ') or 'none');
+        return string.format('Perks on: %s. The launcher\'s Rules page chooses; !recruit perks lists them.',
+            p.on ~= '' and p.on:gsub(',', ', ') or 'none');
     end
     return string.format('Perks: %s. The launcher\'s Rules page chooses; !recruit perks lists them.', X.PERK_TITLES[p.preset]);
 end
@@ -4660,7 +4660,7 @@ X.recMerits = { open = nil, group = 'hp', sheets = {}, asked = -1000, waiting = 
 X.REC_GROUPS = { { 'hp', 'HP / MP' }, { 'attributes', 'Attributes' }, { 'combat', 'Combat' }, { 'magic', 'Magic' },
     { 'others', 'Others' }, { 'job1', 'Job 1' }, { 'job2', 'Job 2' } };
 
--- (1.77) not while the perk "your merits replace its own" is on (recperks: Squadmate comforts, or set by a GM): its own do not
+-- (1.77) not while the perk "your merits replace its own" is on (recperks): its own do not
 -- count then. It still earns points, and they are there when the perk is off. An older server does not say: shown, as before.
 function X.recMeritsOn()
     if not (X.recruitsOn() and X.caps.recmerits == true) then return false; end

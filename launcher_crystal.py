@@ -741,6 +741,8 @@ class CrystalPage(tk.Frame):
         if part.get("extra") == "ah":
             self.button_row(width, "Removes everything the simulator listed. Listings from you and bot players stay.",
                             "Clear the auction house...", self.logic.clear_auction_house, on)
+        if part.get("extra") == "perks":
+            self.perks_row(width, on)
         if part.get("extra") == "model" and hasattr(self.tab, "ai_model"):
             self.model_row(width, on)
         for entry in part["entries"]:
@@ -953,6 +955,16 @@ class CrystalPage(tk.Frame):
         mid = y + self.ROW_H // 2
         self.label(14, mid, words, enabled, tag)
         self.button(width - 12, mid, text, command, enabled, tag)
+
+    def perks_row(self, width, enabled):
+        """(2026-12-14) every squad perk on or off at once."""
+        y, tag = self.row_base(width, "@perks", "Turns every squad perk below on, or off. Each can still be set on its own.", enabled)
+        mid = y + self.ROW_H // 2
+        self.label(14, mid, st.SQUAD_PERKS_ALL, enabled, tag)
+        right = width - 12
+        for text, on in (("All off", False), ("All on", True)):
+            self.button(right, mid, text, lambda v=on: pages.set_squad_perks(self.tab, v), enabled, tag)
+            right -= self.f_bold.measure(text) + 36
 
     def button(self, right, mid, text, command, enabled, tag):
         s, pal = self.sheet, self.pal
@@ -1370,8 +1382,11 @@ RULES = [
         ("Moogles", ["main.EPHEMERAL_MOOGLES", "main.ANCESTRY_MOOGLES"])]),
     ("Squad", "Calling your squad mates, their gear and how they behave.", [
         ("Calling", ["squad_call_cooldown", "main.SQUAD_FALLEN_RECALL", "main.SQUAD_MATES_RAISABLE"]),
-        ("Gear and spells", ["squad_gear", "squad_keep_gear", "spell_scrolls", "main.SQUAD_UNLIMITED_JUICE"]),
-        ("In the field", ["squad_perks", "squad_aggro", "training_dummies", "main.QUIET_CHATTER"])]),
+        ("Gear and spells", ["squad_gear", "squad_keep_gear", "spell_scrolls"]),
+        ("In the field", ["squad_aggro", "training_dummies", "main.QUIET_CHATTER"]),
+        (st.SQUAD_PERKS_SECTION, ["squad_perk_" + name for name in (
+            "supplies", "spells", "maxSkills", "keepLevel", "callBack", "fastRest", "noShare", "ownerMerits", "ownerProgress",
+            "jobAnywhere", "levelLimit", "noAfflictor")], st.SECTION_NOTES[st.SQUAD_PERKS_SECTION])]),
     ("Hobbies", "Fishing, chocobos and the card game.", [
         ("Fishing", ["map.FISHING_SKILL_MULTIPLIER", "map.FISHING_MINIGAME"]),
         ("Chocobos", ["main.CHOCOBO_RAISING_PACE", "main.DIG_SKILL_RATE"]),
@@ -1397,7 +1412,7 @@ class CrystalRulesPage(CrystalPage):
                 found = [by_key[k] for k in keys if k in by_key]
                 placed.update(e["key"] for e in found)
                 if found:
-                    parts.append(self.part(title, found, note))
+                    parts.append(self.part(title, found, note, extra="perks" if title == st.SQUAD_PERKS_SECTION else None))
             if parts:
                 out.append((name, blurb, parts))
         rest = [e for e in entries if e["key"] not in placed]

@@ -333,6 +333,7 @@ class Widget:
     configure = config
     def __setitem__(self, k, v): self.kw[k] = v
     def __getitem__(self, k): return self.kw[k]
+    def pack_forget(self): pass
     def winfo_children(self): return [c for c in self.children if c.alive]
     def destroy(self):
         self.alive = False
@@ -377,6 +378,24 @@ def button(win, text, nth=0):
             if c.alive: walk(c)
     walk(win)
     return found[nth] if len(found) > nth else None
+
+# (2026-12-14, Discord tealeah) yours replace theirs (Rules > Squad > Squad perks): the window says that these do not count
+used = [False]
+notice = gui.open_dialog(Widget(), THEME, server(), 5, "Hurami", lambda: used[0])
+check("window: not used now is shown", notice.unused_shown is True)
+used[0] = True
+notice.refresh()
+check("window: and not when a mate's own count", notice.unused_shown is False)
+used[0] = False
+packs = []
+notice.unused.pack = lambda **k: packs.append(True)
+notice.unused.pack_forget = lambda: packs.append(False)
+notice.refresh(); notice.refresh()
+check("window: not used now is shown, once", packs == [True] and "Not used now" in notice.unused.kw["text"], packs)
+used[0] = True
+notice.refresh()
+check("window: and goes when the perk is turned off", packs[-1] is False, packs)
+notice.destroy()
 
 g = server()
 win = gui.open_dialog(Widget(), THEME, g, 5, "Hurami")
