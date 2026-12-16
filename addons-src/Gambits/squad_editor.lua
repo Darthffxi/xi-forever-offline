@@ -259,7 +259,7 @@ M.SUBJECT_SUFFIX = { SELF = 'S', ENEMY = 'E', ENEMY_TARGET = 'T', PET = 'P' }
 M.SUFFIX_SUBJECT = { S = 'SELF', E = 'ENEMY', T = 'ENEMY_TARGET', P = 'PET' }
 -- conditions that do not read a subject (the same list as squad_rulesets.lua R.SUBJECTLESS)
 M.SUBJECTLESS = { ALWAYS = true, RANDOM = true, TIMER = true, PARTY_COUNT = true, ENEMY_COUNT = true, ENEMY_FAMILY = true,
-                  PT_HAS_TANK = true, NOT_PT_HAS_TANK = true, JA_ON_COOLDOWN = true, ENEMY_ECOSYSTEM = true, OUT_OF_COMBAT = true,
+                  PT_HAS_TANK = true, NOT_PT_HAS_TANK = true, JA_ON_COOLDOWN = true, JA_READY = true, ENEMY_ECOSYSTEM = true, OUT_OF_COMBAT = true,
                   NOT_ENEMY_ECOSYSTEM = true, SC_PARTNER_READY = true, NOT_IN_MELEE_REACH = true, IN_MELEE_REACH = true,
                   HATE_LT = true, HATE_GTE = true, ENEMY_NAMED = true, NOT_ENEMY_NAMED = true, ENEMY_MOVE = true }
 
@@ -5180,7 +5180,10 @@ M.SUBJECTS = {
                                                       { 'is readying a special move', 'READYING_MS' },
                                                       { 'is readying a job ability', 'READYING_JA' } }, enemyOnly = true },
     -- (server version 5) the mate's own recast of a job ability is running (whatever the rule's target is)
-    { key = 'COOLDOWN', label = 'Ability on cooldown', ops = { { 'is on cooldown (the mate\'s)', 'JA_ON_COOLDOWN' } } },
+    -- (0.4.58, 2026-12-16, Discord mark devlin: "a condition to delay the weapon skill until SATA is ready") and its recast is
+    -- over: "Sneak Attack is ready -> SA + TA, then Viper Bite". Offered when the server's catalog has JA_READY
+    { key = 'COOLDOWN', label = 'Ability (the mate\'s)', ops = { { 'is on cooldown', 'JA_ON_COOLDOWN' },
+                                                              { 'is ready (no cooldown)', 'JA_READY', late = true } } },
     -- (job expansion, server version 6) Utsusemi shadows / Blink images left below a number (MOD_LT): Utsusemi again
     -- before the last shadow goes
     { key = 'SHADOWS', label = 'Shadows / images', ops = { { 'below', 'MOD_LT' } }, default = 'UTSUSEMI.2' },
@@ -5432,6 +5435,7 @@ M.COND_LABELS = {
     HAS_MP_MPP_LT      = { 'MP (mages) below', '%' },
     HAS_MP_MPP_GTE     = { 'MP (mages) at least', '%' },
     JA_ON_COOLDOWN     = { 'On cooldown:', 'ja' },
+    JA_READY           = { 'Ready:', 'ja' },         -- (0.4.58)
     MOD_LT             = { 'Below:', 'mod' },
     ENEMY_FAMILY       = { 'Enemy is', 'family' },   -- (F1/F2, server version 11)
     ENEMY_ECOSYSTEM    = { 'Enemy is', 'ecosys' },   -- (2026-11-29, catm "jmfso")
@@ -5546,6 +5550,8 @@ function M.cond_text(id, arg, cat)
     local label = M.cond_label(id)
     if id == 'JA_ON_COOLDOWN' then
         return (arg and arg ~= '' and M.pretty(arg) or '?') .. ' is on cooldown' -- "Provoke is on cooldown"
+    elseif id == 'JA_READY' then
+        return (arg and arg ~= '' and M.pretty(arg) or '?') .. ' is ready' -- (0.4.58) "Sneak Attack is ready"
     elseif unit == 'mod' then
         return M.mod_text(arg)
     elseif unit == 'family' or unit == 'pcount' or unit == 'ecount' or unit == 'ecosys' then
@@ -5686,6 +5692,8 @@ function M.cond_short(id, arg, cat)
         return 'No ' .. (arg and M.pretty(M.tier_song(arg) or arg) or '?')
     elseif id == 'JA_ON_COOLDOWN' then
         return (arg and M.pretty(arg) or '?') .. ' on cooldown'
+    elseif id == 'JA_READY' then
+        return (arg and M.pretty(arg) or '?') .. ' ready'
     elseif id == 'ENEMY_NAMED' or id == 'NOT_ENEMY_NAMED' or id == 'ENEMY_MOVE' then -- (0.4.40)
         return (id == 'NOT_ENEMY_NAMED' and 'Not ' or id == 'ENEMY_MOVE' and 'Uses ' or '') .. (arg and arg ~= '' and M.pretty(arg) or '?')
     elseif id == 'MOD_LT' then
