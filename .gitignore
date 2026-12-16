@@ -145,6 +145,8 @@
 !/Create Desktop Shortcut.bat
 !/make-shortcut.ps1
 !/build_release.ps1
+# (2026-12-15) the standard library list for both release builds
+!/build_stdlist.py
 # the one-file installer (XI Forever Offline Setup.exe): its script and its build
 !/build_installer.ps1
 !/build_versioninfo.ps1

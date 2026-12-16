@@ -19,7 +19,8 @@ py=build/venv/bin/python
 # The kit's scripts run inside the launcher but are not part of it, so PyInstaller cannot see what they import:
 # bundle the whole standard library (minus its tests and tools), the database driver and the launcher's modules.
 skip="idlelib test lib2to3 ensurepip turtledemo turtle pydoc_data venv distutils msilib winreg winsound msvcrt nt _winapi nis spwd ossaudiodev"
-mapfile -t std < <("$py" -c "import sys; skip=set('$skip'.split()); print('\n'.join(sorted(n for n in sys.stdlib_module_names if not n.startswith('_') and n not in skip)))")
+# (2026-12-15) with every submodule of a package (html.parser for World Monitor 2.76): build_stdlist.py
+mapfile -t std < <("$py" "$(dirname "$0")/build_stdlist.py" "$skip")
 hidden=("${std[@]}" bcrypt certifi mariadb PIL.Image PIL.ImageTk PIL._tkinter_finder
         PIL.ImageDraw PIL.ImageFont PIL.ImageFilter PIL.ImageChops PIL.ImageStat   # forever_beta_shirt.py
         launcher_core launcher_squad launcher_rules launcher_icons launcher_personality

@@ -27,7 +27,8 @@ if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
 # The kit's scripts run inside the exe but are not part of it, so PyInstaller cannot see what they import:
 # bundle the whole standard library (minus its tests and tools), the database drivers and the launcher's modules.
 $skip = "idlelib test lib2to3 ensurepip turtledemo turtle pydoc_data venv distutils msilib"
-$std = & $py -c "import sys; skip=set('$skip'.split()); print('\n'.join(sorted(n for n in sys.stdlib_module_names if not n.startswith('_') and n not in skip)))"
+# (2026-12-15) with every submodule of a package (html.parser for World Monitor 2.76): build_stdlist.py
+$std = & $py (Join-Path $PSScriptRoot "build_stdlist.py") $skip
 $hidden = @($std -split "`r?`n" | Where-Object { $_ }) + @("bcrypt", "certifi", "mariadb", "PIL.Image", "PIL.ImageTk",
             "PIL.ImageDraw", "PIL.ImageFont", "PIL.ImageFilter", "PIL.ImageChops", "PIL.ImageStat",   # forever_beta_shirt.py
             "launcher_core", "launcher_squad", "launcher_rules", "launcher_icons", "launcher_personality",

@@ -2193,7 +2193,9 @@ function C.new(deps)
         local plan = { itemId = sel.itemId, slots = {}, total = 0, skipped = 0 }
         for _, row in ipairs(cat.rows) do
             if row.itemId == sel.itemId then
-                if row.signed or row.extra or row.unknown or row.corrupt then
+                -- (2026-12-15, Discord Jaymz) a row with data of its own may still go up when it is a charged item with every
+                -- charge left (a Mighty Ring at 50/50): only the server can read that, so it decides and refuses the rest
+                if row.signed or row.unknown or row.corrupt then
                     plan.skipped = plan.skipped + 1
                 else
                     plan.slots[#plan.slots + 1] = { row = row.id, count = row.qty }
