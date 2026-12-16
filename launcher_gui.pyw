@@ -4232,6 +4232,12 @@ class App(tk.Tk):
             name = launcher_crystal_options.redirect(self, name)
         except Exception:
             pass
+        try:                                           # (2026-12-15) Squad, and Settings, Logs, About...: the crystal pages
+            import launcher_crystal_squad
+            import launcher_crystal_system
+            name = launcher_crystal_system.redirect(self, launcher_crystal_squad.redirect(self, name))
+        except Exception:
+            pass
         index = getattr(self, "page_index", {}).get(name)
         if index is not None:
             self.select_tab(index)
@@ -7080,7 +7086,8 @@ def database_time_limit():
 
 
 def crystal_menus():
-    """(2026-12-12) WORLD, RULES and OPTIONS in the crystal menu look (launcher_crystal.py, launcher_crystal_options.py).
+    """(2026-12-12) WORLD, RULES and OPTIONS in the crystal menu look (launcher_crystal.py, launcher_crystal_options.py), and
+    (2026-12-15) SQUADS and SYSTEM (launcher_crystal_squad.py, launcher_crystal_system.py).
     Without them (or when they fail) the usual pages stay; the reason goes to logs\\crystal-menus.log."""
     try:
         import launcher_crystal
