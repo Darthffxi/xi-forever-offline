@@ -814,6 +814,12 @@ def ask_in_window(root, title, text, yes="Yes", no="No"):
     shows one window at a time, and a separate question box (the update offer) stayed behind the launcher, out of
     reach. In Game Mode the question is asked inside the launcher's own window instead. Returns True for yes."""
     import tkinter as tk
+    try:        # (2026-12-15) in the launcher's crystal look, as its other boxes (launcher_dialogs.py)
+        import launcher_dialogs
+        return launcher_dialogs.ask(title, text, [(no, False), (yes, True)], kind="question", cancel=False,
+                                    parent=root, inside=True) is True
+    except Exception:
+        pass
     answer = tk.IntVar(master=root, value=-1)
     shade = tk.Frame(root, bg="#000000")
     shade.place(relx=0, rely=0, relwidth=1, relheight=1)

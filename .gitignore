@@ -44,6 +44,7 @@
 # the newer look (2026-11): the pages, their controls, and where each setting goes
 !/launcher_pages.py
 !/launcher_widgets.py
+!/launcher_dialogs.py
 !/launcher_settings.py
 !/launcher_gamepad.py
 !/launcher_theme.py
