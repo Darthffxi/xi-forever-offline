@@ -31,7 +31,7 @@ local function world(opts)
     opts = opts or {}
     local W = { handlers = {}, clock = 100, sent = {}, clicks = {}, hover = false, who = opts.who or { 'Testcharone', 1 }, scale = 1,
                 width = 620, over = {}, texts = {}, tips = {}, buttons = {}, setTooltip = {}, textWrapped = 0, colors = 0, vars = 0,
-                pushed = {}, first = {}, cells = {}, combos = {}, wins = {}, winPos = {}, login = 2, zoning = 0, flags = {}, winColors = {}, sizes = {}, at = {}, look = {}, cstack = {}, rects = {}, begins = 0, ends = 0, inputs = {}, skipped = {}, content = {}, view = nil, items = {}, openCombo = nil, pick = nil, throwAt = nil, fullBinding = true, fontPushes = {}, fontPops = 0, fontScales = {} }
+                pushed = {}, first = {}, cells = {}, combos = {}, wins = {}, winPos = {}, login = 2, zoning = 0, flags = {}, winColors = {}, sizes = {}, at = {}, look = {}, cstack = {}, rects = {}, begins = 0, ends = 0, inputs = {}, ints = {}, typeInt = {}, skipped = {}, content = {}, view = nil, items = {}, openCombo = nil, pick = nil, throwAt = nil, fullBinding = true, fontPushes = {}, fontPops = 0, fontScales = {} }
     if opts.dir then W.dir = opts.dir else W.dir = os.tmpname(); os.remove(W.dir) end   -- (opts.dir: an Ashita folder that is there already)
     mkdir(W.dir)
     if opts.cfg then mkdir(W.dir .. '/config/addons/servermenu'); put(W.dir .. '/config/addons/servermenu/settings.cfg', opts.cfg) end
@@ -126,11 +126,19 @@ local function world(opts)
     function im.ProgressBar(_, size) place(size[1], 'bar') end
     function im.BeginCombo(id, preview) place(L.itemW or 100, id); W.combos[id] = preview; return W.openCombo == id end
     function im.Selectable(label) W.offered[#W.offered + 1] = tostring(label); return W.pick ~= nil and label:sub(1, #W.pick) == W.pick end
-    function im.InputText(id, buf) place(L.itemW or 100, id); if W.inputs[id] then buf[1] = W.inputs[id] end return false end
+    function im.InputText(id, buf) place(L.itemW or 100, id); L.last = id
+        if W.inputs[id] then buf[1] = W.inputs[id]; if W.inputsChange then W.inputs[id] = nil; return true end end return false end
+    -- (1.82) a number box: W.ints[id] = the value it shows; W.typeInt[id] = a value typed into it this frame (returns true
+    -- like ImGui while typing); W.enterOn = the box Enter is pressed in (IsItemDeactivatedAfterEdit), W.activeOn = the box
+    -- that still has the keyboard
+    function im.InputInt(id, buf) place(L.itemW or 100, id); L.last = id
+        if W.typeInt[id] ~= nil then buf[1] = W.typeInt[id]; W.typeInt[id] = nil; W.ints[id] = buf[1]; return true end
+        W.ints[id] = buf[1]; return false end
+    function im.IsItemDeactivatedAfterEdit() if W.enterOn ~= nil and L.last == W.enterOn then W.enterOn = nil; return true end return false end
     function im.IsItemHovered() return W.hover or (W.hoverOn ~= nil and L.last == W.hoverOn) end
     function im.Separator() W.at[#W.at + 1] = { label = 'separator', x = 0, w = 0 }; L.same = false end
     -- a control held with the mouse and moved (W.dragOn = its label, W.dragDelta = { dx, dy }): as Ashita reports it
-    function im.IsItemActive() return W.dragOn ~= nil and L.last == W.dragOn end
+    function im.IsItemActive() return (W.dragOn ~= nil and L.last == W.dragOn) or (W.activeOn ~= nil and L.last == W.activeOn) end
     function im.IsMouseDragging() return W.dragOn ~= nil end
     function im.GetMouseDragDelta() local d = W.dragDelta or { 0, 0 }; return d[1], d[2] end
     function im.PushStyleColor(id, c) W.colors = W.colors + 1; W.pushed[id] = c; if W.first[id] == nil then W.first[id] = c end; W.cstack[#W.cstack + 1] = { id, c } end
@@ -159,6 +167,7 @@ local function world(opts)
         end
     end
     W.setBinding(true)
+    for name in pairs(opts.without or {}) do rawset(im, name, false) end   -- (1.82) an ImGui without these calls
     package.loaded['imgui'], package.loaded['common'], package.loaded['xifo_ui'] = im, true, nil
     function string.args(s) local t = {} for w in s:gmatch('%S+') do t[#t + 1] = w end return t end
     addon = {}
@@ -1639,18 +1648,19 @@ do
     check(W.button('Camp bar') ~= nil, 'the Camp bar switch is offered')
 
     -- the settings send the commands the server knows
+    -- (1.82) - [value] +: four clicks on + from 40 is 60, sent once
     local n = #W.sent + 1
-    W.openCombo, W.pick = '##camppullat', '60%'; W.frame(); W.openCombo, W.pick = nil, nil
+    for _ = 1, 4 do W.clicks['##camppullatup'] = true; W.frame(0.1) end
     for _ = 1, 3 do W.frame(2.5) end
-    check(W.said('!squad camp pullat 60', n) == 1, 'picking 60% sends !squad camp pullat 60')
+    check(W.said('!squad camp pullat 60', n) == 1 and W.said('!squad camp pullat', n) == 1, 'four clicks on + send !squad camp pullat 60, once')
     n = #W.sent + 1
     W.openCombo, W.pick = '##camppullat', 'Off'; W.frame(); W.openCombo, W.pick = nil, nil
     for _ = 1, 3 do W.frame(2.5) end
     check(W.said('!squad camp pullat off', n) == 1, 'Off sends pullat off')
     n = #W.sent + 1
-    W.openCombo, W.pick = '##camphealermp', '50%'; W.frame(); W.openCombo, W.pick = nil, nil
+    W.typeInt['##camphealermpv'], W.enterOn = 50, '##camphealermpv'; W.frame()
     for _ = 1, 3 do W.frame(2.5) end
-    check(W.said('!squad camp healermp 50', n) == 1, 'Healer MP 50% sends healermp 50')
+    check(W.said('!squad camp healermp 50', n) == 1, 'Healer MP: 50 typed and Enter sends healermp 50')
 
     -- Move camp here: "camp move" on a server that can (cap campmove), the old "camp" otherwise
     n = #W.sent + 1
@@ -2389,7 +2399,7 @@ do
     W.line('squadpanel:campreadyhp|60|0'); W.line('squadpanel:pullopen|2'); W.line('squadpanel:pullspell|0')
     W.line('squadpanel:pullspells|1/2|23=dia;230=bio'); W.line('squadpanel:pullspells|2/2|369=foe_requiem_ii')
     W.frame(); W.frame(1.2)
-    check(W.combos['##campreadyhp'] == '60%', 'Ready HP shows the server\'s 60%')
+    check(W.ints['##campreadyhpv'] == 60 and W.combos['##campreadyhp'] == 'Default', 'Ready HP shows the server\'s 60, its default (1.82)')
     check(W.combos['##camppullspell'] == 'Auto', 'Opener Spell: the spell list, on Auto')
     local n = #W.sent + 1
     W.openCombo, W.pick = '##campreadyhp', 'No wait'; W.frame(); W.openCombo, W.pick = nil, nil
@@ -2449,7 +2459,8 @@ do
     W.command('/menu squad'); feedCamp(W, 'campwait,readyhp,othersmp')
     W.line('squadpanel:campreadyhp|60|0'); W.line('squadpanel:campothersmp|30|0')
     W.frame(); W.frame(1.2)
-    check(W.combos['##campothersmp'] == '30%', 'Others MP shows the server\'s 30%: ' .. tostring(W.combos['##campothersmp']))
+    check(W.ints['##campothersmpv'] == 30 and W.combos['##campothersmp'] == 'Default', 'Others MP shows the server\'s 30, its default (1.82): '
+        .. tostring(W.combos['##campothersmp']))
     local n = #W.sent + 1
     W.openCombo, W.pick = '##campothersmp', 'No wait'; W.frame(); W.openCombo, W.pick = nil, nil
     for _ = 1, 3 do W.frame(2.5) end
@@ -2736,6 +2747,145 @@ do
 
     W = cards()
     check(W.button('Merits##crecmer4') ~= nil and W.button('Release##crecrel4') ~= nil, 'a server that says neither: as before')
+    W.close()
+end
+
+-- ================================================================= 28. (1.82) the percentages: - [value] +
+section('28. (1.82) Next pull at, Healer MP, Others MP, Ready HP, Rest in fights: - [value] +, clamped, one command when settled')
+do
+    local function campWorld(opts, at, mp)
+        local W = world(opts)
+        W.command('/menu squad'); feed(W, { cap = false })
+        W.line('squadpanel:camp|1|2|0|3'); W.line('squadpanel:campst|1|0|idle|3|' .. (at or 40) .. '|' .. (mp or 0))
+        W.line('squadpanel:cap|reapply1,campmove'); W.line('squadpanel:cap2|readyhp,othersmp'); W.line('squadpanel:end')
+        W.line('squadpanel:campreadyhp|60|0'); W.line('squadpanel:campothersmp|30|0')
+        W.frame(); W.frame(1.2)
+        return W
+    end
+    local function settle(W) for _ = 1, 4 do W.frame(2.5) end end
+    local function said(W, from) local t = {} for i = from, #W.sent do if has(W.sent[i], '!squad camp') or has(W.sent[i], '!squad restfight') then t[#t + 1] = W.sent[i] end end return t end
+
+    local W = campWorld()
+    check(W.button('-##camppullatdn') and W.button('+##camppullatup') and W.ints['##camppullatv'] == 40, 'Next pull at: -, the box (40) and +')
+    check(W.ints['##camphealermpv'] == 0 and W.combos['##camphealermp'] == 'Default' and W.text('Default') ~= nil, 'Healer MP 0 says Default after it')
+    check(W.ints['##campothersmpv'] == 30 and W.ints['##campreadyhpv'] == 60, 'Others MP 30 and Ready HP 60 in their boxes')
+    check(#W.over == 0, 'the Camp settings fit the window' .. (W.over[1] and (' (' .. W.over[1] .. ')') or ''))
+
+    -- several clicks, then the value settles: one command (not one per click), and nothing while the clicks go on
+    local from = #W.sent + 1
+    for _ = 1, 3 do W.clicks['##camppullatup'] = true; W.frame(0.2) end
+    W.frame(0.05)   -- (the box is drawn before +: it shows the value in the next frame)
+    check(W.ints['##camppullatv'] == 55, 'three clicks on + from 40: the box shows 55 at once')
+    W.frame(0.3)
+    check(#said(W, from) == 0, 'nothing sent while the clicks go on (under 0.8 s after the last)')
+    settle(W)
+    local s = said(W, from)
+    check(#s == 1 and has(s[1], '!squad camp pullat 55'), 'one command after the clicks: ' .. table.concat(s, ' / '))
+
+    -- + then -: back to the server's value, nothing sent
+    W.line('squadpanel:campst|1|0|idle|3|55|0'); W.frame()
+    from = #W.sent + 1
+    W.clicks['##camppullatup'] = true; W.frame(0.2); W.clicks['##camppullatdn'] = true; W.frame(0.2)
+    settle(W)
+    check(#said(W, from) == 0, '+ then -: the value the server has, nothing sent')
+
+    -- clamped to the server's range: pullat 0-90, the grid of 5 from a typed 43
+    from = #W.sent + 1
+    W.typeInt['##camppullatv'], W.enterOn = 250, '##camppullatv'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'pullat 90'), 'typed 250: pullat 90 (the server\'s highest): ' .. table.concat(s, ' / '))
+    check(W.ints['##camppullatv'] == 90, 'the box shows 90')
+    from = #W.sent + 1
+    W.clicks['##camppullatup'] = true; W.frame(); settle(W)
+    check(#said(W, from) == 0 and W.ints['##camppullatv'] == 90, '+ at 90 stays 90, nothing sent')
+    from = #W.sent + 1
+    W.typeInt['##camppullatv'], W.enterOn = 43, '##camppullatv'; W.frame(); settle(W)
+    W.clicks['##camppullatdn'] = true; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 2 and has(s[1], 'pullat 43') and has(s[2], 'pullat 40'), 'typed 43, then - is 40 (the grid of 5): ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.typeInt['##camppullatv'], W.enterOn = -7, '##camppullatv'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'pullat off') and W.text('Off') ~= nil, 'typed -7: 0, sent as pullat off, "Off" after it')
+
+    -- typing: nothing goes while the box still has the keyboard; leaving it sends
+    from = #W.sent + 1
+    W.activeOn = '##camphealermpv'
+    W.typeInt['##camphealermpv'] = 4; W.frame(0.1); W.typeInt['##camphealermpv'] = 45; W.frame(0.1)
+    for _ = 1, 5 do W.frame(0.5) end
+    check(#said(W, from) == 0, 'nothing sent while the box is typed in')
+    W.activeOn = nil; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'healermp 45'), 'leaving the box sends what was typed, once: ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.typeInt['##camphealermpv'], W.enterOn = 0, '##camphealermpv'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'healermp default'), 'Healer MP 0 is sent as default: ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.typeInt['##camphealermpv'], W.enterOn = 140, '##camphealermpv'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'healermp 100'), 'Healer MP 140 is 100: ' .. table.concat(s, ' / '))
+
+    -- the special values in the small list
+    from = #W.sent + 1
+    W.openCombo, W.pick = '##campreadyhp', 'No wait'; W.frame(); W.openCombo, W.pick = nil, nil; settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'readyhp 0'), 'Ready HP: No wait sends readyhp 0: ' .. table.concat(s, ' / '))
+    check(W.ints['##campreadyhpv'] == 0 and W.text('No wait') ~= nil, '... the box 0, "No wait" after it')
+    from = #W.sent + 1
+    W.openCombo, W.pick = '##campreadyhp', 'Default'; W.frame(); W.openCombo, W.pick = nil, nil; settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'readyhp default') and W.ints['##campreadyhpv'] == 60, 'Default sends readyhp default, the box 60: ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.clicks['##campothersmpdn'] = true; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'othersmp 25'), 'Others MP - from the default 30: othersmp 25 (its own value now): ' .. table.concat(s, ' / '))
+    check(W.colors == 0 and W.vars == 0 and W.begins == W.ends, 'the controls pop what they push')
+    W.close()
+
+    -- Rest in fights in a card's Settings: off or 10-90, and the band beside it
+    W = world({ cfg = 'theme=crimson\nbutton_wide=true\n' })
+    W.command('/menu squad'); feed(W, { cap = 'reapply1,restfight', extra = { 'squadpanel:rf|1|0|-1' } }); W.frame(); W.frame()
+    W.clicks['##more1'] = true; W.frame(); W.frame()
+    check(W.ints['##restfight1v'] == 0 and W.text('Off') ~= nil, 'Rest: 0, "Off"')
+    from = #W.sent + 1
+    W.clicks['##restfight1up'] = true; W.frame(); W.frame()
+    check(W.ints['##restfight1v'] == 10 and W.text('rests < 10%, up at 30%') ~= nil, '+ from Off is 10 (the lowest), "rests < 10%, up at 30%"')
+    settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], '!squad restfight 1 10'), 'sent as restfight 1 10: ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.clicks['##restfight1dn'] = true; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], '!squad restfight 1 off'), '- from 10 is Off: restfight 1 off: ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.typeInt['##restfight1v'], W.enterOn = 5, '##restfight1v'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'restfight 1 10'), 'typed 5: 10 (the server takes 10-90): ' .. table.concat(s, ' / '))
+    from = #W.sent + 1
+    W.typeInt['##restfight1v'], W.enterOn = 85, '##restfight1v'; W.frame(); W.frame()
+    check(W.text('rests < 85%, up at 100%') ~= nil, '85: up at 100% (never past full)')
+    settle(W)
+    W.typeInt['##restfight1v'], W.enterOn = 95, '##restfight1v'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 2 and has(s[1], 'restfight 1 85') and has(s[2], 'restfight 1 90'), 'typed 95: 90: ' .. table.concat(s, ' / '))
+    check(#W.over == 0, 'the Rest row fits the card' .. (W.over[1] and (' (' .. W.over[1] .. ')') or ''))
+    W.close()
+
+    -- an ImGui without InputInt: the same with a text box
+    W = campWorld({ without = { InputInt = true } })
+    W.inputsChange = true
+    from = #W.sent + 1
+    W.inputs['##camppullatv'], W.enterOn = '65', '##camppullatv'; W.frame(); settle(W)
+    s = said(W, from)
+    check(#s == 1 and has(s[1], 'pullat 65'), 'without InputInt: a text box, 65 sends pullat 65: ' .. table.concat(s, ' / '))
+    W.close()
+    -- an ImGui with neither: the lists as before
+    W = campWorld({ without = { InputInt = true, InputText = true } })
+    check(W.button('+##camppullatup') == nil and W.combos['##camppullat'] == '40%', 'without a number box: the old list, 40%')
+    from = #W.sent + 1
+    W.openCombo, W.pick = '##camppullat', '60%'; W.frame(); W.openCombo, W.pick = nil, nil; settle(W)
+    check(W.said('!squad camp pullat 60', from) == 1, '... and its pick sends pullat 60')
     W.close()
 end
 
