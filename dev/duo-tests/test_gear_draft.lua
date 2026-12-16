@@ -193,7 +193,7 @@ X.caps = nil
 check(X.draftNew() == false, 'no answer from the server yet: the old lines')
 
 section('servermenu.lua uses it')
-check(src:find("addon.version = '1.81';", 1, true) ~= nil, 'servermenu 1.81')
+check(src:find("addon.version = '1.82';", 1, true) ~= nil, 'servermenu 1.82')
 check(src:find("pcall(require, 'gear_draft')", 1, true) ~= nil and src:find("pcall(dofile, here .. 'gear_draft.lua')", 1, true) ~= nil, 'the file is loaded, from the add-on\'s folder too')
 check(src:find("if payload:find('^gs[rovx]|') and X.gearSaveLine and X.gearSaveLine(payload) then return; end", 1, true) ~= nil, 'the answer lines are read')
 check(src:find('X.slotCell(slot, e, name, id, column - 8, S.gearEq == e, enabled, lock, mark)', 1, true) ~= nil, 'a changed slot is marked')
