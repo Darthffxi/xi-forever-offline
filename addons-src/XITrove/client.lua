@@ -1981,6 +1981,14 @@ function C.new(deps)
         end
     end
 
+    -- (2026-12-15, Discord Jaymz: "800 catfish to post to AH and can't stop it unless I log out") the Stop button while a
+    -- run goes: nothing more is sent; the one under way finishes as usual
+    function M.stop_batch()
+        if S.batch ~= nil then
+            batch_stop('Stopped by you.')
+        end
+    end
+
     local step_batch
     step_batch = function()
         local b = S.batch

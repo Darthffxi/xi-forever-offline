@@ -1220,6 +1220,15 @@ local function details(invEntries, troveEntries)
         local b = S.batch
         colored(c().gold, string.format('%s: %d of %d stacks...', b.ah and 'Putting up on the auction house' or ((b.take and 'Withdrawing' or 'Storing') .. ' all'),
             b.stored, #b.slots))
+        if A.client.stop_batch then
+            same(s(12))
+            if button('Stop##xt-batchstop', true, nil, s(70)) then
+                A.client.stop_batch()
+            end
+
+            tip('Sends nothing more. The stack under way finishes; what already went stays where it went.')
+        end
+
         return
     end
 
