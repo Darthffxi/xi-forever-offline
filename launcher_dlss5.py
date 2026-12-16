@@ -917,6 +917,58 @@ def accept_settings(state, rels, log=print):
     return done
 
 
+def repair_package(kit, state, log=print):
+    """(2026-12-15, Wizardmanguy: "Package is damaged: payload\\FFXI-Clarity.ini") Clarity's Setup.ps1 checks its own
+    package against manifest.json before every step, Restore too, and stops on any file that changed. Restore never uses
+    the payload (it puts files back from the backup folder), so: a changed settings file in the package has its line in
+    manifest.json set to what is there now (manifest.json.before-xifo kept); any other changed file is put back from the
+    downloaded zip when it is still there. Returns the files that stay changed."""
+    package = state.get("package") or ""
+    path = os.path.join(package, "manifest.json")
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            manifest = json.load(f)
+    except (OSError, ValueError):
+        return []
+    files = manifest.get("Files") or {}
+    changed = []
+    for rel, want in files.items():
+        full = os.path.join(package, *str(rel).replace("\\", "/").split("/"))
+        if not os.path.isfile(full) or sha256(full) != str(want).upper():
+            changed.append(rel)
+    if not changed:
+        return []
+    zip_path = os.path.join(kit, "downloads", ZIP_NAME)
+    top = "FFXI-DLSS5-Clarity-%s/" % VERSION
+    left, accepted = [], []
+    for rel in changed:
+        name = str(rel).replace("\\", "/")
+        full = os.path.join(package, *name.split("/"))
+        if name.lower().endswith(SETTINGS_EXT) and os.path.isfile(full):
+            files[rel] = sha256(full)
+            accepted.append(rel)
+            continue
+        try:
+            with zipfile.ZipFile(zip_path) as z:
+                data = z.read(top + name)
+            if hashlib.sha256(data).hexdigest().upper() != str(files[rel]).upper():
+                raise ValueError("not the same")
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "wb") as f:
+                f.write(data)
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+            left.append(rel)
+    if accepted:
+        keep = path + ".before-xifo"
+        if not os.path.isfile(keep):
+            shutil.copy2(path, keep)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2)
+        log("DLSS 5: %s in Clarity's own folder changed since it was unpacked; that's only a settings file, so Remove goes "
+            "ahead." % ", ".join(accepted))
+    return left
+
+
 def remove(kit, log=print):
     """Put the changed files back as installed, then run Clarity's Restore with its backup."""
     state = load_state(kit)
@@ -955,6 +1007,14 @@ def remove(kit, log=print):
     if bad:
         raise RuntimeError("These DLSS 5 files were changed and can't be put back as installed, so Clarity won't remove "
                            "it: " + ", ".join(bad[:8]))
+    try:
+        damaged = repair_package(kit, state, log)
+    except OSError as problem:
+        damaged = []
+        log("DLSS 5: Clarity's own folder could not be checked (%s)." % problem)
+    if damaged:
+        raise RuntimeError("Clarity's own folder (%s) has changed files that can't be put back: %s. Remove stopped; "
+                           "nothing was changed." % (state.get("package"), ", ".join(damaged[:8])))
     code, out = _run_setup(state["package"], "Restore", boot, backup=state["backup"])
     for line in out.splitlines():
         log(line)

@@ -203,6 +203,31 @@ def clean_market(raw):
             "items": items, "names": names, **_market_details(raw)}
 
 
+def merge_market(have, part):
+    """(2026-12-15) adds a later part of the same auction house snapshot: its item lines (no line twice, MARKET_LINES at
+    most), their sales, details, item sizes and names."""
+    seen = {(r[0], r[1]) for r in have.get("on") or []}
+    on = have.setdefault("on", [])
+    for r in part.get("on") or []:
+        if len(on) >= MARKET_LINES:
+            break
+        if (r[0], r[1]) not in seen:
+            seen.add((r[0], r[1]))
+            on.append(r)
+    sold = {(r[0], r[1]) for r in have.get("sold") or []}
+    have.setdefault("sold", []).extend(r for r in part.get("sold") or [] if (r[0], r[1]) not in sold)
+    have["sold"] = have["sold"][:MARKET_LINES]
+    for key in ("items", "names", "info", "stats"):
+        if part.get(key):
+            box = have.setdefault(key, {})
+            for k, v in part[key].items():
+                if k not in box and len(box) < MARKET_LINES * 2:
+                    box[k] = v
+    if part.get("hist"):
+        have["hist"] = (have.get("hist") or []) + part["hist"]
+        have["hist"] = have["hist"][:MARKET_LINES * 3]
+
+
 def _market_details(raw):
     """(2026-12-11, Dragus: the app's auction house by category) info[id] = [AH category, level, jobs as bits], hist =
     the last sales [item, stack, price, when], stats[id] = one line for gear. A launcher from before sends none: the
@@ -643,6 +668,16 @@ class Armory:
             if mk:
                 self.markets[owner] = mk
                 self._write(self._market_path(owner), mk)
+            # (2026-12-15, Dragus and Leith: "only 10-15 body pieces", "stacks don't show") one request takes 512 KB, so a
+            # well-stocked auction house comes as its first part (above) and then the rest in parts like this one. A part
+            # goes onto the snapshot with the same "at"; an older launcher never sends any.
+            more = body.get("market_more")
+            if isinstance(more, dict):
+                part = clean_market(more)
+                have = self.market(owner)
+                if part and have and part.get("at") == have.get("at"):
+                    merge_market(have, part)
+                    self._write(self._market_path(owner), have)
             for name in (body.get("remove") or [])[:40]:
                 key = str(name).lower()
                 if self.state["names"].get(key) == owner:

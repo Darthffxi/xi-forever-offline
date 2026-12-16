@@ -201,6 +201,42 @@ def fit(market, limit=MAX_SEND):
     return m
 
 
+def rest_parts(market, sent, limit=MAX_SEND):
+    """(2026-12-15, Dragus and Leith: only part of the auction house in the app, no stacks) the item lines fit() left out,
+    as more parts of the same snapshot ("at"), each under the limit, with their own details, sizes and names. The
+    armory adds them to the first part (market_more); an older armory lets them go by."""
+    import json
+    got = {(x[0], x[1]) for x in (sent.get("on") or [])}
+    left = [r for r in (market.get("on") or []) if (r[0], r[1]) not in got]
+    parts, chunk = [], []
+
+    def build(rows):
+        ids = {str(r[0]) for r in rows}
+        pairs = {(r[0], r[1]) for r in rows}
+        return {"at": market.get("at", 0), "on": rows,
+                "sold": [r for r in (market.get("sold") or []) if (r[0], r[1]) in pairs],
+                "hist": [h for h in (market.get("hist") or []) if (h[0], h[1]) in pairs],
+                "info": {k: v for k, v in (market.get("info") or {}).items() if k in ids},
+                "stats": {k: v for k, v in (market.get("stats") or {}).items() if k in ids},
+                "items": {k: v for k, v in (market.get("items") or {}).items() if k in ids},
+                "names": {k: v for k, v in (market.get("names") or {}).items() if k in ids}}
+
+    def size(part):
+        return len(json.dumps({"cards": [], "market_more": part}).encode())
+
+    step = 200
+    i = 0
+    while i < len(left):
+        rows = left[i:i + step]
+        part = build(rows)
+        while size(part) > limit and len(rows) > 1:
+            rows = rows[:max(1, len(rows) // 2)]
+            part = build(rows)
+        parts.append(part)
+        i += len(rows)
+    return parts
+
+
 def _details(cur, on_ids, sold, mods):
     try:
         info, stats = gear_details(cur, on_ids, mods)
