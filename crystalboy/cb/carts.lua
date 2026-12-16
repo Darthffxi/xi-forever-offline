@@ -14,6 +14,7 @@ M.list = {
     [8110] = { name = 'Duel Recollection', titles = { 'FOREVER XI DUEL' } },
     [8111] = { name = 'Moogle Recollection', titles = { 'FLAPPY MOOGLE' } },
     [8112] = { name = 'Folk Recollection', titles = { 'FOREVERFOLKN GB' } },
+    [8113] = { name = 'Spire Recollection', titles = { 'SHANTOTTO POP' } },   -- (2026-12-15) Hex Pop, Part V
 }
 
 -- (2026-12-15, Hurami) the games are found in any bag: inventory, Mog Safe, Storage, Mog Locker, Mog Satchel, Mog Sack,

@@ -26,8 +26,10 @@ GAMES = {
     8110: ("FOREVER XI DUEL", 8192, 2),
     8111: ("FLAPPY MOOGLE", 8192, 2),
     8112: ("FOREVERFOLKN GB", 32768, 10),
+    8113: ("SHANTOTTO POP", 8192, 3),          # (2026-12-15) Hex Pop, Gobbiebag Part V
 }
-NAMES = {"FOREVER XI DUEL": "Forever XI Duel", "FLAPPY MOOGLE": "Flappy Moogle", "FOREVERFOLKN GB": "Forever Folk"}
+NAMES = {"FOREVER XI DUEL": "Forever XI Duel", "FLAPPY MOOGLE": "Flappy Moogle", "FOREVERFOLKN GB": "Forever Folk",
+         "SHANTOTTO POP": "Hex Pop"}
 BY_TITLE = {t: (item, size, hours) for item, (t, size, hours) in GAMES.items()}
 PART = 400 * 1024
 

@@ -124,6 +124,7 @@ local PACKAGED_ROMS = {
     duel = 'Forever XI Duel.gbc',
     flappy = 'Flappy Moogle.gbc',       -- Gobbiebag Part III
     folk = 'Forever Folk.gbc',          -- Gobbiebag Part IV
+    hexpop = 'Hex Pop.gbc',             -- (2026-12-15) Gobbiebag Part V: Hex Pop! / Shantotto's Spire
 };
 
 -- Dev-only direct boot alias used by hidden /cb devmodeon flow.

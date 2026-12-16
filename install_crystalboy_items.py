@@ -120,6 +120,13 @@ ITEMS = [
         "desc": "A crystal tablet that remembers a\nfarm on an island of lanterns.\nUse it with a Crystal Boy.",
         "icon": "cart_folk.png",
     },
+    # (2026-12-15, Hurami) Hex Pop! / Shantotto's Spire (Gobbiebag Part V)
+    {
+        "id": 8113, "key": "spire_recollection", "name": "Spire Recollection",
+        "log": "Recollection of the Spire", "plural": "Recollections of the Spire", "article": 0,
+        "desc": "A crystal tablet that remembers a\nmischievous Tarutaru's tower.\nUse it with a Crystal Boy.",
+        "icon": "cart_hexpop.png",
+    },
 ]
 
 

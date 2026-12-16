@@ -23,6 +23,8 @@ M.list = {
     [8110] = { name = 'Duel Recollection', titles = { 'FOREVER XI DUEL', }, },
     [8111] = { name = 'Moogle Recollection', titles = { 'FLAPPY MOOGLE', }, },
     [8112] = { name = 'Folk Recollection', titles = { 'FOREVERFOLKN GB', }, },
+    -- (2026-12-15, Hurami) Hex Pop! / Shantotto's Spire, the fourth game (Gobbiebag Part V)
+    [8113] = { name = 'Spire Recollection', titles = { 'SHANTOTTO POP', }, },
 }
 
 --- True if the item ID is the Crystalboy device.

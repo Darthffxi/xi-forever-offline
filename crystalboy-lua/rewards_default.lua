@@ -37,4 +37,6 @@ return {
     -- longer ship. Times are the play that counts as finished: a fair stretch of flying, a few seasons of farming.
     ['FLAPPY MOOGLE']   = { name = 'Flappy Moogle',   playtime_hours = 2 },
     ['FOREVERFOLKN GB'] = { name = 'Forever Folk',    playtime_hours = 10 },
+    -- (2026-12-15) Hex Pop! / Shantotto's Spire (Gobbiebag Part V): twelve rooms to the crown
+    ['SHANTOTTO POP']   = { name = 'Hex Pop',         playtime_hours = 3 },
 }

@@ -87,7 +87,7 @@ async function showPick() {
     for (const g of carts) {
       const played = (c.played || {})[g.title] || 0;
       const done = (c.finished || []).includes(g.title);
-      const icon = { 'duel.gbc': 'cart_duel.png', 'flappy.gbc': 'cart_flappy.png', 'folk.gbc': 'cart_folk.png' }[g.file];
+      const icon = { 'duel.gbc': 'cart_duel.png', 'flappy.gbc': 'cart_flappy.png', 'folk.gbc': 'cart_folk.png', 'hexpop.gbc': 'cart_hexpop.png' }[g.file];
       html += '<div class="row" data-g="' + esc(g.title) + '"><img src="' + icon + '" alt=""><div><div class="t">' + esc(g.name) + '</div>' +
         '<div class="dim">' + hm(played) + ' played' + (done ? ' · finished' : ' · counts as finished at ' + g.hours + 'h') +
         ((c.saves || {})[g.title] ? ' · save on file' : '') + '</div></div></div>';
