@@ -51,15 +51,32 @@ check(numbered ~= nil and SC.decode(numbered).rules[1].gs == '2', 'a set named w
 -- a code that was changed on the way is still refused
 local broken = code and (code:sub(1, #code - 3) .. (code:sub(-3, -3) == 'z' and 'y' or 'z') .. code:sub(-2)) or ''
 check(SC.decode(broken) == nil, 'a changed code is refused (the check number)')
-check(SC.VERSION == 10, 'this file writes format 10')
+check(SC.VERSION == 11, 'this file writes up to format 11')
+
+section('the share code: a gear set for the start of a cast (format 11, "B")')
+check(code ~= nil and code:match('^' .. SC.PREFIX .. 'A') ~= nil, 'a set without a start set is still format 10: ' .. tostring(code))
+local startSet = { job = 'WHM', name = 'Healer', rules = {
+    { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '50', kind = 'family', name = 'CURE', gs = 'Cure', gss = 'Fast Cast' },
+    { on = true, target = 'ENEMY', cond = 'ALWAYS', kind = 'spell', name = 'SLOW', gss = 'Fast Cast' },
+    { on = true, target = 'SELF', cond = 'MPP_LT', arg = '30', kind = 'ja', name = 'CONVERT' },
+} }
+local codeB, whyB = SC.encode(startSet)
+check(type(codeB) == 'string' and codeB:match('^' .. SC.PREFIX .. 'B') ~= nil and SC.looks_like(codeB), 'with a start set: format 11, written "B": ' .. tostring(codeB or whyB))
+local backB = SC.decode(codeB or '')
+check(backB ~= nil and backB.rules[1].gs == 'Cure' and backB.rules[1].gss == 'Fast Cast', 'both sets of a rule read back')
+check(backB ~= nil and backB.rules[2].gs == nil and backB.rules[2].gss == 'Fast Cast' and backB.rules[3].gss == nil, 'a start set alone, and a rule without any')
+check(backB ~= nil and SC.encode(backB) == codeB, 'the code of what was read is the same code')
+check(SC.encode({ job = 'WHM', name = 'x', rules = { { on = true, target = 'PARTY', cond = 'HPP_LT', arg = '50', kind = 'family', name = 'CURE', gss = 'a+b' } } }) == nil,
+    'a start set name a code cannot carry is refused')
 
 section('the editor\'s rule line')
 local src = readAll(ADDON .. '/squad_editor.lua')
-check(src:find("if #f < 8 or (#f > 11 and #f ~= 16 and #f ~= 17) then", 1, true) ~= nil, 'decode_rule takes 17 fields')
+check(src:find("if #f < 8 or (#f > 11 and #f ~= 16 and #f ~= 17 and #f ~= 18) then", 1, true) ~= nil, 'decode_rule takes 17 and 18 fields')
 check(src:find("fields[17] = (string.gsub(tostring(r.gs), ' ', '_'))", 1, true) ~= nil, 'encode_rule writes the 17th')
-check(src:find("or r.early == true or r.gs ~= nil then", 1, true) ~= nil, 'a rule with a gear set is always the long form')
-check(src:find("M.draw_rule_gear(r, S.draft)", 1, true) ~= nil and src:find("M.draw_set_gear(d, readonly)", 1, true) ~= nil, 'the two choices are drawn')
-check(src:find("'No gear set named ' .. r.gs", 1, true) ~= nil, 'a name that is no set of yours is said on the rule')
+check(src:find("or r.early == true or r.gs ~= nil or r.gss ~= nil then", 1, true) ~= nil, 'a rule with a gear set is always the long form')
+check(src:find("fields[18] = (string.gsub(tostring(r.gss), ' ', '_'))", 1, true) ~= nil and src:find("M.gear_combo('##gsq-rulegearstart', d.job, r.gss)", 1, true) ~= nil, 'the start set is written as the 18th field and drawn')
+check(src:find("M.draw_rule_gear(r, S.draft, labelW)", 1, true) ~= nil and src:find("M.draw_set_gear(d, readonly)", 1, true) ~= nil, 'the two choices are drawn')
+check(src:find("'No gear set named ' .. name", 1, true) ~= nil, 'a name that is no set of yours is said on the rule')
 check(src:find("M.importGear = set.gear", 1, true) ~= nil and src:find("gear = gear })", 1, true) ~= nil, 'import and export carry the modes\' sets')
 
 section('the 0 TP warning goes by the server\'s answer (0.4.44)')
@@ -92,6 +109,9 @@ if SERVER then
     local rule, rwhy = G.decodeRule(line, 1)
     check(rule ~= nil and rule.gs == 'MP recovery', 'the 17-field line of the editor: ' .. tostring(rwhy))
     check(rule ~= nil and G.encodeRule(rule, 1) == line, 'and the server sends the same line back')
+    local line18 = '1,PARTY,HPP_LT,50,,,f,CURE,,,,,,,,,Cure,Fast_Cast'
+    local rule18 = G.decodeRule(line18, 1)
+    check(rule18 ~= nil and rule18.gs == 'Cure' and rule18.gss == 'Fast Cast' and G.encodeRule(rule18, 1) == line18, 'the 18-field line: the set and its start set')
 end
 
 io.write(string.format('\n%d passed, %d failed\n', passed, failed))
