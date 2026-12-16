@@ -482,6 +482,38 @@ class Armory:
             return any(any(r and r[0] == item_id for b in rec["card"].get("bags") or [] for r in b.get("items") or [])
                        for rec in self.cards.values())
 
+    KNOWN_KEEP_S = 120
+
+    def known_items(self):
+        """Every item id a picture may be fetched for: craft items, worn gear (also squad mates' and tools), what is on a
+        world's auction house and what is in a character's bags. Built at most every KNOWN_KEEP_S seconds."""
+        now = time.time()
+        known = getattr(self, "_known", None)
+        if known is not None and now < known[1]:
+            return known[0]
+        with self.lock:
+            known = getattr(self, "_known", None)
+            if known is not None and now < known[1]:
+                return known[0]
+            ids = set(self.craft_items)
+            for rec in self.cards.values():
+                card = rec["card"]
+                ids.update(e.get("id") for e in card.get("equip", []) or [])
+                ids.update(card.get("tools") or [])
+                for m in card.get("squad", []) or []:
+                    ids.update(e.get("id") for e in m.get("equip", []) or [])
+                for b in card.get("bags") or []:
+                    ids.update(r[0] for r in b.get("items") or [] if r)
+            for m in self.markets.values():
+                for k in (m or {}).get("items") or {}:
+                    try:
+                        ids.add(int(k))
+                    except (TypeError, ValueError):
+                        pass
+            ids.discard(None)
+            self._known = (frozenset(ids), now + self.KNOWN_KEEP_S)
+            return self._known[0]
+
     def icon(self, item_id):
         """The item's 32x32 PNG, or None."""
         folder = os.path.join(self.folder, "icons")
@@ -490,7 +522,10 @@ class Armory:
             with open(path, "rb") as handle:
                 return handle.read()
         # (2026-12-09, app 2.0) and items on a world's auction house or in a character's bags, for the app's Market
-        if item_id not in self.craft_items and not self.worn(item_id) and not self.on_market(item_id):
+        # (2026-12-15, the hub stuck: pairing timed out) asked from a set built at most every KNOWN_KEEP_S seconds, not by
+        # going through every card's bags under the lock for each picture: the app's Market asks for hundreds of them, and
+        # with 1,351 cards that held the lock so long that pairing, syncs and the character list all timed out.
+        if item_id not in self.known_items():
             return None
         try:
             req = urllib.request.Request(self.ICON_URL.format(item_id), headers={"User-Agent": "XIForeverOffline-Armory/1"})
@@ -1373,6 +1408,13 @@ def main():
     ap.add_argument("--static", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "static"))
     args = ap.parse_args()
     arm = Armory(args.data)
+    # (2026-12-15) "kill -USR1 <pid>" writes every thread's stack to the journal: what holds the lock when the hub sticks
+    try:
+        import faulthandler
+        import signal
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
+    except (ImportError, AttributeError, ValueError):
+        pass
     server = ThreadingHTTPServer((args.host, args.port), make_handler(arm, args.static))
     server.daemon_threads = True
     print(f"armory on {args.host}:{args.port}, {len(arm.cards)} characters", flush=True)
