@@ -30,6 +30,9 @@ mkdir -p /var/lib/xifo-app-web/releases
 chown -R xifo-armory:xifo-armory /var/lib/xifo-app-web
 chmod 755 /var/lib/xifo-app-web /var/lib/xifo-app-web/releases
 rm -rf /opt/xifo-armory/static
+# (2026-12-15) our own items' pictures (Forever gear): the armory serves them before the downloaded ones
+rm -rf /opt/xifo-armory/item_icons
+[ -d "$HERE/item_icons" ] && cp -r "$HERE/item_icons" /opt/xifo-armory/item_icons
 cp -r "$HERE/static" /opt/xifo-armory/static
 chmod -R a+rX /opt/xifo-armory
 chown -R xifo-armory:xifo-armory /var/lib/xifo-armory

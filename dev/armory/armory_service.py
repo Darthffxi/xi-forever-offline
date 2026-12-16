@@ -514,8 +514,16 @@ class Armory:
             self._known = (frozenset(ids), now + self.KNOWN_KEEP_S)
             return self._known[0]
 
+    # (2026-12-15, Hurami: the Forever gear showed no picture in the app's fishing) our own items' pictures, taken from the
+    # game's patched item records (ROM/286/73.DAT, the Forever Pole's payload): FFXIAH has none for them and sends a blank.
+    OWN_ICONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "item_icons")
+
     def icon(self, item_id):
         """The item's 32x32 PNG, or None."""
+        own = os.path.join(self.OWN_ICONS, "%d.png" % item_id)
+        if os.path.exists(own):
+            with open(own, "rb") as handle:
+                return handle.read()
         folder = os.path.join(self.folder, "icons")
         path = os.path.join(folder, "%d.png" % item_id)
         if os.path.exists(path):
