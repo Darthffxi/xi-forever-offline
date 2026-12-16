@@ -91,6 +91,21 @@ local sent, clock, prefs = {}, 100, {}
 local api = { now = function() return clock end, queue_command = function(l) sent[#sent + 1] = l end, addon_data = DATA,
               get_pref = function(k) return prefs[k] end, set_pref = function(k, v) prefs[k] = v end }
 M.init(api)
+-- (2026-12-15, code review of r175) "Enemy is family": a comment once ended its line early and hid ten families
+do
+    local have, dup = {}, {}
+    for _, f in ipairs(M.FAMILY_ORDER or {}) do
+        if have[f] then dup[#dup + 1] = f end
+        have[f] = true
+    end
+    local miss = {}
+    for _, f in ipairs({ 'AHRIMAN', 'HECTEYES', 'IMP', 'SKELETON', 'GHOST', 'CORSE', 'HOUND', 'DOOMED', 'QUTRUB', 'SHADOW', 'BAT',
+        'FLOCK_BAT', 'BIRD', 'COCKATRICE', 'HIPPOGRYPH' }) do
+        if not have[f] then miss[#miss + 1] = f end
+    end
+    check(#miss == 0 and #dup == 0, 'enemy families: none missing, none twice: missing ' .. table.concat(miss, ' ') .. '; twice ' .. table.concat(dup, ' '))
+end
+
 -- (0.4.58, 2026-12-16, Discord mark devlin) "Ability (the mate's): is ready" (JA_READY): its texts, and offered only when the
 -- server's catalog has it (a late choice: an older server still shows "is on cooldown")
 do

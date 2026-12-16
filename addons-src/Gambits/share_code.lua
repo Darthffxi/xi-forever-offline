@@ -24,7 +24,7 @@ VOCABULARY (format 1) must never be reordered or shortened: new words go to a ne
 
 local C = {}
 C.PREFIX = 'GS'
-C.VERSION = 10      -- the newest format this file writes and reads (it reads 1-9 too); 10 (2026-12-14, written "A" in the code: the format is one character): gear sets by name, on rules and for Fighting / Idle / Resting, never their pieces; 9 (2026-12-14): conditions about Its pet, the role Healer as a filter; 8 (2026-12-13): the conditions My hate, Enemy name and Enemy move; 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
+C.VERSION = 11      -- the newest format this file writes and reads (it reads 1-10 too); 11 (2026-12-15, written "B": a rule's gear set for the start of a cast, r.gss; only a set that has one is written so); 10 (2026-12-14, written "A" in the code: the format is one character): gear sets by name, on rules and for Fighting / Idle / Resting, never their pieces; 9 (2026-12-14): conditions about Its pet, the role Healer as a filter; 8 (2026-12-13): the conditions My hate, Enemy name and Enemy move; 7 (2026-12-12): Sneak + Trick Attack with a weapon skill; 6 (2026-12-12): the newer action kinds; 4 (2026-12-05): Also out of combat; 5 (2026-12-08): Refresh early
 C.MAX_CODE = 6000   -- characters of one code (32 of the longest rules are far below this)
 C.MAX_RULES = 32
 
@@ -424,6 +424,17 @@ function C.encode(d)
         end
     end
 
+    -- (format 11) ... or a gear set for the start of a cast on a rule (r.gss): one more name a rule, after its own set's
+    for i, r in ipairs(d.rules) do
+        if r.gss ~= nil then
+            if not C.gearName(r.gss) then
+                return nil, 'rule ' .. i .. ': its gear set for the start has a name a code cannot carry'
+            end
+
+            version = 11
+        end
+    end
+
     for i, r in ipairs(d.rules) do
         if r.opaque or KIND_IX[r.kind or ''] == nil then
             return nil, 'rule ' .. i .. ' cannot be shared exactly'
@@ -445,6 +456,7 @@ function C.encode(d)
         end
 
         poolAdd(r.gs)
+        poolAdd(r.gss)
     end
 
     for _, mode in ipairs(C.GEAR_MODES) do
@@ -550,6 +562,10 @@ function C.encode(d)
         if version >= 10 then
             token(r.gs)
         end
+
+        if version >= 11 then
+            token(r.gss)
+        end
     end
 
     local bytes = w.finish()
@@ -558,7 +574,7 @@ function C.encode(d)
         bytes[#bytes + 1] = math.floor(h / 256 ^ i) % 256
     end
 
-    local code = C.PREFIX .. (version >= 10 and 'A' or version) .. C.base58(bytes) -- (the format is ONE character: 10 is "A")
+    local code = C.PREFIX .. (version >= 11 and 'B' or version == 10 and 'A' or version) .. C.base58(bytes) -- (the format is ONE character: 10 is "A", 11 is "B")
     if #code > C.MAX_CODE then
         return nil, 'the Rule Set is too large for one code'
     end
@@ -568,7 +584,7 @@ end
 
 -- true when the (cleaned) text looks like a share code (GS<digits>...), so the editor knows which reader to use
 function C.looks_like(text)
-    return type(text) == 'string' and string.match(text, '^' .. C.PREFIX .. '[%dA]') ~= nil and not string.find(text, '|', 1, true)
+    return type(text) == 'string' and string.match(text, '^' .. C.PREFIX .. '[%dAB]') ~= nil and not string.find(text, '|', 1, true)
 end
 
 -- the code (spaces, line breaks and ` around or inside are ignored) -> { job, name, rules = editor rows }, or nil + why
@@ -582,12 +598,12 @@ function C.decode(text)
         return nil, 'the code is longer than any Rule Set code (' .. #clean .. ' characters)'
     end
 
-    local version, body = string.match(clean, '^' .. C.PREFIX .. '([%dA])(.*)$')
+    local version, body = string.match(clean, '^' .. C.PREFIX .. '([%dAB])(.*)$')
     if version == nil then
-        return nil, 'this is not a Gambits share code (it starts with ' .. C.PREFIX .. ' and a digit or A)'
+        return nil, 'this is not a Gambits share code (it starts with ' .. C.PREFIX .. ' and a digit, A or B)'
     end
 
-    local format = version == 'A' and 10 or tonumber(version)
+    local format = version == 'A' and 10 or version == 'B' and 11 or tonumber(version)
     if format < 1 or format > C.VERSION then
         return nil, string.format('this code was made by a newer Gambits (format %s); this one reads formats 1-%d: update Gambits',
             version, C.VERSION)
@@ -742,6 +758,10 @@ function C.decode(text)
 
             if format >= 10 then
                 row.gs = gearToken('rule ' .. i)
+            end
+
+            if format >= 11 then
+                row.gss = gearToken('rule ' .. i .. ', the start')
             end
 
             rules[i] = row

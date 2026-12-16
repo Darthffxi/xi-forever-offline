@@ -389,7 +389,7 @@ end
 -- true when a row needs the long wire form (server version 12): a third or fourth condition, a subject, Wake to act,
 -- (0.4.17) Also out of combat
 function M.needs_long(r)
-    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true or r.early == true or r.gs ~= nil then -- (0.4.25: Refresh early; 0.4.42: a gear set)
+    if r.cond3 ~= nil or r.cond4 ~= nil or r.wake == true or r.ooc == true or r.early == true or r.gs ~= nil or r.gss ~= nil then -- (0.4.25: Refresh early; 0.4.42: a gear set; 0.4.46: one for the start)
         return true
     end
 
@@ -675,6 +675,13 @@ function M.encode_rule(r)
             fields[17] = (string.gsub(tostring(r.gs), ' ', '_'))
         end
 
+        -- (0.4.46, server cap gearset2) an 18th field: the gear set for the start of the cast; the 17th is then empty
+        -- when the rule has no set of its own
+        if r.gss ~= nil then
+            fields[17] = fields[17] or ''
+            fields[18] = (string.gsub(tostring(r.gss), ' ', '_'))
+        end
+
         return table.concat(fields, ',')
     end
 
@@ -692,7 +699,7 @@ end
 -- nil for "?" (a rule the server could not send exactly) or anything malformed
 function M.decode_rule(text)
     local f = split(text or '', ',')
-    if #f < 8 or (#f > 11 and #f ~= 16 and #f ~= 17) then -- (0.4.42: 17 = with the rule's gear set)
+    if #f < 8 or (#f > 11 and #f ~= 16 and #f ~= 17 and #f ~= 18) then -- (0.4.42: 17 = with the rule's gear set; 0.4.46: 18 = its start set)
         return nil
     end
 
@@ -703,6 +710,10 @@ function M.decode_rule(text)
     end
 
     if #f == 17 and (f[17] == '' or #f[17] > M.GEAR_NAME_MAX) then
+        return nil
+    end
+
+    if #f == 18 and (f[18] == '' or #f[18] > M.GEAR_NAME_MAX or #f[17] > M.GEAR_NAME_MAX) then
         return nil
     end
 
@@ -744,11 +755,15 @@ function M.decode_rule(text)
     end
 
     r.cond2, r.of2, r.or2 = c(f[5])
-    if #f == 17 then
+    if #f >= 17 and f[17] ~= '' then
         r.gs = (string.gsub(f[17], '_', ' '))
     end
 
-    if #f == 16 or #f == 17 then
+    if #f == 18 then
+        r.gss = (string.gsub(f[18], '_', ' '))
+    end
+
+    if #f >= 16 and #f <= 18 then
         r.cond3, r.of3, r.or3 = c(f[12])
         r.arg3 = v(f[13])
         r.cond4, r.of4, r.or4 = c(f[14])
@@ -871,7 +886,8 @@ end
 M.COUNT_SERVER = 11
 M.FAMILY_ORDER = {
     'GOBLIN', 'ORC', 'QUADAV', 'YAGUDO', 'SAHAGIN', 'TONBERRY', 'ANTICA', 'GIGAS', 'BUGBEAR', 'LAMIAE', 'MAMOOL_JA', 'TROLL',
-    'DEMON', 'AHRIMAN', 'IMP', 'SKELETON', 'GHOST', 'CORSE', 'HOUND', 'DOOMED', 'QUTRUB', 'SHADOW', 'BAT', 'FLOCK_BAT', 'BIRD',
+    -- (2026-12-15, Discord Jaymz: "Hecteyes not in enemy family list") HECTEYES after AHRIMAN
+    'DEMON', 'AHRIMAN', 'HECTEYES', 'IMP', 'SKELETON', 'GHOST', 'CORSE', 'HOUND', 'DOOMED', 'QUTRUB', 'SHADOW', 'BAT', 'FLOCK_BAT', 'BIRD',
     'COCKATRICE', 'BEE', 'BEETLE', 'CRAWLER', 'SPIDER', 'SCORPION', 'FLY', 'ANTLION', 'WORM', 'SLIME', 'FLAN', 'LEECH',
     'CRAB', 'PUGIL', 'FROG', 'SEA_MONK', 'URAGNITE', 'BOMB', 'CLUSTER', 'GOLEM', 'DOLL', 'EVIL_WEAPON', 'MAGIC_POT',
     'BEHEMOTH', 'BUFFALO', 'COEURL', 'DHALMEL', 'MANTICORE', 'RABBIT', 'RAM', 'SHEEP', 'TIGER', 'OPO_OPO', 'LIZARD', 'RAPTOR',
@@ -4223,6 +4239,10 @@ M.GEAR_MODES_HELP = 'In a fight: also while it stands back and its party fights.
 M.GEAR_KINDS = { spell = true, family = true, nuke = true, burst = true, burstcap = true, gaweak = true, enweak = true, curefit = true,
     cleanse = true, erase = true, ws = true, sata = true, ja = true, ranged = true, shot = true }
 M.GEAR_WS_KINDS = { ws = true, sata = true }
+-- (0.4.46, server cap gearset2) the actions with a start of their own: the map server works out the cast time (Fast Cast)
+-- and the aim time (Snapshot) as they begin. Such a rule may name a second set, worn for that moment only (r.gss).
+M.GEAR_START_KINDS = { spell = true, family = true, nuke = true, burst = true, burstcap = true, gaweak = true, enweak = true, curefit = true,
+    cleanse = true, erase = true, ranged = true, shot = true }
 M.GEAR_EVERY = 20 -- seconds a job's list of names is kept before it is asked for again
 
 function M.gear_ready()
@@ -4358,9 +4378,11 @@ end
 function M.gear_unknown(d)
     local out, seen = {}, {}
     for _, r in ipairs(d and d.rules or {}) do
-        if r.gs ~= nil and M.gear_missing(d.job, r.gs) and not seen[string.lower(r.gs)] then
-            seen[string.lower(r.gs)] = true
-            out[#out + 1] = r.gs
+        for _, name in ipairs({ r.gs or false, r.gss or false }) do
+            if name and M.gear_missing(d.job, name) and not seen[string.lower(name)] then
+                seen[string.lower(name)] = true
+                out[#out + 1] = name
+            end
         end
     end
 
@@ -5739,7 +5761,7 @@ function M.rule_short(r, cat)
     end, ' + ', ' or ')
     local text = string.format('%s: %s -> %s%s', M.roles_text(r) or M.TARGET_SHORT[r.target or ''] or M.target_label(r.target), when ~= '' and when or '?',
         M.action_text(r), (r.wake and ' (wakes)' or '') .. (r.ooc and ' (also out of combat)' or '') .. (r.early and ' (refreshes early)' or '')
-        .. (r.gs and (' [' .. r.gs .. ']') or '')) -- (0.4.42: its gear set)
+        .. ((r.gs or r.gss) and (' [' .. (r.gss and (r.gss .. ' > ') or '') .. (r.gs or 'outfit') .. ']') or '')) -- (0.4.42: its gear set; 0.4.46: start > landing)
     if r.retry and tonumber(r.retry) and tonumber(r.retry) > 0 then
         text = text .. string.format(' (wait %s s)', r.retry)
     end
@@ -5769,7 +5791,7 @@ function M.rule_summary(r, cat)
     end, ' and ', ' or ')
     local text = string.format('%s: %s -> %s%s', M.roles_text(r) or M.TARGET_SUMMARY[r.target or ''] or M.target_label(r.target), when ~= '' and when or '(no condition)', M.action_text(r),
         (r.wake and ' (wakes the mate from resting in a fight)' or '') .. (r.ooc and ' (also between fights)' or '') .. (r.early and ' (recast just before the effect runs out)' or '')
-        .. (r.gs and (' (wearing the gear set "' .. r.gs .. '")') or '')) -- (0.4.42)
+        .. (r.gss and (' (starting the cast in the gear set "' .. r.gss .. '")') or '') .. (r.gs and (' (wearing the gear set "' .. r.gs .. '")') or '')) -- (0.4.42, 0.4.46)
     if r.retry and r.retry ~= '' and tonumber(r.retry) and tonumber(r.retry) > 0 then
         text = text .. string.format(' (then waits %s s)', r.retry)
     end
@@ -6398,13 +6420,19 @@ function M.gear_combo(id, job, current)
     return picked
 end
 
--- the rule's own gear set: one line in the rule's details
-function M.draw_rule_gear(r, d)
-    if d == nil or r == nil or not (M.gear_ready() or r.gs ~= nil) then
+-- the rule's own gear set, and for a spell or a ranged attack the one for its start: a row of its own in the rule's details,
+-- in the label column like Target and Condition (0.4.47, the owner: "it looks a bit odd" - it sat after the tick boxes, with
+-- the start set on a line of its own that began at the window's edge). labelW: where the controls of a row begin.
+function M.draw_rule_gear(r, d, labelW)
+    if d == nil or r == nil or not (M.gear_ready() or r.gs ~= nil or r.gss ~= nil) then
         return
     end
 
     local g = imgui()
+    if r.gss ~= nil and not M.GEAR_START_KINDS[r.kind or ''] then
+        r.gss, d.dirty = nil, true -- (0.4.46: a weapon skill, an ability: nothing is worked out at a start of their own)
+    end
+
     if not M.GEAR_KINDS[r.kind or ''] then
         if r.gs ~= nil then
             r.gs, d.dirty = nil, true -- (a pet command, a Blood Pact, an item: no set goes with it)
@@ -6413,8 +6441,21 @@ function M.draw_rule_gear(r, d)
         return
     end
 
-    g.Text('Gear set')
-    same(s(8))
+    local function indent()
+        if labelW and g.SetCursorPosX then
+            g.SetCursorPosX(labelW)
+        end
+    end
+
+    local starts = M.GEAR_START_KINDS[r.kind or ''] and (M.cap('gearset2') or r.gss ~= nil)
+    local shot = r.kind == 'ranged' or r.kind == 'shot'
+    label_text('Gear')
+    if labelW then
+        g.SameLine(labelW)
+    else
+        same(s(8))
+    end
+
     width(s(170))
     local picked = M.gear_combo('##gsq-rulegear', d.job, r.gs)
     if picked ~= r.gs then
@@ -6423,23 +6464,51 @@ function M.draw_rule_gear(r, d)
 
     tooltip('A New mate wears this gear set for this rule\'s action and its outfit (or the set of its mode) again afterwards. '
         .. 'Your sets are made in the Squads menu: a mate\'s Gear view, the tab Gear sets. Classic mates and invited bots do not change gear.')
-    if r.gs ~= nil and M.gear_missing(d.job, r.gs) then
-        same(s(8))
-        g.TextColored(M.theme.gold, 'No gear set named ' .. r.gs)
-        tooltip('The rule runs, but nothing is changed for it. Make a gear set with this name for ' .. tostring(d.job)
-            .. ' (Squads menu: a mate\'s Gear view, Gear sets), or choose another one here.')
-    elseif r.gs ~= nil and M.GEAR_WS_KINDS[r.kind] and M.gear_has_weapon(d.job, r.gs) then
-        same(s(8))
-        g.TextColored(M.theme.gold, 'its weapons are left out')
-        tooltip('A weapon skill\'s gear set never changes Main, Sub or Ranged: the TP would be gone before the weapon skill starts. The rest of the set goes on.')
-    elseif r.gs ~= nil and M.gear_has_weapon(d.job, r.gs) then
-        same(s(8))
-        g.TextColored(M.theme.gold, 'changes a weapon: TP is reset')
-        tooltip('This set holds a weapon. Changing Main, Sub or Ranged empties the TP, as for a player, also when the outfit comes back. '
-            .. 'A mate with "Lock weapons" (Gear sets tab) keeps its weapons and its TP.')
+    if starts then
+        -- (0.4.46, the owner: "Fast Cast > switch > Cure Potency") a second set for the start of the cast only
+        same(s(14))
+        label_text(shot and 'At the start of the shot' or 'At the start of the cast')
+        same(s(6))
+        width(s(170))
+        local start = M.gear_combo('##gsq-rulegearstart', d.job, r.gss)
+        if start ~= r.gss then
+            r.gss, d.dirty = start, true
+        end
+
+        tooltip(shot and 'Worn only as the shot begins, then the gear set (or the outfit) again. The aim time is worked out at the start: put Snapshot here.'
+            or 'Worn only as the cast begins, then the gear set (or the outfit) again. The cast time is worked out at the start: put Fast Cast here. '
+                .. 'What the spell does is worked out when it lands: put Cure Potency, skill and Magic Attack in the gear set. '
+                .. 'The recast is also worked out when it lands, from the Fast Cast worn then.')
+    end
+
+    -- what is to be said about the choices: each on a line of its own, under the controls
+    for _, name in ipairs({ r.gs or false, r.gss or false }) do
+        if name and M.gear_missing(d.job, name) then
+            indent()
+            g.TextColored(M.theme.gold, 'No gear set named ' .. name)
+            tooltip('The rule runs, but nothing is changed for it. Make a gear set with this name for ' .. tostring(d.job)
+                .. ' (Squads menu: a mate\'s Gear view, Gear sets), or choose another one here.')
+        end
+    end
+
+    if r.gs ~= nil and not M.gear_missing(d.job, r.gs) and M.gear_has_weapon(d.job, r.gs) then
+        indent()
+        if M.GEAR_WS_KINDS[r.kind] then
+            g.TextColored(M.theme.gold, 'The set\'s weapons are left out for a weapon skill.')
+            tooltip('A weapon skill\'s gear set never changes Main, Sub or Ranged: the TP would be gone before the weapon skill starts. The rest of the set goes on.')
+        else
+            g.TextColored(M.theme.gold, 'The set holds a weapon: if it is another than the mate wears, its TP is reset.')
+            tooltip('Changing Main, Sub or Ranged empties the TP, as for a player, also when the outfit comes back. The same weapon as it '
+                .. 'already wears changes nothing. A mate with "Lock weapons" (Gear sets tab) keeps its weapons and its TP.')
+        end
+    end
+
+    if starts then
+        indent()
+        g.TextDisabled(shot and 'At the start: Snapshot. Gear: what the shot hits with.'
+            or 'At the start: Fast Cast. Gear: what lands (Cure Potency, skill, Magic Attack).')
     end
 end
-
 -- the Rule Set's gear sets for its mate's modes, and the set names its rules use that are no set of yours
 function M.draw_set_gear(d, readonly)
     if d == nil or not M.gear_ready() then
@@ -8868,8 +8937,6 @@ local function rule_editor(d, r, cat, readonly)
         end
     end
 
-    -- (0.4.42, gear swaps for squads; server cap gearset1) the gear set a New mate wears for this rule's action
-    M.draw_rule_gear(r, S.draft)
 
     -- (job expansion) the advanced conditions (skillchain, level, timer, random) only when asked for
     local more = { S.moreConds == true }
@@ -8882,6 +8949,9 @@ local function rule_editor(d, r, cat, readonly)
 
     tooltip('Also offer the advanced conditions: skillchain and magic burst windows (target Enemy), missing HP, enemy family and '
         .. 'ecosystem, the counts of party members and enemies, level, timer and random. A rule that already has one shows it.')
+    -- (0.4.42, gear swaps for squads; server cap gearset1) the gear set a New mate wears for this rule's action, and
+    -- (0.4.46) the one for the start of its cast: a row of their own under the tick boxes (0.4.47)
+    M.draw_rule_gear(r, S.draft, labelW)
 
     label('Action')
     width(s(160))
