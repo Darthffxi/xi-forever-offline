@@ -1809,6 +1809,49 @@ do
 end
 
 do
+    -- (2026-12-16, Discord blitz, Takabe) camp pull priority: the two switches and the ordered list come only with campprio
+    local function campWorld(lines)
+        local W = world({ cfg = 'theme=squad\nbutton_wide=true\n' })
+        W.command('/menu squad'); feed(W, { cap = false })
+        W.line('squadpanel:camp|1|2|1|0'); W.line('squadpanel:campst|1|0|idle|0|0|0')
+        W.line('squadpanel:campwant|Wild_Rabbit,Goblin_Thug,Tunnel_Worm')
+        for _, l in ipairs(lines) do W.line(l) end
+        for _, k in ipairs({ 'Goblin_Thug', 'Wild_Rabbit', 'Tunnel_Worm' }) do W.line('squadpanel:campmob|' .. k .. '|10|12|4|1') end
+        W.line('squadpanel:cap|reapply1,campmove'); W.line('squadpanel:end')
+        W.frame(); W.frame(1.2)
+        return W
+    end
+    local W = campWorld({})
+    check(W.button('##campkindWild_Rabbit') ~= nil and W.button('##campprio') == nil and W.button('##camppage') == nil
+        and W.button('##campup') == nil, 'an older server (no campprio): the kinds as before, no switches, no order list')
+    W.close()
+
+    W = campWorld({ 'squadpanel:campprio|0|0' })
+    check(W.button('Priority##campprio') ~= nil and W.button('Page bonus##camppage') ~= nil and W.button('##campup') == nil,
+        'campprio, priority off: the two switches, no order list')
+    local from = #W.sent + 1
+    W.click('Priority##campprio')
+    check(W.said('!squad camp priority on', from) == 1, 'Priority sends !squad camp priority on')
+    check(W.button('##campupGoblin_Thug') ~= nil and W.button('##campdownGoblin_Thug') ~= nil and W.button('##campupWild_Rabbit') == nil
+        and W.button('##campdownTunnel_Worm') == nil, 'priority on: the picks with up / down (none up for the first, none down for the last)')
+    check(W.text('1. Wild Rabbit') ~= nil and W.text('2. Goblin Thug') ~= nil and W.text('3. Tunnel Worm') ~= nil, 'in the server\'s order')
+    from = #W.sent + 1
+    W.click('^##campupTunnel_Worm')
+    check(W.said('!squad camp want order Tunnel_Worm 2', from) == 1, 'up on the third: !squad camp want order Tunnel_Worm 2')
+    check(W.text('2. Tunnel Worm') ~= nil and W.text('3. Goblin Thug') ~= nil, 'the list follows at once')
+    from = #W.sent + 1
+    W.click('v##campdownWild_Rabbit')
+    check(W.said('!squad camp want order Wild_Rabbit 2', from) == 1, 'down on the first: !squad camp want order Wild_Rabbit 2')
+    from = #W.sent + 1
+    W.click('Page bonus##camppage')
+    check(W.said('!squad camp page on', from) == 1, 'Page bonus sends !squad camp page on')
+    local over = {}
+    for _, o in ipairs(W.over) do if o:find('camp') then over[#over + 1] = o end end
+    check(#over == 0, 'every camp control is inside the window (' .. table.concat(over, '; ') .. ')')
+    W.close()
+end
+
+do
     -- (1.34) the Camp bar switch is read back after a reload (1.33 wrote camp_compact but did not read it)
     local W = world({ cfg = 'theme=squad\nbutton_wide=true\ncamp_compact=true\n' })
     feed(W, { cap = false })

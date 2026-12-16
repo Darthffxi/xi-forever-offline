@@ -1074,11 +1074,22 @@ local function onLine(payload)
     if want and S.incomingCamp then
         S.incomingCamp.want = want ~= '-' and want or nil;
         S.incomingCamp.wants = {};
+        S.incomingCamp.wantList = {};   -- (2026-12-16, pull priority) the same picks in the server's order
         for name in tostring(want):gmatch('[^,]+') do
             name = name:match('^%s*(.-)%s*$');
-            if name ~= '' and name ~= '-' then S.incomingCamp.wants[name:lower():gsub('_', ' ')] = true; end
+            if name ~= '' and name ~= '-' then
+                S.incomingCamp.wants[name:lower():gsub('_', ' ')] = true;
+                table.insert(S.incomingCamp.wantList, name);
+            end
         end
         S.incomingCamp.kinds = S.incomingCamp.kinds or {};
+        return;
+    end
+    -- (2026-12-16, Discord blitz, Takabe) campprio|<pull priority 1/0>|<Valor page bonus 1/0>: a server that has both
+    -- switches (squad_camp_prio.lua). An older server sends none: the switches and the ordered list stay hidden.
+    local cpPrio, cpPage = payload:match('^campprio|([01])|([01])$');
+    if cpPrio then
+        if S.incomingCamp then S.incomingCamp.prio = { on = cpPrio == '1', page = cpPage == '1' }; end
         return;
     end
     local mname, mlo, mhi, mcount, mfits = payload:match('^campmob|([^|]+)|(%d+)|(%d+)|(%d+)|([01])$');
@@ -2010,7 +2021,7 @@ local function campRow()
         local anyX = X.cursorX() or contentX;   -- (1.34) the kinds that do not fit this line start again under Anything
         if button('Anything', 'campany', 82, 0, any and 'selected' or nil) then
             campCommand('camp want any');
-            camp.wants, camp.want = {}, nil;
+            camp.wants, camp.want, camp.wantList = {}, nil, {};
         end
         tooltip('Whatever is a good level for you, nearest first');
         for _, k in ipairs(camp.kinds) do
@@ -2024,11 +2035,71 @@ local function campRow()
                     wants[key] = (not wants[key]) and true or nil;
                     camp.wants = wants;
                     camp.want = next(wants) and 'picked' or nil;
+                    X.campListToggle(camp, k.name, wants[key]);   -- (2026-12-16) the ordered list follows at once
                 end
                 tooltip(k.fits and 'Pick any number of kinds: click again to drop one' or 'Too strong for you');
             end
         end
+        X.campPrio(camp, anyX);
     end
+end
+
+-- ---------------------------------------------------------------- (2026-12-16) camp pull priority and the Valor page
+-- Discord blitz ("Camp pull priority") and Takabe (GoV/FoV). A server with squad_camp_prio.lua sends campprio; then the Pull
+-- row gets two switches, Priority and Page bonus, and with Priority on the picked kinds in their order with up / down
+-- (!squad camp want order <name> <place>). Both are a bonus in yalms on the puller's choice, not a strict order.
+function X.campListToggle(camp, name, on)
+    local list = camp.wantList or {};
+    for i = #list, 1, -1 do
+        if list[i]:lower():gsub('_', ' ') == name:lower():gsub('_', ' ') then table.remove(list, i); end
+    end
+    if on then table.insert(list, name); end
+    camp.wantList = list;
+end
+
+function X.campMove(camp, from, to)
+    local list = camp.wantList or {};
+    local name = list[from];
+    if name == nil or to < 1 or to > #list then return; end
+    campCommand(string.format('camp want order %s %d', name, to));
+    table.remove(list, from);
+    table.insert(list, to, name);
+end
+
+function X.campPrio(camp, anyX)
+    local pr = camp.prio;
+    if pr == nil then return; end   -- (an older server: no campprio line, nothing to show)
+    X.lineAt(anyX);
+    if button('Priority', 'campprio', 0, 0, pr.on and 'on' or nil) then
+        campCommand('camp priority ' .. (pr.on and 'off' or 'on')); pr.on = not pr.on;
+    end
+    tooltip('On: a picked kind higher on the list counts as a few yalms closer (8 per place, at most 24). A much closer monster still wins.\n\nOff: the nearest picked kind, as always.');
+    X.fitAt(X.textW('Page bonus') + X.sv(12), anyX);
+    if button('Page bonus', 'camppage', 0, 0, pr.page and 'on' or nil) then
+        campCommand('camp page ' .. (pr.page and 'off' or 'on')); pr.page = not pr.page;
+    end
+    tooltip('On: with a Grounds or Fields of Valor page taken, a monster the page still needs counts as 10 yalms closer.');
+    local list = camp.wantList or {};
+    if not pr.on or #list < 2 then return; end
+    X.lineAt(anyX);
+    dimText('Order'); imgui.SameLine(0, 6);
+    local from, to;   -- (moved after the list is drawn: else the moved kind is drawn twice in this frame)
+    for i, name in ipairs(list) do
+        local label = string.format('%d. %s', i, (name:gsub('_', ' ')));
+        if i > 1 then X.fitAt(X.textW(label) + X.sv(70), anyX); end
+        dimText(label);
+        if i > 1 then
+            imgui.SameLine(0, 4);
+            if button('^', 'campup' .. name, 22, 0) then from, to = i, i - 1; end
+            tooltip('Higher on the list');
+        end
+        if i < #list then
+            imgui.SameLine(0, 4);
+            if button('v', 'campdown' .. name, 22, 0) then from, to = i, i + 1; end
+            tooltip('Lower on the list');
+        end
+    end
+    if from then X.campMove(camp, from, to); end
 end
 
 -- ---------------------------------------------------------------- (1.33) camp state, pull settings, the compact camp bar
