@@ -280,7 +280,7 @@ check(M.cond_text('JA_ON_COOLDOWN', 'PROVOKE') == 'Provoke is on cooldown' and M
       'the cooldown condition reads "Provoke is on cooldown"')
 local subjLabel
 for _, sj in ipairs(M.SUBJECTS) do if sj.key == 'COOLDOWN' then subjLabel = sj.label end end
-check(subjLabel == 'Ability on cooldown' and M.SUBJECT_OF.JA_ON_COOLDOWN, 'the condition is offered as "Ability on cooldown" (the id and wire format unchanged)')
+check(subjLabel == 'Ability (the mate\'s)' and M.SUBJECT_OF.JA_ON_COOLDOWN, 'the condition is offered under "Ability (the mate\'s)" since 0.4.58 (the id and wire format unchanged)')
 S.sets = { { num = 3, job = 'WAR', name = 'Basic Warrior', flags = 'o', rules = 3 } }
 check(M.set_label(3) == 'Basic Warrior' and M.set_label(9) == 'Rule Set #9' and M.set_label(0) == 'default job rules',
       'the active Rule Set by its saved name ("Rule Set #9" when not in the list)')
